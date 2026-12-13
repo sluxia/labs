@@ -20,6 +20,14 @@ try {
   const names = tools.map((t) => t.name).sort();
   assert.deepEqual(names, ['get_manifest', 'get_tender_brief', 'list_closing_soon', 'search_tenders']);
 
+  // Verify Phase 1 region schema (UK, EU, AU, CA — no US) and country_code support
+  const searchTool = tools.find((t) => t.name === 'search_tenders');
+  const closingTool = tools.find((t) => t.name === 'list_closing_soon');
+  assert.deepEqual(searchTool.inputSchema.properties.region.enum, ['UK', 'EU', 'AU', 'CA']);
+  assert.ok(searchTool.inputSchema.properties.country_code, 'search_tenders should expose country_code');
+  assert.deepEqual(closingTool.inputSchema.properties.region.enum, ['UK', 'EU', 'AU', 'CA']);
+  assert.ok(closingTool.inputSchema.properties.country_code, 'list_closing_soon should expose country_code');
+
   const manifestRes = await client.callTool({ name: 'get_manifest', arguments: {} });
   const manifest = JSON.parse(manifestRes.content[0].text);
   assert.equal(manifest.schema_version, '1.0');
@@ -33,6 +41,44 @@ try {
   assert.ok(searchData.returned > 0, 'Expected UK tenders with budget >= 100k EUR');
   assert.ok(searchData.tenders.every((t) => t.region === 'UK' && t.budget.amount_eur >= 100000));
 
+  // Verify country_code filtering on search_tenders and list_closing_soon
+  const gbSearchRes = await client.callTool({
+    name: 'search_tenders',
+    arguments: { country_code: 'GB', limit: 10 },
+  });
+  assert.ok(!gbSearchRes.isError, 'country_code GB search should not error');
+  const gbSearchData = JSON.parse(gbSearchRes.content[0].text);
+  assert.ok(gbSearchData.returned > 0, 'Expected GB tenders');
+  assert.ok(gbSearchData.tenders.every((t) => t.country_code === 'GB'));
+
+  const gbClosingRes = await client.callTool({
+    name: 'list_closing_soon',
+    arguments: { country_code: 'GB', max_days: 90, limit: 10 },
+  });
+  assert.ok(!gbClosingRes.isError, 'country_code GB list_closing_soon should not error');
+  const gbClosingData = JSON.parse(gbClosingRes.content[0].text);
+  assert.ok(gbClosingData.tenders.every((t) => t.country_code === 'GB'));
+
+  // Verify graceful empty-array handling when regional file (e.g. by-region/au.json) does not exist yet
+  const auSearchRes = await client.callTool({
+    name: 'search_tenders',
+    arguments: { region: 'AU', limit: 5 },
+  });
+  assert.ok(!auSearchRes.isError, 'Missing AU region file should not error');
+  const auSearchData = JSON.parse(auSearchRes.content[0].text);
+  assert.equal(auSearchData.total_matched, 0);
+  assert.equal(auSearchData.returned, 0);
+  assert.deepEqual(auSearchData.tenders, []);
+
+  const auClosingRes = await client.callTool({
+    name: 'list_closing_soon',
+    arguments: { region: 'AU', max_days: 30, limit: 5 },
+  });
+  assert.ok(!auClosingRes.isError, 'Missing AU region file in list_closing_soon should not error');
+  const auClosingData = JSON.parse(auClosingRes.content[0].text);
+  assert.equal(auClosingData.count, 0);
+  assert.deepEqual(auClosingData.tenders, []);
+
   const firstUid = searchData.tenders[0].uid;
   const briefRes = await client.callTool({ name: 'get_tender_brief', arguments: { identifier: firstUid } });
   const brief = JSON.parse(briefRes.content[0].text);
@@ -44,8 +90,11 @@ try {
       {
         status: 'PASS',
         tools: names,
+        phase1_regions: searchTool.inputSchema.properties.region.enum,
         manifest_active: manifest.total_active,
         uk_100k_plus_matches: searchData.total_matched,
+        gb_matches: gbSearchData.total_matched,
+        au_empty_handled: auSearchData.tenders.length === 0 && auClosingData.tenders.length === 0,
         sample_brief_title: brief.title,
       },
       null,
