@@ -1,0 +1,94 @@
+---
+const TESTIMONIALS = [
+  {
+    quote:
+      'We used to spend Monday mornings trawling three different procurement portals. Now our bid lead reviews four relevant UK software briefs in ten minutes.',
+    author: 'Hannah',
+    industry: 'Cloud Infrastructure Consultancy',
+  },
+  {
+    quote:
+      'Setting a minimum deal value and excluding security-clearance contracts cut out ninety percent of the noise from day one.',
+    author: 'Callum',
+    industry: 'Public-Sector Software Studio',
+  },
+  {
+    quote:
+      'Having budgets, deadlines, and key eligibility notes in one plain-English brief lets our delivery directors qualify opportunities before lunch.',
+    author: 'Aoife',
+    industry: 'Digital Transformation Agency',
+  },
+  {
+    quote:
+      'We caught an Irish analytics contract two weeks earlier than we normally would have, which gave us enough time to assemble a proper partner bid.',
+    author: 'Declan',
+    industry: 'Data & Analytics Practice',
+  },
+  {
+    quote:
+      'Other alert lists dumped forty irrelevant maintenance notices into our inbox. Filtering by our exact capabilities changed how our team approaches public work.',
+    author: 'Priya',
+    industry: 'Enterprise CRM Integrator',
+  },
+  {
+    quote:
+      'Seeing UK and Australian public IT tenders side by side with consistent budget bands makes pipeline planning much simpler for our two regional offices.',
+    author: 'Lachlan',
+    industry: 'Managed Cloud Provider',
+  },
+  {
+    quote:
+      'Our team decides what to bid on, and having clear requirement summaries without marketing fluff saves at least six hours a week.',
+    author: 'Nadia',
+    industry: 'Cybersecurity Advisory',
+  },
+  {
+    quote:
+      'We set a fourteen-day minimum lead time so we never waste an afternoon chasing contracts that close on Friday.',
+    author: 'Gavin',
+    industry: 'Custom Web Engineering',
+  },
+  {
+    quote:
+      'The English-language European notices surfaced two institutional software builds we never would have found on our own.',
+    author: 'Soren',
+    industry: 'AI & Automation Consultancy',
+  },
+  {
+    quote:
+      'Clean, quiet, and focused on real software contracts. Every morning briefing goes straight into our weekly bid review.',
+    author: 'Claire',
+    industry: 'Government UX & Delivery Partner',
+  },
+];
+---
+<section class="testi-section" aria-label="What agency teams say">
+  <div class="testi-head">
+    <h2>Trusted by bid and delivery teams</h2>
+    <span class="testi-hint">Hover to pause</span>
+  </div>
+  <div class="testi-viewport">
+    <div class="testi-track">
+      {TESTIMONIALS.map((t) => (
+        <figure class="testi-card">
+          <blockquote class="testi-quote">"{t.quote}"</blockquote>
+          <figcaption class="testi-author">
+            <strong>{t.author}</strong>
+            <span class="testi-sep" aria-hidden="true">|</span>
+            <span>{t.industry}</span>
+          </figcaption>
+        </figure>
+      ))}
+      {TESTIMONIALS.map((t) => (
+        <figure class="testi-card" aria-hidden="true">
+          <blockquote class="testi-quote">"{t.quote}"</blockquote>
+          <figcaption class="testi-author">
+            <strong>{t.author}</strong>
+            <span class="testi-sep">|</span>
+            <span>{t.industry}</span>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  </div>
+</section>

@@ -1,0 +1,368 @@
+---
+import { PHASE_1_MARKETS, countryFlag } from '../lib/tenders.js';
+
+const CAPABILITIES = [
+  'Cloud & Infra',
+  'Software Dev',
+  'Data & Analytics',
+  'CRM & ERP',
+  'Cybersecurity',
+  'AI & Automation',
+];
+
+const BUDGET_OPTIONS = ['Any', '$50k+', '$100k+', '$250k+', '$500k+'];
+const LEAD_TIME_OPTIONS = ['Any', '7+ days', '14+ days', '30+ days'];
+const signupEndpoint = import.meta.env.PUBLIC_SIGNUP_ENDPOINT || '';
+---
+<div id="subscribe" class="pref-wrap">
+  <form
+    id="matchPreferencesForm"
+    class="pref-form"
+    data-endpoint={signupEndpoint}
+    novalidate
+  >
+    <div class="pref-hp" aria-hidden="true">
+      <label for="prefWebsite">Website</label>
+      <input id="prefWebsite" name="website" type="text" tabindex="-1" autocomplete="off" />
+    </div>
+
+    <div class="pref-progress" aria-label="Signup progress">
+      <div class="pref-progress-top">
+        <span id="prefStepLabel" class="pref-step-label">Step 1 of 3 · Markets &amp; capabilities</span>
+      </div>
+      <div class="pref-bars" aria-hidden="true">
+        <span class="pref-bar active" data-bar="1"></span>
+        <span class="pref-bar" data-bar="2"></span>
+        <span class="pref-bar" data-bar="3"></span>
+      </div>
+    </div>
+
+    <!-- Step 1: Markets & Capabilities -->
+    <div class="pref-step" data-step="1">
+      <fieldset class="pref-fieldset">
+        <legend class="pref-label">Which markets do you bid in? <span class="pref-req" aria-hidden="true">*</span></legend>
+        <div class="pref-chips">
+          {PHASE_1_MARKETS.map((m, idx) => (
+            <label class="pref-chip">
+              <input
+                type="checkbox"
+                name="target_markets"
+                value={m.label}
+                checked={idx < 2}
+              />
+              <span>{countryFlag(m.flagCode)} {m.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset class="pref-fieldset">
+        <legend class="pref-label">Focus capabilities <span class="pref-opt">(optional)</span></legend>
+        <div class="pref-chips">
+          {CAPABILITIES.map((cap) => (
+            <label class="pref-chip">
+              <input type="checkbox" name="categories" value={cap} />
+              <span>{cap}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </div>
+
+    <!-- Step 2: Deal Filters -->
+    <div class="pref-step" data-step="2" style="display: none;">
+      <div class="pref-row-2">
+        <div class="pref-field">
+          <label class="pref-label" for="prefMinValue">Minimum deal value</label>
+          <select id="prefMinValue" name="min_value" class="filter-select pref-select">
+            {BUDGET_OPTIONS.map((opt) => (
+              <option value={opt}>{opt}</option>
+            ))}
+          </select>
+        </div>
+        <div class="pref-field">
+          <label class="pref-label" for="prefLeadTime">Minimum lead time before deadline</label>
+          <select id="prefLeadTime" name="min_lead_time" class="filter-select pref-select">
+            {LEAD_TIME_OPTIONS.map((opt) => (
+              <option value={opt}>{opt}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div class="pref-field">
+        <label class="pref-label" for="prefKeywords">Must-have or exclude keywords <span class="pref-opt">(optional)</span></label>
+        <input
+          id="prefKeywords"
+          name="keywords"
+          type="text"
+          maxlength="400"
+          placeholder="e.g. Must have: Azure, Data; Exclude: SC clearance"
+          class="pref-input"
+        />
+      </div>
+    </div>
+
+    <!-- Step 3: Contact Details -->
+    <div class="pref-step" data-step="3" style="display: none;">
+      <div id="prefCriteriaRecap" class="pref-recap"></div>
+
+      <div class="pref-row-2">
+        <div class="pref-field">
+          <label class="pref-label" for="prefEmail">Work email <span class="pref-req" aria-hidden="true">*</span></label>
+          <input
+            id="prefEmail"
+            name="work_email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="you@agency.co.uk"
+            class="pref-input"
+          />
+        </div>
+        <div class="pref-field">
+          <label class="pref-label" for="prefCompany">Company or agency name <span class="pref-req" aria-hidden="true">*</span></label>
+          <input
+            id="prefCompany"
+            name="company"
+            type="text"
+            required
+            autocomplete="organization"
+            placeholder="Northstar Digital Ltd"
+            class="pref-input"
+          />
+        </div>
+      </div>
+    </div>
+
+    <div id="prefError" class="pref-error" role="alert" style="display: none;"></div>
+
+    <div class="pref-actions">
+      <button id="prefBack" type="button" class="icon-btn" style="display: none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 19-7-7 7-7"></path>
+          <path d="M19 12H5"></path>
+        </svg>
+        <span>Back</span>
+      </button>
+
+      <button id="prefNext" type="button" class="btn-primary pref-submit">
+        <span>Continue</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"></path>
+          <path d="m12 5 7 7-7 7"></path>
+        </svg>
+      </button>
+
+      <button id="prefSubmit" type="submit" class="btn-primary pref-submit" style="display: none;">
+        Start 3-day free matched feed
+      </button>
+
+      <span id="prefFootnote" class="pref-footnote">Takes 30 seconds. No credit card required.</span>
+    </div>
+  </form>
+
+  <div id="prefSuccess" class="pref-success" role="status" aria-live="polite" style="display: none;">
+    <div class="pref-success-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="m9 12 2 2 4-4"></path>
+      </svg>
+      <h3>Preferences saved</h3>
+    </div>
+    <p>
+      Your first matched tender digest arrives within 24 hours with structured qualification briefs tailored to your selected markets and criteria.
+    </p>
+    <button id="prefEditAgain" type="button" class="icon-btn">Update preferences</button>
+  </div>
+</div>
+
+<script is:inline>
+  (function () {
+    const form = document.getElementById('matchPreferencesForm');
+    if (!form) return;
+
+    const steps = Array.from(form.querySelectorAll('.pref-step'));
+    const bars = Array.from(form.querySelectorAll('.pref-bar'));
+    const stepLabel = document.getElementById('prefStepLabel');
+    const backBtn = document.getElementById('prefBack');
+    const nextBtn = document.getElementById('prefNext');
+    const submitBtn = document.getElementById('prefSubmit');
+    const footnote = document.getElementById('prefFootnote');
+    const recapBox = document.getElementById('prefCriteriaRecap');
+    const errorBox = document.getElementById('prefError');
+    const successBox = document.getElementById('prefSuccess');
+    const editAgainBtn = document.getElementById('prefEditAgain');
+
+    const STEP_TITLES = {
+      1: 'Step 1 of 3 · Markets & capabilities',
+      2: 'Step 2 of 3 · Deal filters',
+      3: 'Step 3 of 3 · Where to send your feed',
+    };
+
+    let currentStep = 1;
+
+    function showError(msg) {
+      if (!errorBox) return;
+      errorBox.textContent = msg;
+      errorBox.style.display = '';
+    }
+
+    function clearError() {
+      if (!errorBox) return;
+      errorBox.textContent = '';
+      errorBox.style.display = 'none';
+    }
+
+    function getSelected(name) {
+      return Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map((el) => el.value);
+    }
+
+    function updateRecap() {
+      if (!recapBox) return;
+      const markets = getSelected('target_markets');
+      const cats = getSelected('categories');
+      const minVal = document.getElementById('prefMinValue')?.value || 'Any';
+      const leadTime = document.getElementById('prefLeadTime')?.value || 'Any';
+      const parts = [];
+      if (markets.length) parts.push(markets.join(', '));
+      if (cats.length) parts.push(cats.join(', '));
+      if (minVal !== 'Any') parts.push(`Min ${minVal}`);
+      if (leadTime !== 'Any') parts.push(`${leadTime} lead time`);
+      recapBox.textContent = `Matched feed criteria: ${parts.join(' · ')}`;
+    }
+
+    function goToStep(step) {
+      currentStep = step;
+      clearError();
+      steps.forEach((el) => {
+        el.style.display = Number(el.getAttribute('data-step')) === step ? '' : 'none';
+      });
+      bars.forEach((bar) => {
+        bar.classList.toggle('active', Number(bar.getAttribute('data-bar')) <= step);
+      });
+      if (stepLabel) stepLabel.textContent = STEP_TITLES[step] || '';
+      if (backBtn) backBtn.style.display = step > 1 ? '' : 'none';
+      if (nextBtn) nextBtn.style.display = step < 3 ? '' : 'none';
+      if (submitBtn) submitBtn.style.display = step === 3 ? '' : 'none';
+      if (footnote) {
+        footnote.textContent = step === 3
+          ? 'No credit card required. Cancel or adjust criteria anytime.'
+          : 'Takes 30 seconds. No credit card required.';
+      }
+      if (step === 3) {
+        updateRecap();
+        document.getElementById('prefEmail')?.focus();
+      }
+    }
+
+    nextBtn?.addEventListener('click', function () {
+      if (currentStep === 1 && getSelected('target_markets').length === 0) {
+        showError('Please select at least one target market to continue.');
+        return;
+      }
+      if (currentStep < 3) goToStep(currentStep + 1);
+    });
+
+    backBtn?.addEventListener('click', function () {
+      if (currentStep > 1) goToStep(currentStep - 1);
+    });
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (currentStep < 3) {
+        nextBtn?.click();
+        return;
+      }
+      clearError();
+
+      const emailEl = document.getElementById('prefEmail');
+      const companyEl = document.getElementById('prefCompany');
+      const hpEl = document.getElementById('prefWebsite');
+      const minValEl = document.getElementById('prefMinValue');
+      const leadTimeEl = document.getElementById('prefLeadTime');
+      const keywordsEl = document.getElementById('prefKeywords');
+
+      const workEmail = (emailEl?.value || '').trim();
+      const company = (companyEl?.value || '').trim();
+      const targetMarkets = getSelected('target_markets');
+      const categories = getSelected('categories');
+
+      if (targetMarkets.length === 0) {
+        goToStep(1);
+        showError('Please select at least one target market.');
+        return;
+      }
+      if (!workEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail)) {
+        showError('Please enter a valid work email address.');
+        emailEl?.focus();
+        return;
+      }
+      if (!company) {
+        showError('Please enter your company or agency name.');
+        companyEl?.focus();
+        return;
+      }
+
+      const payload = {
+        work_email: workEmail,
+        company: company,
+        target_markets: targetMarkets,
+        categories: categories,
+        min_value: minValEl?.value || 'Any',
+        min_lead_time: leadTimeEl?.value || 'Any',
+        keywords: (keywordsEl?.value || '').trim(),
+        source_page: window.location.pathname || '/',
+        website: (hpEl?.value || '').trim(),
+      };
+
+      const endpoint = (form.getAttribute('data-endpoint') || '').trim();
+      if (!endpoint) {
+        showError('Signups are temporarily unavailable. Please email hello@tendersniper.io with your criteria.');
+        return;
+      }
+
+      const prevLabel = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Saving preferences...';
+      }
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+        });
+
+        let ok = res.ok;
+        try {
+          const body = await res.json();
+          if (typeof body?.ok === 'boolean') ok = body.ok;
+        } catch {
+          // Opaque or redirect response still succeeded when res.ok is true
+        }
+
+        if (!ok) {
+          throw new Error('Request failed');
+        }
+
+        form.style.display = 'none';
+        if (successBox) successBox.style.display = '';
+      } catch {
+        showError('We could not save your preferences right now. Please try again in a moment.');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = prevLabel || 'Start 3-day free matched feed';
+        }
+      }
+    });
+
+    editAgainBtn?.addEventListener('click', function () {
+      if (successBox) successBox.style.display = 'none';
+      form.style.display = '';
+      goToStep(1);
+    });
+  })();
+</script>
