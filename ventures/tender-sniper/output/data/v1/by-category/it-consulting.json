@@ -1,0 +1,554 @@
+[
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-67d0e483-ee77-42a8-972d-06c6c195198c",
+    "slug": "uk-cf-gb-castle-dene-play-area-refurbishment-project-8d48848d",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-67d0e483-ee77-42a8-972d-06c6c195198c",
+    "status": "open",
+    "content_hash": "f5087c947f8cbbe9dff62ebe",
+    "title": "Castle Dene Play Area Refurbishment Project",
+    "summary": "1.1 Prudhoe Town Council seeks design and build proposals from experienced play area installers to provide a fit-for-purpose play area, including a range of play equipment and a surfacing scheme appropriate to Castle Dene and its users. 1.2 The proposed user age range is toddlers to mid-teens. Tenderers must demonstrate how their designs meet the needs of children across this range. 1.3 It is anticipated that construction work will be carried out in spring/summer 2027. Tenderers must submit an indicative programme of works and an anticipated start date, both to be agreed between the Town",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "Northumberland County Council",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/Castle%20Dene%20Play%20Area",
+    "published_at": "2026-12-10",
+    "deadline_at": "2027-01-14",
+    "days_remaining": 32,
+    "budget": {
+      "amount": 100000.0,
+      "currency": "GBP",
+      "amount_eur": 118000.0,
+      "band": "sme"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "37535200"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 80,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (32 days left)",
+      "SME-sweet-spot budget (GBP 100,000)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-938bb03e-62d6-4a1d-bfc8-51c175394c75",
+    "slug": "uk-cf-gb-neet-model-design-and-build-a-model-58bdab69",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-938bb03e-62d6-4a1d-bfc8-51c175394c75",
+    "status": "open",
+    "content_hash": "c06397e2dc68f0cfbeeb1caa",
+    "title": "NEET Model Design and Build: a model of young people not in education, employment or training, to project NEET rates and test the impact of policies, including effects at different geographies.",
+    "summary": "Youth Futures Foundation, the national What Works Centre for youth employment, is seeking an experienced partner to design and build a model of the number of young people aged 16-24 in England who are not in education, employment or training (NEET). The model will be used mainly to compare policy scenarios; its baseline is a projection based on stated assumptions. It will project the number and proportion of young people who are NEET (stocks), and movements into and out of NEET (flows), by region and (where practical) local authority and mayoral strategic authority, and for groups of young peo",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "YOUTH FUTURES FOUNDATION LIMITED",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/YFFIE00125",
+    "published_at": "2026-12-08",
+    "deadline_at": "2027-01-18",
+    "days_remaining": 36,
+    "budget": {
+      "amount": 241000.0,
+      "currency": "GBP",
+      "amount_eur": 284380.0,
+      "band": "mid"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 80,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (36 days left)",
+      "SME-sweet-spot budget (GBP 241,000)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-833e37c9-87d5-44e9-be49-e58125f39d4d",
+    "slug": "uk-cf-gb-p87-project-fusion-assessment-platforms-2c66a06a",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-833e37c9-87d5-44e9-be49-e58125f39d4d",
+    "status": "open",
+    "content_hash": "aa91990649af0a86306ea5c3",
+    "title": "P87- Project Fusion: Assessment Platforms",
+    "summary": "NCFE is a leading educational charity and awarding organisation, providing vocational and technical qualifications and assessment services across the UK. We are undertaking Project Fusion, a major business and technology transformation programme to support the delivery of our future awarding and assessment services, particularly in response to ongoing qualification reform. As part of this programme, we are seeking potential suppliers of specialist technology solutions and associated services to support our core awarding and assessment activities. Our areas of interest include, but are not l",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "NCFE",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/P87",
+    "published_at": "2026-12-09",
+    "deadline_at": "2027-01-08",
+    "days_remaining": 26,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (26 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828139-2026",
+    "slug": "eu-ted-de-germany-switching-station-installation-work-erweiterung-der-30c1fc40",
+    "source": "eu_ted",
+    "external_id": "828139-2026",
+    "status": "open",
+    "content_hash": "2038c7da2208526b3f6772dc",
+    "title": "Germany – Switching station installation work – Erweiterung der Berufsschule München Land mit Neubau einer Sporthalle und Wohnungen VE405 Gebäudeautomation",
+    "summary": "Germany – Switching station installation work – Erweiterung der Berufsschule München Land mit Neubau einer Sporthalle und Wohnungen VE405 Gebäudeautomation",
+    "language": "en",
+    "country_code": "DE",
+    "country_name": "Germany",
+    "region": "EU",
+    "buyer": {
+      "name": "Landratsamt München - Zentrale Vergabestelle und Einkauf",
+      "country_code": "DE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828139-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-14",
+    "days_remaining": 32,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "42961000",
+        "45315700",
+        "48921000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (32 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828158-2026",
+    "slug": "eu-ted-fr-france-computer-support-and-consultancy-services-services-863a4f9d",
+    "source": "eu_ted",
+    "external_id": "828158-2026",
+    "status": "open",
+    "content_hash": "52af0442bf0fdf78dddd99bc",
+    "title": "France – Computer support and consultancy services – Services de management, de support et d’ingénierie des environnements poste de travail numérique",
+    "summary": "France – Computer support and consultancy services – Services de management, de support et d’ingénierie des environnements poste de travail numérique",
+    "language": "en",
+    "country_code": "FR",
+    "country_name": "France",
+    "region": "EU",
+    "buyer": {
+      "name": "CAIH",
+      "country_code": "FR"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828158-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-11",
+    "days_remaining": 29,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "50312000",
+        "72600000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (29 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828308-2026",
+    "slug": "eu-ted-de-germany-sound-technician-beschallung-und-beleuchtung-fur-fc95d88a",
+    "source": "eu_ted",
+    "external_id": "828308-2026",
+    "status": "open",
+    "content_hash": "21844f9901c91a4cfef70ae6",
+    "title": "Germany – Sound technician – Beschallung und Beleuchtung für das Bardentreffen in Nürnberg für Jahre 2027 bis 2030",
+    "summary": "Germany – Sound technician – Beschallung und Beleuchtung für das Bardentreffen in Nürnberg für Jahre 2027 bis 2030",
+    "language": "en",
+    "country_code": "DE",
+    "country_name": "Germany",
+    "region": "EU",
+    "buyer": {
+      "name": "Stadt Nürnberg - Zentrale Dienste",
+      "country_code": "DE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828308-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-28",
+    "days_remaining": 15,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "32340000",
+        "48952000",
+        "71318100",
+        "92370000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (15 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828313-2026",
+    "slug": "eu-ted-pl-poland-construction-work-zk-dzp-48-2026-4ffef092",
+    "source": "eu_ted",
+    "external_id": "828313-2026",
+    "status": "closing_soon",
+    "content_hash": "7173e4c61cde9679731e2874",
+    "title": "Poland – Construction work – ZK-DZP.48.2026 - Budowa budynku dydaktycznego Wydziału Informatyki Politechniki Białostockiej (Podlaskie Centrum Technologii Cyfrowych) na działce o nr ew. gr. 995 przy ul. Wiejskiej/Świerkowej w Białymstoku w…",
+    "summary": "Poland – Construction work – ZK-DZP.48.2026 - Budowa budynku dydaktycznego Wydziału Informatyki Politechniki Białostockiej (Podlaskie Centrum Technologii Cyfrowych) na działce o nr ew. gr. 995 przy ul. Wiejskiej/Świerkowej w Białymstoku w formule „zaprojektuj i wybuduj",
+    "language": "en",
+    "country_code": "PL",
+    "country_name": "Poland",
+    "region": "EU",
+    "buyer": {
+      "name": "Politechnika Białostocka",
+      "country_code": "PL"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828313-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-21",
+    "days_remaining": 8,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "09331200",
+        "31682520",
+        "32410000",
+        "32420000",
+        "39150000",
+        "42511110",
+        "45000000",
+        "45111200",
+        "45112710",
+        "45210000",
+        "45214400",
+        "45214410",
+        "45223210",
+        "45223300",
+        "45233253",
+        "45233293",
+        "45261000",
+        "45262210",
+        "45262310",
+        "45262311",
+        "45300000",
+        "45311100",
+        "45312000",
+        "45312310",
+        "45313100",
+        "45314000",
+        "45315700",
+        "45317000",
+        "45320000",
+        "45330000",
+        "45331000",
+        "45331100",
+        "45331210",
+        "45340000",
+        "45343000",
+        "45350000",
+        "45400000",
+        "45420000",
+        "45421000",
+        "45421152",
+        "45430000",
+        "45431000",
+        "45432110",
+        "45442100",
+        "45450000",
+        "71220000",
+        "71221000",
+        "71240000",
+        "71244000",
+        "71400000",
+        "72710000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (8 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828423-2026",
+    "slug": "eu-ted-ro-romania-laboratory-optical-and-precision-equipments-excl-71876901",
+    "source": "eu_ted",
+    "external_id": "828423-2026",
+    "status": "open",
+    "content_hash": "5284f62cadf4aa9d92cf0dfa",
+    "title": "Romania – Laboratory, optical and precision equipments (excl. glasses) – Furnizare ECHIPAMENTE CI (cercetare industrială) – Lot 1 – Lot 9",
+    "summary": "Romania – Laboratory, optical and precision equipments (excl. glasses) – Furnizare ECHIPAMENTE CI (cercetare industrială) – Lot 1 – Lot 9",
+    "language": "en",
+    "country_code": "RO",
+    "country_name": "Romania",
+    "region": "EU",
+    "buyer": {
+      "name": "Institutul National de Cercetare-Dezvoltare Chimico Farmaceutica-I.C.C.F. Bucuresti",
+      "country_code": "RO"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828423-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-15",
+    "days_remaining": 33,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "30213100",
+        "30232110",
+        "38000000",
+        "38311100",
+        "38416000",
+        "38432000",
+        "38433000",
+        "38436200",
+        "38437100",
+        "39180000",
+        "39711130",
+        "42215100",
+        "42520000",
+        "42923200",
+        "42942200",
+        "42943200",
+        "48000000",
+        "50313000",
+        "50320000",
+        "50430000",
+        "50730000",
+        "51430000",
+        "51611100",
+        "80511000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (33 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828473-2026",
+    "slug": "eu-ted-de-germany-recreational-cultural-and-sporting-services-ticketing-0c8c27c0",
+    "source": "eu_ted",
+    "external_id": "828473-2026",
+    "status": "open",
+    "content_hash": "d3fccbc7ae24ba737e4aae61",
+    "title": "Germany – Recreational, cultural and sporting services – Ticketing-Service und Kassenmanagement für die Landesgartenschau 2028 in Rottweil",
+    "summary": "Germany – Recreational, cultural and sporting services – Ticketing-Service und Kassenmanagement für die Landesgartenschau 2028 in Rottweil",
+    "language": "en",
+    "country_code": "DE",
+    "country_name": "Germany",
+    "region": "EU",
+    "buyer": {
+      "name": "Landesgartenschau Rottweil 2028 gGmbH",
+      "country_code": "DE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828473-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-28",
+    "days_remaining": 46,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000",
+        "79950000",
+        "92000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (46 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828635-2026",
+    "slug": "eu-ted-cz-czechia-machine-tools-stredni-prumyslova-skola-prerov-f91cc133",
+    "source": "eu_ted",
+    "external_id": "828635-2026",
+    "status": "open",
+    "content_hash": "30634c776f631cf994294702",
+    "title": "Czechia – Machine tools – „Střední průmyslová škola, Přerov, Havlíčkova 2 – Rekonstrukce dílen praktického vyučování“ Strojní vybavení dílen",
+    "summary": "Czechia – Machine tools – „Střední průmyslová škola, Přerov, Havlíčkova 2 – Rekonstrukce dílen praktického vyučování“ Strojní vybavení dílen",
+    "language": "en",
+    "country_code": "CZ",
+    "country_name": "Czechia",
+    "region": "EU",
+    "buyer": {
+      "name": "Olomoucký kraj",
+      "country_code": "CZ"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828635-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-04",
+    "days_remaining": 22,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "42600000",
+        "42610000",
+        "42620000",
+        "42621000",
+        "42621100",
+        "42623000",
+        "42634000",
+        "42662000",
+        "43811000",
+        "48931000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (22 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+  }
+]

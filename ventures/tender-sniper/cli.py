@@ -13,7 +13,7 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from sniper.connectors import fetch_eu_ted, fetch_uk_contracts_finder, fetch_us_sam_gov
-from sniper.engine import fetch_top_tenders, render_html_digest, render_markdown_digest, upsert_tenders
+from sniper.engine import export_json_db, fetch_top_tenders, render_html_digest, render_markdown_digest, upsert_tenders
 
 DEFAULT_DB = BASE_DIR / "data" / "tenders.sqlite3"
 DEFAULT_OUT = BASE_DIR / "output"
@@ -35,6 +35,7 @@ def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> di
             errors.append(f"{name}: {exc}")
 
     stats = upsert_tenders(all_notices, db_path=db_path)
+    manifest = export_json_db(db_path=db_path, data_dir=out_dir / "data", min_score=35)
     top = fetch_top_tenders(db_path=db_path, limit=15, min_score=35)
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -46,8 +47,11 @@ def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> di
     return {
         "fetched": len(all_notices),
         "stored": stats["stored"],
+        "amended": stats["amended"],
         "skipped_expired": stats["skipped_expired"],
-        "digest_count": len(top),
+        "json_db_manifest": str(out_dir / "data" / "v1" / "manifest.json"),
+        "counts_by_region": manifest["counts_by_region"],
+        "counts_by_category": manifest["counts_by_category"],
         "markdown_digest": str(md_path),
         "html_digest": str(html_path),
         "errors": errors,
@@ -59,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    run_p = sub.add_parser("run", help="Ingest live tenders, score, and publish digest")
+    run_p = sub.add_parser("run", help="Ingest live tenders, normalize to v1, export JSON DB & digests")
     run_p.add_argument("--days-back", type=int, default=14)
     run_p.add_argument("--limit", type=int, default=20)
     run_p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)

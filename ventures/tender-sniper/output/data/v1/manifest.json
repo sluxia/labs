@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-13T04:51:01.873409+00:00",
+  "total_active": 34,
+  "counts_by_region": {
+    "eu": 25,
+    "uk": 9,
+    "us": 0
+  },
+  "counts_by_category": {
+    "cloud-infra": 4,
+    "crm-erp": 5,
+    "data-analytics": 4,
+    "it-consulting": 10,
+    "software-dev": 23
+  },
+  "fx_reference_to_eur": {
+    "EUR": 1.0,
+    "GBP": 1.18,
+    "USD": 0.93,
+    "CHF": 1.06,
+    "CZK": 0.04,
+    "PLN": 0.23,
+    "SEK": 0.088,
+    "DKK": 0.134,
+    "NOK": 0.085,
+    "HUF": 0.0025,
+    "RON": 0.2,
+    "BGN": 0.51
+  },
+  "files": {
+    "active": "v1/active.json",
+    "by_region": [
+      "v1/by-region/eu.json",
+      "v1/by-region/uk.json",
+      "v1/by-region/us.json"
+    ],
+    "by_category": [
+      "v1/by-category/cloud-infra.json",
+      "v1/by-category/crm-erp.json",
+      "v1/by-category/data-analytics.json",
+      "v1/by-category/it-consulting.json",
+      "v1/by-category/software-dev.json"
+    ]
+  }
+}
