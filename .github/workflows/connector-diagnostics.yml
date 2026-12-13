@@ -24,40 +24,75 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run full Phase 1 pipeline verification
+      - name: Probe IE eTenders pagination & all Australian State portals
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
         run: |
           python3 - <<'PY'
-          import json, os, sys, tempfile, time
-          from pathlib import Path
-          import urllib.request
+          import json, os, re, sys, urllib.error, urllib.request
           sys.path.insert(0, "ventures/tender-sniper")
-          from cli import run_pipeline
+          from sniper.connectors import _build_browser_headers, _parse_etenders_ie_html
 
-          t0 = time.time()
-          with tempfile.TemporaryDirectory() as tmp:
-              out = Path(tmp) / "out"
-              db = Path(tmp) / "tenders.sqlite3"
-              res = run_pipeline(days_back=60, limit=120, db_path=db, out_dir=out)
-              active = json.loads((out / "data" / "v1" / "active.json").read_text(encoding="utf-8"))
-              ie_count = sum(1 for item in active if item.get("country_code") == "IE")
-              by_country = {}
-              for item in active:
-                  cc = item.get("country_code") or "??"
-                  by_country[cc] = by_country.get(cc, 0) + 1
+          lines = ["## AU State Portals & IE eTenders Deep Probe", ""]
 
-          lines = [
-              f"## Live 5-Market Verification Report ({time.time()-t0:.1f}s)",
-              "",
-              f"- **Total active exported:** `{len(active)}`",
-              f"- **Counts by region:** `{json.dumps(res.get('counts_by_region', {}), sort_keys=True)}` (Ireland `IE`: `{ie_count}`)",
-              f"- **Counts by source:** `{json.dumps(res.get('counts_by_source', {}), sort_keys=True)}`",
-              f"- **Errors:** `{res.get('errors') or 'NONE'}`",
-              f"- **Top countries:** `{json.dumps(dict(sorted(by_country.items(), key=lambda kv: -kv[1])[:10]))}`",
+          def probe(label, url):
+              req = urllib.request.Request(url, headers=_build_browser_headers())
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      raw = resp.read()
+                      txt = raw.decode("utf-8", errors="replace")
+                      ct = resp.headers.get("Content-Type", "")
+                      title_m = re.search(r"<title[^>]*>(.*?)</title>", txt, re.I | re.S)
+                      title = re.sub(r"\s+", " ", title_m.group(1)).strip()[:80] if title_m else ""
+                      rss_items = len(re.findall(r"<item[\s>]", txt, re.I))
+                      links_count = len(re.findall(r'href="[^"]*(?:tender|opportunity|atm|cft|Show|View|detail)[^"]*"', txt, re.I))
+                      lines.append(f"- **{label}**: HTTP `{resp.status}` (`{ct}`, bytes=`{len(raw)}`, title=`{title}`, rss_items=`{rss_items}`, tender_links=`{links_count}`)")
+                      return txt
+              except urllib.error.HTTPError as exc:
+                  lines.append(f"- **{label}**: **HTTP {exc.code}**")
+              except Exception as exc:
+                  lines.append(f"- **{label}**: **EXC** `{type(exc).__name__}: {exc}`")
+              return ""
+
+          # 1. Inspect IE eTenders page 1 HTML + pagination + row count
+          ie_html = probe("IE eTenders Page 1", "https://www.etenders.gov.ie/epps/quickSearchAction.do?searchType=cftFTS")
+          if ie_html:
+              parsed = _parse_etenders_ie_html(ie_html)
+              tr_count = len(re.findall(r"<tr[\s>]", ie_html, re.I))
+              page_links = re.findall(r'href="([^"]*d-\d+-p=\d+[^"]*)"', ie_html)
+              lines.append(f"  - IE parsed items=`{len(parsed['items'])}`, next_pages=`{len(parsed['next_pages'])}`, raw `<tr>`=`{tr_count}`, displaytag_page_links=`{len(page_links)}`")
+              if parsed["items"]:
+                  sample_titles = [it["title"][:45] for it in parsed["items"][:5]]
+                  lines.append(f"  - IE sample titles: `{sample_titles}`")
+              if page_links:
+                  lines.append(f"  - IE sample page link: `{page_links[0][:140]}`")
+              # Also check if keyword search works on eTenders IE
+              ie_kw = probe("IE eTenders Keyword=software", "https://www.etenders.gov.ie/epps/quickSearchAction.do?searchType=cftFTS&title=software")
+              if ie_kw:
+                  p_kw = _parse_etenders_ie_html(ie_kw)
+                  lines.append(f"  - IE title=software parsed items=`{len(p_kw['items'])}`, next_pages=`{len(p_kw['next_pages'])}`")
+
+          # 2. Probe all Australian State & Territory Portals (HTML + RSS + APIs)
+          au_targets = [
+              ("AU VIC Current Tenders", "https://www.tenders.vic.gov.au/tender/search?preset=open"),
+              ("AU VIC RSS", "https://www.tenders.vic.gov.au/tender/rss"),
+              ("AU WA Current Tenders", "https://www.tenders.wa.gov.au/watenders/tender/search/tender-search.do?CSRFNONCE=&action=display-advanced-tender-search&searchType=open"),
+              ("AU WA RSS", "https://www.tenders.wa.gov.au/watenders/rss/rss.xml"),
+              ("AU SA Current Tenders", "https://www.tenders.sa.gov.au/tender/search?preset=open"),
+              ("AU ACT Current Tenders", "https://www.tenders.act.gov.au/tender/search?preset=open"),
+              ("AU TAS Current Tenders", "https://www.tenders.tas.gov.au/OpenForBids/List/Public/OpenTenders"),
+              ("AU NT Current Tenders", "https://tendersonline.nt.gov.au/Tender/List/#!/Current"),
+              ("AU QLD QTenders", "https://qtenders.epw.qld.gov.au/qtenders/tender/search/tender-search.do?action=advanced-tender-search-open-tender"),
+              ("AU NSW buy.nsw Opportunities", "https://buy.nsw.gov.au/opportunities"),
+              ("AU NSW API Opportunities", "https://api.buy.nsw.gov.au/opportunities"),
+              ("AU VendorPanel / TenderLink?", "https://www.tenders.gov.au/atm?keyword=software"),
+              ("AU AusTender ICT Keyword", "https://www.tenders.gov.au/atm?keyword=ICT"),
           ]
+          for label, url in au_targets:
+              probe(label, url)
+
           report = "\n".join(lines)
           print(report)
 
@@ -75,5 +110,5 @@ jobs:
               method="POST",
           )
           with urllib.request.urlopen(req, timeout=15) as resp:
-              print("Posted verification comment:", resp.status)
+              print("Posted probe comment:", resp.status)
           PY
