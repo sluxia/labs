@@ -37,8 +37,8 @@ jobs:
           SAM_API_KEY: ${{ secrets.SAM_API_KEY }}
         run: |
           python3 ventures/tender-sniper/cli.py run \
-            --days-back 14 \
-            --limit 30 \
+            --days-back 30 \
+            --limit 40 \
             --out-dir ventures/tender-sniper/output
 
       - name: Run governance, normalization, connector & agent unit tests
@@ -53,7 +53,12 @@ jobs:
           python3 - <<'PY'
           import json, os
           m = json.load(open("ventures/tender-sniper/output/data/v1/manifest.json"))
-          regions = ", ".join(f"{k.upper()}: {v}" for k, v in sorted((m.get("counts_by_region") or {}).items()))
+          active = json.load(open("ventures/tender-sniper/output/data/v1/active.json"))
+          ie_count = sum(1 for r in active if (r.get("country_code") or "").upper() == "IE")
+          counts = dict(m.get("counts_by_region") or {})
+          parts = [f"{k.upper()}: {v}" for k, v in sorted(counts.items())]
+          parts.append(f"IE: {ie_count}")
+          regions = ", ".join(parts)
           summary = f"{m.get('total_active', 0)} active tenders ({regions})"
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"summary={summary}\n")
