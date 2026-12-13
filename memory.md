@@ -46,4 +46,9 @@ Persistent project memory for all agents working in `sluxia/labs`. Append new da
 - **Founder insight:** We should NOT make the Go/No-Go decision for the customer's business. Every agency has different capacity, certifications, deal-size floors, and risk appetite.
 - **Rule going forward:** Provide objective, decision-ready **Tender Briefs** (scope, budget, timeline, requirements, buyer context, notable considerations) and let the customer set their own **Match Preferences** (target markets, capabilities/categories, budget range, minimum lead time, must-have & exclude keywords). Rank and display opportunities against *their* stated criteria so *they* decide what to pursue. Retire prescriptive "Go/No-Go" framing across web UI, signup flow, briefs, and outreach copy.
 
+### 2026-12-13 — Always Reply on the Original Slack Thread for Task Status Updates
+- **Founder correction:** Tasks assigned in Slack had no threaded replies confirming when work started, opened a PR, was approved/rejected, or was completed — making it hard to see where things stand by looking at a thread.
+- **Rule going forward:** Every task assignment, PR submission, review verdict (`APPROVED` / `CHANGES_REQUESTED`), merge, and closure MUST post a **threaded reply** on the original Slack post (automated via `.github/workflows/agent-slack-notify.yml` using `<!-- slack-thread:CH:TS -->` markers + `Closes #<issue>` / `Refs #<issue>` in every PR description). Always link PRs to their Issue so the full lifecycle stays in one thread.
+
+
 
