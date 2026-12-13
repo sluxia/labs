@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import TenderCard from '../components/TenderCard.astro';
+import CriteriaBar from '../components/CriteriaBar.astro';
 import {
   PHASE_1_MARKETS,
   countryFlag,
@@ -22,7 +23,7 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
 ---
 <Layout
   title="Tender Sniper: Open Public IT Tenders Across English Markets"
-  description="Browse curated open public-sector software, cloud, and AI tenders across the UK, Ireland, Australia, Canada, and English-language EU, or subscribe for daily matched Go/No-Go briefs."
+  description="Browse curated open public-sector software, cloud, and AI tenders across the UK, Ireland, Australia, Canada, and English-language EU, or subscribe for daily preference-matched tender briefs."
 >
   <section style="margin-bottom: 12px;">
     <h1>Open public IT tenders, curated daily</h1>
@@ -63,6 +64,8 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
       </div>
     </div>
 
+    <CriteriaBar />
+
     <div id="resultSummary" class="ledger-bar" aria-live="polite">
       <div class="ledger-bar-left">
         <span id="visibleCount" class="ledger-count">{publicPreview.length} featured tenders</span>
@@ -91,9 +94,9 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
       </div>
       <div class="step-card">
         <div class="step-num">02</div>
-        <h3 class="step-title">Plain-English Go/No-Go briefs</h3>
+        <h3 class="step-title">Preference-matched tender briefs</h3>
         <p class="step-desc">
-          Each qualifying tender is summarized in plain English with buyer details, budget estimates, submission deadlines, and key eligibility notes.
+          Each qualifying tender is summarized in plain English with buyer details, budget estimates, submission deadlines, and key eligibility notes—matched to your criteria so your team can decide in minutes.
         </p>
       </div>
       <div class="step-card">
@@ -109,7 +112,7 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
   <section id="access" class="sheet">
     <h2>Get full daily alerts and private workspace access</h2>
     <p style="color: var(--ink-muted);">
-      Subscribers receive every matched contract across the UK, Ireland, Australia, Canada, and English-language EU filtered by market, budget band, and capability, along with 1-page Go/No-Go briefs, eligibility checklists, and private workspace access.
+      Subscribers receive every matched contract across the UK, Ireland, Australia, Canada, and English-language EU filtered by market, budget band, and capability, along with 1-page structured tender briefs matched to your criteria, eligibility checklists, and private workspace access.
     </p>
     <p style="font-weight: 600; margin-bottom: 18px;">
       Pro Plan: $79/month (daily filtered alerts + private access) · Agency Plan: $249/month (full RFP compliance matrices &amp; team delivery).
@@ -134,7 +137,9 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
         const q = (searchBox?.value || '').trim().toLowerCase();
         const loc = countrySelect?.value || 'ALL';
         const cat = categorySelect?.value || 'ALL';
-        const isFiltered = Boolean(q) || loc !== 'ALL' || cat !== 'ALL';
+        const criteria = window.tsCriteria;
+        const hideByCriteria = Boolean(criteria && criteria.shouldHideNonMatches());
+        const isFiltered = Boolean(q) || loc !== 'ALL' || cat !== 'ALL' || hideByCriteria;
         let visible = 0;
 
         rows.forEach((row) => {
@@ -149,8 +154,9 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
 
           const matchCat = cat === 'ALL' || rCats.includes(cat);
           const matchQ = !q || rSearch.includes(q);
+          const criteriaResult = criteria ? criteria.evaluateRow(row) : { visible: true };
 
-          const show = matchLoc && matchCat && matchQ;
+          const show = matchLoc && matchCat && matchQ && criteriaResult.visible;
           row.style.display = show ? '' : 'none';
           if (show) visible += 1;
         });
@@ -167,6 +173,7 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
       searchBox?.addEventListener('input', applyFilters);
       countrySelect?.addEventListener('change', applyFilters);
       categorySelect?.addEventListener('change', applyFilters);
+      window.addEventListener('ts-criteria-change', applyFilters);
       resetFilters?.addEventListener('click', function () {
         if (searchBox) searchBox.value = '';
         if (countrySelect) countrySelect.value = 'ALL';
@@ -174,7 +181,11 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
         if (window.location.search) {
           window.history.replaceState({}, '', window.location.pathname);
         }
-        applyFilters();
+        if (window.tsCriteria && window.tsCriteria.shouldHideNonMatches()) {
+          window.tsCriteria.reset();
+        } else {
+          applyFilters();
+        }
       });
 
       const params = new URLSearchParams(window.location.search);
@@ -200,9 +211,7 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
           categorySelect.value = categoryParam;
         }
       }
-      if (qParam || regionParam || countryParam || categoryParam) {
-        applyFilters();
-      }
+      applyFilters();
     })();
   </script>
 </Layout>
