@@ -2,29 +2,179 @@
 import Layout from '../layouts/Layout.astro';
 import { PHASE_1_MARKETS, formatCategoryLabel, withBase } from '../lib/tenders.js';
 import { CATEGORY_SLUGS } from '../lib/discovery.js';
+
+const MARKET_OPTIONS = PHASE_1_MARKETS.map((m) => ({
+  id: m.slug.toUpperCase(),
+  label: m.fullName,
+  meta: m.slug.toUpperCase(),
+}));
+
+const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
+  id: slug,
+  label: formatCategoryLabel(slug),
+  meta: 'IT Category',
+}));
 ---
 <Layout
   title="Workspace | Open IT Tenders"
   description="Manage your matched tender criteria, business credentials, outbound delivery endpoint, personal workspace key, and subscription."
 >
-  <section style="margin-bottom: 32px;">
-    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 24px;">
-      <div>
-        <h1 style="margin: 0 0 6px;">Agency Workspace</h1>
-        <p id="wsSubtitle" style="margin: 0; color: var(--ink-muted); font-size: var(--text-sm);">
-          Loading your saved criteria and business profile...
-        </p>
-      </div>
-      <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-        <button id="wsBillingBtn" type="button" class="btn-primary" style="display: none;">Manage billing</button>
-        <button id="wsLogoutBtn" type="button" class="icon-btn" style="display: none;">Sign out</button>
-      </div>
+  <style>
+    .ws-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      margin-bottom: 20px;
+    }
+    .ws-head h1 {
+      margin: 0;
+    }
+    .ws-plan-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink);
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+    }
+    .ws-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+    .ws-tab {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 12px 16px;
+      margin-bottom: -1px;
+      font: inherit;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: color 140ms ease, border-color 140ms ease;
+    }
+    .ws-tab:hover {
+      color: var(--ink);
+    }
+    .ws-tab[aria-selected="true"] {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--signal);
+    }
+    .ws-panel {
+      display: none;
+      flex-direction: column;
+      gap: 24px;
+      max-width: 780px;
+    }
+    .ws-panel.active {
+      display: flex;
+    }
+    .picker-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .picker-dropdown {
+      display: none;
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .picker-opt {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding: 10px 14px;
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      font: inherit;
+      font-size: var(--text-sm);
+    }
+    .picker-opt:last-child {
+      border-bottom: 0;
+    }
+    .picker-opt:hover {
+      background: var(--surface-muted);
+    }
+    .picker-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .picker-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: var(--text-sm);
+      cursor: pointer;
+    }
+    .picker-tag:hover {
+      border-color: var(--border-hover);
+      background: var(--surface-muted);
+    }
+    .ws-kv {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px;
+      padding: 20px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .ws-kv dt {
+      font-size: var(--text-xs);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+    .ws-kv dd {
+      margin: 6px 0 0;
+      font-size: var(--text-body);
+      color: var(--ink);
+      font-weight: 500;
+    }
+  </style>
+
+  <section style="margin-bottom: 40px;">
+    <div class="ws-head">
+      <h1>Workspace</h1>
+      <div id="wsPlanBadge" class="ws-plan-badge" style="display: none;"></div>
+    </div>
+
+    <div id="wsLoading" style="font-size: var(--text-sm); color: var(--ink-muted); padding: 12px 0;">
+      Loading your workspace...
     </div>
 
     <div id="wsSignedOut" style="display: none; padding-top: 24px; border-top: 1px solid var(--border);">
       <h2 style="margin: 0 0 8px;">Sign in to access your workspace</h2>
-      <p style="margin: 0 0 16px; color: var(--ink-muted);">
-        Sign in to manage your saved match preferences, company certifications, automated notifications, and subscription.
+      <p style="margin: 0 0 18px; color: var(--ink-muted);">
+        Sign in to manage your match preferences, business credentials, outbound delivery, and subscription.
       </p>
       <div style="display: flex; flex-wrap: wrap; gap: 12px;">
         <a class="btn-primary" href={withBase('/signin/')}>Sign in</a>
@@ -32,39 +182,38 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
       </div>
     </div>
 
-    <div id="wsContent" style="display: none; flex-direction: column; gap: 36px;">
-      <!-- 1. Match Preferences -->
-      <section style="padding-top: 24px; border-top: 1px solid var(--border);">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 14px;">
-          <h2 style="margin: 0; font-size: 1.25rem;">1. Daily Match Preferences</h2>
-          <span id="wsLastEmail" style="font-size: var(--text-xs); color: var(--ink-muted);"></span>
-        </div>
+    <div id="wsApp" style="display: none;">
+      <div class="ws-tabs" role="tablist" aria-label="Workspace sections">
+        <button class="ws-tab" role="tab" aria-selected="true" data-tab="preferences" type="button">Match Preferences</button>
+        <button class="ws-tab" role="tab" aria-selected="false" data-tab="profile" type="button">Business Profile &amp; Credentials</button>
+        <button class="ws-tab" role="tab" aria-selected="false" data-tab="automation" type="button">Automation &amp; Access</button>
+        <button class="ws-tab" role="tab" aria-selected="false" data-tab="account" type="button">Account &amp; Billing</button>
+      </div>
 
-        <div class="pref-field" style="margin-bottom: 14px;">
-          <span class="pref-label">Target markets</span>
-          <div class="pref-checks">
-            {PHASE_1_MARKETS.map((m) => (
-              <label class="pref-chip">
-                <input type="checkbox" name="ws_markets" value={m.slug.toUpperCase()} />
-                <span>{m.fullName}</span>
-              </label>
-            ))}
+      <!-- TAB 1: MATCH PREFERENCES -->
+      <div id="panel-preferences" class="ws-panel active" role="tabpanel">
+        <div class="pref-field">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
+            <label class="pref-label" for="mkSearch">Target markets</label>
+            <span id="wsLastEmail" style="font-size: var(--text-xs); color: var(--ink-muted);"></span>
+          </div>
+          <div class="picker-wrap">
+            <input id="mkSearch" type="search" class="pref-input" placeholder="Search and add markets (United Kingdom, Ireland, Canada, Australia, EU...)" autocomplete="off" />
+            <div id="mkDropdown" class="picker-dropdown"></div>
+            <div id="mkTags" class="picker-tags"></div>
           </div>
         </div>
 
-        <div class="pref-field" style="margin-bottom: 14px;">
-          <span class="pref-label">IT capabilities</span>
-          <div class="pref-checks">
-            {CATEGORY_SLUGS.map((slug) => (
-              <label class="pref-chip">
-                <input type="checkbox" name="ws_categories" value={slug} />
-                <span>{formatCategoryLabel(slug)}</span>
-              </label>
-            ))}
+        <div class="pref-field">
+          <label class="pref-label" for="catSearch">IT capabilities</label>
+          <div class="picker-wrap">
+            <input id="catSearch" type="search" class="pref-input" placeholder="Search and add IT categories (Software Dev, Cloud, Cybersecurity, Managed IT, GIS...)" autocomplete="off" />
+            <div id="catDropdown" class="picker-dropdown"></div>
+            <div id="catTags" class="picker-tags"></div>
           </div>
         </div>
 
-        <div class="pref-row-2" style="margin-bottom: 14px;">
+        <div class="pref-row-2">
           <div class="pref-field">
             <label class="pref-label" for="wsMinVal">Minimum budget (EUR)</label>
             <input id="wsMinVal" type="number" min="0" step="10000" class="pref-input" placeholder="50000" />
@@ -75,7 +224,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
           </div>
         </div>
 
-        <div class="pref-row-2" style="margin-bottom: 14px;">
+        <div class="pref-row-2">
           <div class="pref-field">
             <label class="pref-label" for="wsMustKw">Must-have keywords (comma-separated)</label>
             <input id="wsMustKw" type="text" class="pref-input" placeholder="aws, kubernetes, drupal" />
@@ -87,7 +236,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
         </div>
 
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
-          <select id="wsFreq" class="filter-select" aria-label="Digest frequency" style="max-width: 200px;">
+          <select id="wsFreq" class="filter-select" aria-label="Digest frequency" style="min-width: 240px;">
             <option value="daily">Daily digest (06:00 UTC)</option>
             <option value="weekly">Weekly digest</option>
             <option value="paused">Paused</option>
@@ -95,16 +244,15 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
           <button id="wsSavePrefsBtn" type="button" class="btn-primary">Save preferences</button>
           <span id="wsPrefsMsg" style="font-size: var(--text-sm); color: var(--status-go);"></span>
         </div>
-      </section>
+      </div>
 
-      <!-- 2. Business Profile & Searchable Credential Picker -->
-      <section style="padding-top: 24px; border-top: 1px solid var(--border);">
-        <h2 style="margin: 0 0 8px; font-size: 1.25rem;">2. Business Profile &amp; Credentials</h2>
-        <p style="margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);">
-          Used to tailor bid-readiness assessments against turnover ratios, entity jurisdiction, clearances, and frameworks.
+      <!-- TAB 2: BUSINESS PROFILE & CREDENTIALS -->
+      <div id="panel-profile" class="ws-panel" role="tabpanel">
+        <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Used to tailor Go / Review / Blocker readiness checks against turnover ratios, entity jurisdiction, clearances, and frameworks.
         </p>
 
-        <div class="pref-row-2" style="margin-bottom: 14px;">
+        <div class="pref-row-2">
           <div class="pref-field">
             <label class="pref-label" for="wsTeamSize">Team size</label>
             <select id="wsTeamSize" class="filter-select pref-select">
@@ -128,204 +276,299 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
           </div>
         </div>
 
-        <div class="pref-field" style="margin-bottom: 14px;">
-          <span class="pref-label">Legal entity / bidding jurisdictions</span>
-          <div class="pref-checks">
-            {PHASE_1_MARKETS.map((m) => (
-              <label class="pref-chip">
-                <input type="checkbox" name="ws_entities" value={m.slug.toUpperCase()} />
-                <span>{m.fullName}</span>
-              </label>
-            ))}
+        <div class="pref-field">
+          <label class="pref-label" for="entSearch">Legal entity / bidding jurisdictions</label>
+          <div class="picker-wrap">
+            <input id="entSearch" type="search" class="pref-input" placeholder="Search and add jurisdictions where your company can bid..." autocomplete="off" />
+            <div id="entDropdown" class="picker-dropdown"></div>
+            <div id="entTags" class="picker-tags"></div>
           </div>
         </div>
 
-        <label class="pref-chip" style="margin-bottom: 16px; display: inline-flex;">
-          <input id="wsConsortium" type="checkbox" checked />
-          <span>Open to consortium / subcontractor teaming when a notice requires local presence or higher turnover</span>
+        <label style="display: inline-flex; align-items: center; gap: 10px; font-size: var(--text-sm); color: var(--ink); cursor: pointer;">
+          <input id="wsConsortium" type="checkbox" checked style="width: 16px; height: 16px;" />
+          <span>Open to consortium or subcontractor teaming when a notice requires local presence or higher turnover</span>
         </label>
 
-        <div class="pref-field" style="margin-bottom: 12px;">
-          <label class="pref-label" for="wsCredSearch">Certifications, security clearances &amp; frameworks</label>
-          <input
-            id="wsCredSearch"
-            type="search"
-            class="pref-input"
-            placeholder="Search ISO 27001, Cyber Essentials, SOC 2, G-Cloud, TBIPS, IRAP, SC Cleared... or type a new one"
-            autocomplete="off"
-          />
-          <div id="wsCredResults" style="display: none; margin-top: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); max-height: 210px; overflow-y: auto;"></div>
+        <div class="pref-field">
+          <label class="pref-label" for="credSearch">Certifications, security clearances &amp; frameworks (122+ catalog + add your own)</label>
+          <div class="picker-wrap">
+            <input
+              id="credSearch"
+              type="search"
+              class="pref-input"
+              placeholder="Search ISO 27001, Cyber Essentials, SOC 2, G-Cloud, TBIPS, IRAP, SC Cleared... or type a new one"
+              autocomplete="off"
+            />
+            <div id="credDropdown" class="picker-dropdown"></div>
+            <div id="credTags" class="picker-tags"></div>
+          </div>
         </div>
-
-        <div id="wsSelectedCreds" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;"></div>
 
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
           <button id="wsSaveBpBtn" type="button" class="btn-primary">Save business profile</button>
           <span id="wsBpMsg" style="font-size: var(--text-sm); color: var(--status-go);"></span>
         </div>
-      </section>
+      </div>
 
-      <!-- 3. Outbound Automation Delivery -->
-      <section style="padding-top: 24px; border-top: 1px solid var(--border);">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px;">
-          <h2 style="margin: 0; font-size: 1.25rem;">3. Real-Time Automation Push</h2>
-          <span id="wsLastWh" style="font-size: var(--text-xs); color: var(--ink-muted);"></span>
+      <!-- TAB 3: AUTOMATION & ACCESS -->
+      <div id="panel-automation" class="ws-panel" role="tabpanel">
+        <div style="display: flex; flex-direction: column; gap: 14px; padding-bottom: 26px; border-bottom: 1px solid var(--border);">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px;">
+            <h2 style="margin: 0; font-size: 1.2rem;">Real-Time Automation Push</h2>
+            <span id="wsLastWh" style="font-size: var(--text-xs); color: var(--ink-muted);"></span>
+          </div>
+          <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
+            Push newly published matched tenders directly into your CRM, Slack, or workflow automation via signed HTTPS payload. Only tenders published after your last successful push are delivered.
+          </p>
+          <div class="pref-field">
+            <label class="pref-label" for="wsWhUrl">Destination HTTPS URL</label>
+            <input id="wsWhUrl" type="url" class="pref-input" placeholder="https://hooks.youragency.com/tenders" />
+          </div>
+          <div id="wsWhSecret" style="display: none; font-size: var(--text-xs); color: var(--ink-muted); word-break: break-all;"></div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+            <button id="wsSaveWhBtn" type="button" class="btn-primary">Save endpoint</button>
+            <button id="wsTestWhBtn" type="button" class="icon-btn">Send test payload</button>
+            <span id="wsWhMsg" style="font-size: var(--text-sm);"></span>
+          </div>
         </div>
-        <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted);">
-          Receive newly published matched tenders directly in your internal CRM, Slack, or automation tool via signed HTTPS push.
-        </p>
-        <div class="pref-field" style="margin-bottom: 12px;">
-          <label class="pref-label" for="wsWhUrl">Destination HTTPS URL</label>
-          <input id="wsWhUrl" type="url" class="pref-input" placeholder="https://hooks.youragency.com/tenders" />
-        </div>
-        <div id="wsWhSecret" style="display: none; font-size: var(--text-xs); color: var(--ink-muted); margin-bottom: 12px; word-break: break-all;"></div>
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
-          <button id="wsSaveWhBtn" type="button" class="btn-primary">Save endpoint</button>
-          <button id="wsTestWhBtn" type="button" class="icon-btn">Send test payload</button>
-          <span id="wsWhMsg" style="font-size: var(--text-sm);"></span>
-        </div>
-      </section>
 
-      <!-- 4. Pro Direct Workspace Access Key -->
-      <section style="padding-top: 24px; border-top: 1px solid var(--border);">
-        <h2 style="margin: 0 0 8px; font-size: 1.25rem;">4. Direct Workspace Access Key (Pro Plan)</h2>
-        <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted);">
-          Connect your agency's internal assistant directly to your live matched tender feed and tailored readiness briefs. Unlocks automatically once your Pro subscription is active.
-        </p>
-        <div id="wsKeyBox" style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 12px;"></div>
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
-          <button id="wsRotateKeyBtn" type="button" class="icon-btn">Generate / rotate key</button>
-          <span id="wsKeyMsg" style="font-size: var(--text-sm);"></span>
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <h2 style="margin: 0; font-size: 1.2rem;">Direct Workspace Access Key (Pro Plan)</h2>
+          <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
+            Connect your agency's internal assistant directly to your live matched tender feed and tailored readiness briefs. Unlocks automatically once your Pro subscription activates.
+          </p>
+          <div id="wsKeyBox" style="font-size: var(--text-sm); color: var(--ink-muted);"></div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+            <button id="wsRotateKeyBtn" type="button" class="icon-btn">Generate / rotate key</button>
+            <span id="wsKeyMsg" style="font-size: var(--text-sm);"></span>
+          </div>
         </div>
-      </section>
+      </div>
+
+      <!-- TAB 4: ACCOUNT & BILLING -->
+      <div id="panel-account" class="ws-panel" role="tabpanel">
+        <dl class="ws-kv">
+          <div>
+            <dt>Company / Agency</dt>
+            <dd id="accCompany">-</dd>
+          </div>
+          <div>
+            <dt>Work Email</dt>
+            <dd id="accEmail">-</dd>
+          </div>
+          <div>
+            <dt>Subscription Status</dt>
+            <dd id="accPlan">-</dd>
+          </div>
+          <div>
+            <dt>Trial End Date</dt>
+            <dd id="accTrialEnd">-</dd>
+          </div>
+        </dl>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+          <button id="wsBillingBtn" type="button" class="btn-primary">Manage billing</button>
+          <button id="wsLogoutBtn" type="button" class="icon-btn">Sign out</button>
+        </div>
+      </div>
     </div>
   </section>
 
-  <script is:inline>
+  <script define:vars={{ MARKET_OPTIONS, CATEGORY_OPTIONS }} is:inline>
     (function () {
-      let catalog = [];
-      let selectedCreds = []; // { id, label, custom? }
+      const API_BASE =
+        window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
+          ? 'https://openittenders.com'
+          : '';
+
       let currentUser = null;
+      let catalogOptions = [];
 
-      function renderCredPills() {
-        const box = document.getElementById('wsSelectedCreds');
-        if (!box) return;
-        box.innerHTML = '';
-        if (!selectedCreds.length) {
-          box.innerHTML = '<span style="font-size:var(--text-xs);color:var(--ink-muted);">No certifications or frameworks selected yet.</span>';
-          return;
-        }
-        selectedCreds.forEach((c, idx) => {
-          const pill = document.createElement('button');
-          pill.type = 'button';
-          pill.className = 'icon-btn';
-          pill.style.height = '30px';
-          pill.style.fontSize = '0.8rem';
-          pill.textContent = `${c.label} ×`;
-          pill.title = 'Remove';
-          pill.onclick = () => {
-            selectedCreds.splice(idx, 1);
-            renderCredPills();
-          };
-          box.appendChild(pill);
+      // Tab switcher
+      const tabs = Array.from(document.querySelectorAll('.ws-tab'));
+      const panels = Array.from(document.querySelectorAll('.ws-panel'));
+      tabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          tabs.forEach((t) => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
+          panels.forEach((p) => p.classList.toggle('active', p.id === `panel-${target}`));
         });
+      });
+
+      // Reusable scalable Searchable Multi-Select Tag Picker (handles 5 to 500+ items cleanly)
+      function createTagPicker({ inputId, dropdownId, tagsId, getOptions, allowCustom = false, emptyText = 'None selected yet.' }) {
+        const input = document.getElementById(inputId);
+        const dropdown = document.getElementById(dropdownId);
+        const tagsBox = document.getElementById(tagsId);
+        let selected = []; // [{ id, label, custom? }]
+
+        function renderTags() {
+          if (!tagsBox) return;
+          tagsBox.innerHTML = '';
+          if (!selected.length) {
+            tagsBox.innerHTML = `<span style="font-size:var(--text-xs);color:var(--ink-muted);">${emptyText}</span>`;
+            return;
+          }
+          selected.forEach((item, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'picker-tag';
+            btn.innerHTML = `<span>${item.label}</span><span style="opacity:0.65;">&times;</span>`;
+            btn.title = 'Remove';
+            btn.onclick = () => {
+              selected.splice(idx, 1);
+              renderTags();
+            };
+            tagsBox.appendChild(btn);
+          });
+        }
+
+        function renderDropdown(query) {
+          if (!dropdown) return;
+          const q = (query || '').trim().toLowerCase();
+          const chosenKeys = new Set(selected.map((s) => (s.id || s.label).toLowerCase()));
+          const all = getOptions();
+          const matches = all
+            .filter((o) => !chosenKeys.has((o.id || o.label).toLowerCase()) && (!q || o.label.toLowerCase().includes(q) || (o.meta || '').toLowerCase().includes(q)))
+            .slice(0, 10);
+
+          dropdown.innerHTML = '';
+          matches.forEach((o) => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'picker-opt';
+            row.innerHTML = `<span>${o.label}</span><span style="color:var(--ink-muted);font-size:0.75rem;">${o.meta || ''}</span>`;
+            row.onclick = () => {
+              selected.push({ id: o.id, label: o.label });
+              if (input) input.value = '';
+              dropdown.style.display = 'none';
+              renderTags();
+            };
+            dropdown.appendChild(row);
+          });
+
+          if (allowCustom && q.length >= 2) {
+            const exact = all.some((o) => o.label.toLowerCase() === q) || chosenKeys.has(q);
+            if (!exact) {
+              const add = document.createElement('button');
+              add.type = 'button';
+              add.className = 'picker-opt';
+              add.style.color = 'var(--accent)';
+              add.style.fontWeight = '600';
+              add.textContent = `+ Add "${(query || '').trim()}" to my profile`;
+              add.onclick = () => {
+                selected.push({ id: null, label: (query || '').trim(), custom: true });
+                if (input) input.value = '';
+                dropdown.style.display = 'none';
+                renderTags();
+              };
+              dropdown.appendChild(add);
+            }
+          }
+          dropdown.style.display = dropdown.children.length ? 'block' : 'none';
+        }
+
+        input?.addEventListener('focus', () => renderDropdown(input.value));
+        input?.addEventListener('input', () => renderDropdown(input.value));
+        document.addEventListener('click', (e) => {
+          if (!dropdown || !input) return;
+          if (!dropdown.contains(e.target) && e.target !== input) dropdown.style.display = 'none';
+        });
+
+        return {
+          setItems(items) {
+            selected = items.slice();
+            renderTags();
+          },
+          getItems() {
+            return selected.slice();
+          },
+        };
       }
 
-      async function loadCatalog() {
-        try {
-          const res = await fetch('/catalog.json');
-          if (res.ok) catalog = await res.json();
-        } catch {}
-      }
+      const marketPicker = createTagPicker({
+        inputId: 'mkSearch',
+        dropdownId: 'mkDropdown',
+        tagsId: 'mkTags',
+        getOptions: () => MARKET_OPTIONS,
+        emptyText: 'All covered markets (or search above to narrow).',
+      });
 
-      const credSearch = document.getElementById('wsCredSearch');
-      const credResults = document.getElementById('wsCredResults');
-      credSearch?.addEventListener('input', function () {
-        if (!credResults) return;
-        const q = (credSearch.value || '').trim().toLowerCase();
-        if (!q) {
-          credResults.style.display = 'none';
-          return;
-        }
-        const selectedLabels = new Set(selectedCreds.map((c) => c.label.toLowerCase()));
-        const matches = catalog
-          .filter((item) => !selectedLabels.has(item.label.toLowerCase()) && (item.label.toLowerCase().includes(q) || item.market_scope.toLowerCase().includes(q)))
-          .slice(0, 8);
+      const categoryPicker = createTagPicker({
+        inputId: 'catSearch',
+        dropdownId: 'catDropdown',
+        tagsId: 'catTags',
+        getOptions: () => CATEGORY_OPTIONS,
+        emptyText: 'All 12 IT categories (or search above to focus).',
+      });
 
-        credResults.innerHTML = '';
-        matches.forEach((item) => {
-          const row = document.createElement('button');
-          row.type = 'button';
-          row.style.cssText = 'display:flex;justify-content:space-between;width:100%;padding:9px 12px;border:0;border-bottom:1px solid var(--border);background:transparent;color:var(--ink);text-align:left;cursor:pointer;font:inherit;font-size:var(--text-sm);';
-          row.innerHTML = `<span>${item.label}</span><span style="color:var(--ink-muted);font-size:0.75rem;">${item.market_scope}</span>`;
-          row.onclick = () => {
-            selectedCreds.push({ id: item.id, label: item.label });
-            credSearch.value = '';
-            credResults.style.display = 'none';
-            renderCredPills();
-          };
-          credResults.appendChild(row);
-        });
+      const entityPicker = createTagPicker({
+        inputId: 'entSearch',
+        dropdownId: 'entDropdown',
+        tagsId: 'entTags',
+        getOptions: () => MARKET_OPTIONS,
+        emptyText: 'No bidding jurisdictions selected yet.',
+      });
 
-        // Crowdsourced suggest-missing option
-        const exact = catalog.some((item) => item.label.toLowerCase() === q) || selectedLabels.has(q);
-        if (!exact && q.length >= 2) {
-          const addBtn = document.createElement('button');
-          addBtn.type = 'button';
-          addBtn.style.cssText = 'display:block;width:100%;padding:10px 12px;border:0;background:transparent;color:var(--accent);text-align:left;cursor:pointer;font:inherit;font-size:var(--text-sm);font-weight:600;';
-          addBtn.textContent = `+ Add "${credSearch.value.trim()}" to my profile`;
-          addBtn.onclick = () => {
-            selectedCreds.push({ id: null, label: credSearch.value.trim(), custom: true });
-            credSearch.value = '';
-            credResults.style.display = 'none';
-            renderCredPills();
-          };
-          credResults.appendChild(addBtn);
-        }
-        credResults.style.display = credResults.children.length ? '' : 'none';
+      const credPicker = createTagPicker({
+        inputId: 'credSearch',
+        dropdownId: 'credDropdown',
+        tagsId: 'credTags',
+        getOptions: () => catalogOptions,
+        allowCustom: true,
+        emptyText: 'No certifications or frameworks selected yet.',
       });
 
       function populate(data) {
         currentUser = data.user;
-        const sub = document.getElementById('wsSubtitle');
-        const statusLabel = currentUser.plan_status === 'pro' ? 'Pro Plan ($79/mo)' : currentUser.plan_status === 'trialing' || currentUser.plan_status === 'trial' ? '3-Day Free Trial' : currentUser.plan_status;
-        if (sub) sub.textContent = `${currentUser.company_name || currentUser.email} · ${currentUser.email} · ${statusLabel}`;
+        const statusLabel =
+          currentUser.plan_status === 'pro'
+            ? 'Pro Plan ($79/mo)'
+            : currentUser.plan_status === 'trialing' || currentUser.plan_status === 'trial'
+            ? '3-Day Free Trial'
+            : currentUser.plan_status;
 
-        const billBtn = document.getElementById('wsBillingBtn');
-        if (billBtn) {
-          billBtn.style.display = '';
-          billBtn.textContent = currentUser.has_billing ? 'Manage billing' : 'Activate Pro ($79/mo)';
+        const badge = document.getElementById('wsPlanBadge');
+        if (badge) {
+          badge.style.display = '';
+          badge.textContent = `${currentUser.company_name || currentUser.email} · ${statusLabel}`;
         }
-        const logoutBtn = document.getElementById('wsLogoutBtn');
-        if (logoutBtn) logoutBtn.style.display = '';
+
+        document.getElementById('accCompany').textContent = currentUser.company_name || '-';
+        document.getElementById('accEmail').textContent = currentUser.email || '-';
+        document.getElementById('accPlan').textContent = statusLabel;
+        document.getElementById('accTrialEnd').textContent = currentUser.trial_ends_at
+          ? currentUser.trial_ends_at.slice(0, 10)
+          : 'N/A';
+        const billBtn = document.getElementById('wsBillingBtn');
+        if (billBtn) billBtn.textContent = currentUser.has_billing ? 'Manage billing' : 'Activate Pro ($79/mo)';
 
         const p = data.preferences || {};
-        const mkSet = new Set((p.target_markets || []).map((x) => x.toUpperCase()));
-        document.querySelectorAll('input[name="ws_markets"]').forEach((el) => { el.checked = mkSet.has(el.value); });
-        const catSet = new Set(p.categories || []);
-        document.querySelectorAll('input[name="ws_categories"]').forEach((el) => { el.checked = catSet.has(el.value); });
-        if (document.getElementById('wsMinVal')) document.getElementById('wsMinVal').value = p.min_value_eur || 0;
-        if (document.getElementById('wsMinLead')) document.getElementById('wsMinLead').value = p.min_lead_days || 0;
-        if (document.getElementById('wsMustKw')) document.getElementById('wsMustKw').value = p.must_have_keywords || '';
-        if (document.getElementById('wsExclKw')) document.getElementById('wsExclKw').value = p.exclude_keywords || '';
-        if (document.getElementById('wsFreq')) document.getElementById('wsFreq').value = p.digest_frequency || 'daily';
-        if (document.getElementById('wsLastEmail') && p.last_email_sent_at) {
+        const mkMap = new Map(MARKET_OPTIONS.map((m) => [m.id, m]));
+        marketPicker.setItems((p.target_markets || []).map((id) => mkMap.get(id.toUpperCase()) || { id, label: id }));
+        const catMap = new Map(CATEGORY_OPTIONS.map((c) => [c.id, c]));
+        categoryPicker.setItems((p.categories || []).map((id) => catMap.get(id) || { id, label: id }));
+
+        document.getElementById('wsMinVal').value = p.min_value_eur || 0;
+        document.getElementById('wsMinLead').value = p.min_lead_days || 0;
+        document.getElementById('wsMustKw').value = p.must_have_keywords || '';
+        document.getElementById('wsExclKw').value = p.exclude_keywords || '';
+        document.getElementById('wsFreq').value = p.digest_frequency || 'daily';
+        if (p.last_email_sent_at) {
           document.getElementById('wsLastEmail').textContent = `Last email sent: ${p.last_email_sent_at.slice(0, 16).replace('T', ' ')} UTC`;
         }
 
         const bp = data.business_profile || {};
-        if (document.getElementById('wsTeamSize')) document.getElementById('wsTeamSize').value = bp.team_size || '';
-        if (document.getElementById('wsRevBand')) document.getElementById('wsRevBand').value = bp.annual_revenue_band || '';
-        if (document.getElementById('wsConsortium')) document.getElementById('wsConsortium').checked = bp.open_to_consortium !== false;
-        const entSet = new Set((bp.entity_countries || []).map((x) => x.toUpperCase()));
-        document.querySelectorAll('input[name="ws_entities"]').forEach((el) => { el.checked = entSet.has(el.value); });
-
-        selectedCreds = (data.credentials || []).map((c) => ({ id: c.id, label: c.label }));
-        renderCredPills();
+        document.getElementById('wsTeamSize').value = bp.team_size || '';
+        document.getElementById('wsRevBand').value = bp.annual_revenue_band || '';
+        document.getElementById('wsConsortium').checked = bp.open_to_consortium !== false;
+        entityPicker.setItems((bp.entity_countries || []).map((id) => mkMap.get(id.toUpperCase()) || { id, label: id }));
+        credPicker.setItems((data.credentials || []).map((c) => ({ id: c.id, label: c.label })));
 
         if (data.webhook) {
-          if (document.getElementById('wsWhUrl')) document.getElementById('wsWhUrl').value = data.webhook.url || '';
-          if (document.getElementById('wsLastWh') && data.webhook.last_webhook_sent_at) {
+          document.getElementById('wsWhUrl').value = data.webhook.url || '';
+          if (data.webhook.last_webhook_sent_at) {
             document.getElementById('wsLastWh').textContent = `Last push: ${data.webhook.last_webhook_sent_at.slice(0, 16).replace('T', ' ')} UTC`;
           }
         }
@@ -333,7 +576,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
         const keyBox = document.getElementById('wsKeyBox');
         if (keyBox) {
           if (currentUser.plan_status !== 'pro') {
-            keyBox.textContent = 'Locked during trial. Upgrades automatically when your Pro subscription activates.';
+            keyBox.textContent = 'Locked during trial. Unlocks automatically when your Pro subscription activates.';
           } else if (data.api_key) {
             keyBox.textContent = `Active key prefix: ${data.api_key.key_prefix}... (created ${data.api_key.created_at.slice(0, 10)})`;
           } else {
@@ -341,37 +584,43 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
           }
         }
 
-        document.getElementById('wsContent').style.display = 'flex';
+        document.getElementById('wsLoading').style.display = 'none';
+        document.getElementById('wsApp').style.display = '';
       }
 
       async function boot() {
-        await loadCatalog();
         try {
-          const res = await fetch('/api/me', { credentials: 'include' });
+          const catRes = await fetch('/catalog.json');
+          if (catRes.ok) {
+            const raw = await catRes.json();
+            catalogOptions = raw.map((x) => ({ id: x.id, label: x.label, meta: x.market_scope }));
+          }
+        } catch {}
+
+        try {
+          const res = await fetch(`${API_BASE}/api/me`, { credentials: 'include' });
           const data = await res.json();
           if (!data?.authenticated) {
-            document.getElementById('wsSubtitle').textContent = 'Not signed in.';
+            document.getElementById('wsLoading').style.display = 'none';
             document.getElementById('wsSignedOut').style.display = '';
             return;
           }
           populate(data);
         } catch {
-          document.getElementById('wsSubtitle').textContent = 'Could not load workspace right now.';
+          document.getElementById('wsLoading').style.display = 'none';
           document.getElementById('wsSignedOut').style.display = '';
         }
       }
 
       document.getElementById('wsSavePrefsBtn')?.addEventListener('click', async () => {
         const msg = document.getElementById('wsPrefsMsg');
-        const target_markets = Array.from(document.querySelectorAll('input[name="ws_markets"]:checked')).map((e) => e.value);
-        const categories = Array.from(document.querySelectorAll('input[name="ws_categories"]:checked')).map((e) => e.value);
-        const res = await fetch('/api/preferences', {
+        const res = await fetch(`${API_BASE}/api/preferences`, {
           method: 'PATCH',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            target_markets,
-            categories,
+            target_markets: marketPicker.getItems().map((x) => x.id),
+            categories: categoryPicker.getItems().map((x) => x.id),
             min_value_eur: Number(document.getElementById('wsMinVal')?.value || 0),
             min_lead_days: Number(document.getElementById('wsMinLead')?.value || 0),
             must_have_keywords: document.getElementById('wsMustKw')?.value || '',
@@ -384,26 +633,23 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
 
       document.getElementById('wsSaveBpBtn')?.addEventListener('click', async () => {
         const msg = document.getElementById('wsBpMsg');
-        const entity_countries = Array.from(document.querySelectorAll('input[name="ws_entities"]:checked')).map((e) => e.value);
-        const credential_ids = selectedCreds.filter((c) => c.id).map((c) => c.id);
-        const suggested_credentials = selectedCreds.filter((c) => !c.id).map((c) => c.label);
-        const res = await fetch('/api/business-profile', {
+        const creds = credPicker.getItems();
+        const res = await fetch(`${API_BASE}/api/business-profile`, {
           method: 'PATCH',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             team_size: document.getElementById('wsTeamSize')?.value || '',
             annual_revenue_band: document.getElementById('wsRevBand')?.value || '',
-            entity_countries,
+            entity_countries: entityPicker.getItems().map((x) => x.id),
             open_to_consortium: Boolean(document.getElementById('wsConsortium')?.checked),
-            credential_ids,
-            suggested_credentials,
+            credential_ids: creds.filter((c) => c.id).map((c) => c.id),
+            suggested_credentials: creds.filter((c) => !c.id).map((c) => c.label),
           }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data?.credentials) {
-          selectedCreds = data.credentials.map((c) => ({ id: c.id, label: c.label }));
-          renderCredPills();
+          credPicker.setItems(data.credentials.map((c) => ({ id: c.id, label: c.label })));
         }
         if (msg) msg.textContent = res.ok ? 'Business profile saved.' : 'Could not save profile.';
       });
@@ -412,7 +658,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
         const msg = document.getElementById('wsWhMsg');
         const sec = document.getElementById('wsWhSecret');
         const url = (document.getElementById('wsWhUrl')?.value || '').trim();
-        const res = await fetch('/api/webhook', {
+        const res = await fetch(`${API_BASE}/api/webhook`, {
           method: 'PUT',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -431,7 +677,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
 
       document.getElementById('wsTestWhBtn')?.addEventListener('click', async () => {
         const msg = document.getElementById('wsWhMsg');
-        const res = await fetch('/api/webhook/test', { method: 'POST', credentials: 'include' });
+        const res = await fetch(`${API_BASE}/api/webhook/test`, { method: 'POST', credentials: 'include' });
         const data = await res.json().catch(() => ({}));
         if (msg) {
           msg.style.color = data?.ok ? 'var(--status-go)' : 'var(--status-exclude)';
@@ -442,7 +688,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
       document.getElementById('wsRotateKeyBtn')?.addEventListener('click', async () => {
         const msg = document.getElementById('wsKeyMsg');
         const box = document.getElementById('wsKeyBox');
-        const res = await fetch('/api/api-keys/rotate', { method: 'POST', credentials: 'include' });
+        const res = await fetch(`${API_BASE}/api/api-keys/rotate`, { method: 'POST', credentials: 'include' });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data?.api_key && box) {
           box.innerHTML = `<strong>Copy your new key now (shown once):</strong><br/><code style="word-break:break-all;">${data.api_key}</code>`;
@@ -455,14 +701,14 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
 
       document.getElementById('wsBillingBtn')?.addEventListener('click', async () => {
         const endpoint = currentUser?.has_billing ? '/api/billing/portal' : '/api/billing/checkout';
-        const res = await fetch(endpoint, { method: 'POST', credentials: 'include' });
+        const res = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', credentials: 'include' });
         const data = await res.json().catch(() => ({}));
         const dest = data?.portal_url || data?.checkout_url;
         if (dest) window.location.href = dest;
       });
 
       document.getElementById('wsLogoutBtn')?.addEventListener('click', async () => {
-        await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+        await fetch(`${API_BASE}/api/auth/logout`, { method: 'POST', credentials: 'include' });
         window.location.href = '/';
       });
 
