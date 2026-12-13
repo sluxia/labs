@@ -1,6 +1,8 @@
 /**
- * Open IT Tenders — Thin Auth, Match Preferences & Daily Digest Worker API
- * Deployed at https://api.openittenders.com
+ * Open IT Tenders — Same-Origin API Worker (https://openittenders.com/api/*)
+ * Handles Auth, Match Preferences, Business Profiles, Crowdsourced Credential Catalog,
+ * Tailored Bid-Readiness ("Go / Review / Blocker"), Outbound Webhooks, Pro MCP Keys,
+ * Stripe 3-Day Trial Checkout/Portal/Webhooks, and Watermark-Driven Batch Dispatch.
  */
 
 const ALLOWED_ORIGINS = new Set([
@@ -11,8 +13,9 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 
 const SESSION_COOKIE = 'oit_session';
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
-const MAGIC_LINK_TTL_MS = 1000 * 60 * 30; // 30 minutes
+const HINT_COOKIE = 'oit_logged_in';
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+const MAGIC_LINK_TTL_MS = 1000 * 60 * 30;
 const PBKDF2_ITERATIONS = 100000;
 
 export function escapeHtml(str) {
@@ -61,6 +64,18 @@ async function sha256Hex(value) {
   return toHex(digest);
 }
 
+export async function hmacSha256Hex(secret, message) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message));
+  return toHex(sig);
+}
+
 export async function hashPassword(password) {
   const salt = new Uint8Array(16);
   crypto.getRandomValues(salt);
@@ -102,6 +117,34 @@ export async function verifyPassword(password, stored) {
   return constantTimeEqual(toHex(bits), expected);
 }
 
+function slugify(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}
+
+export function isSafeWebhookUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      /^(\d{1,3}\.){3}\d{1,3}$/.test(host) ||
+      host.includes(':')
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function parseMinValueEur(raw) {
   if (typeof raw === 'number' && Number.isFinite(raw)) return Math.max(0, Math.round(raw));
   const s = String(raw || '').trim().toLowerCase();
@@ -134,24 +177,138 @@ function normalizeCategorySlug(val) {
   const s = String(val || '').trim().toLowerCase();
   const map = {
     'cloud & infra': 'cloud-infra',
-    'cloud-infra': 'cloud-infra',
     'software dev': 'software-dev',
-    'software-dev': 'software-dev',
+    'web, mobile & ux': 'web-mobile-ux',
+    'managed it & licensing': 'managed-it',
+    'networking & telecom': 'networking-telecom',
     'data & analytics': 'data-analytics',
-    'data-analytics': 'data-analytics',
     'crm & erp': 'crm-erp',
-    'crm-erp': 'crm-erp',
-    cybersecurity: 'cybersecurity',
+    'gis, iot & smart tech': 'gis-iot',
+    'it hardware & av': 'hardware-infra',
     'ai & automation': 'ai-ml',
     'ai & ml': 'ai-ml',
-    'ai-ml': 'ai-ml',
     'it consulting': 'it-consulting',
-    'it-consulting': 'it-consulting',
   };
   return map[s] || s;
 }
 
-export function matchTendersForPrefs(tenders, prefs, sentUidsSet = new Set()) {
+export function classifyContractVehicle(tender) {
+  const hay = `${tender.title || ''} ${tender.summary || ''}`.toLowerCase();
+  if (/\b(?:rfi|request for information|preliminary market consultation|prior information notice|\bpin\b|market engagement|eoi|expression of interest)\b/.test(hay)) {
+    return 'Early Market Consultation (RFI / PIN)';
+  }
+  if (/\b(?:framework|dynamic purchasing system|\bdps\b|multi-use list|supply arrangement|standing offer|tbips|sbips|panel)\b/.test(hay)) {
+    return 'Framework / Panel Intake';
+  }
+  if (/\b(?:renewal|licen[cs]es?\s+(?:and\s+)?support|reseller|subscription renewal)\b/.test(hay)) {
+    return 'Software Licensing / Renewal';
+  }
+  return 'Direct Open Tender (RFP / RFT)';
+}
+
+export function evaluateTenderReadiness(tender, prefs, businessProfile, userCreds = []) {
+  const checks = [];
+  const blockers = [];
+  const cautions = [];
+  const hay = `${tender.title || ''} ${tender.summary || ''}`.toLowerCase();
+  const vehicle = classifyContractVehicle(tender);
+
+  // 1. Market & entity eligibility
+  const entityCountries = new Set((businessProfile?.entity_countries || []).map(normalizeMarketCode));
+  const tMarket = normalizeMarketCode(tender.country_code || tender.region);
+  if (entityCountries.size > 0) {
+    if (entityCountries.has(tMarket) || entityCountries.has(normalizeMarketCode(tender.region))) {
+      checks.push({ label: 'Entity jurisdiction', status: 'pass', detail: `Entity active in ${tMarket}` });
+    } else if (businessProfile?.open_to_consortium) {
+      checks.push({ label: 'Entity jurisdiction', status: 'warn', detail: `Outside primary entities (${tMarket}); consortium/partner route needed` });
+      cautions.push(`No direct entity in ${tMarket}`);
+    } else {
+      checks.push({ label: 'Entity jurisdiction', status: 'blocker', detail: `Requires ${tMarket} presence and consortium is disabled` });
+      blockers.push(`No entity in ${tMarket}`);
+    }
+  }
+
+  // 2. Revenue ratio check (public buyers often require turnover >= 1x-2x annual contract value)
+  const revCeilingMap = {
+    'under-500k': 500000,
+    '500k-2m': 2000000,
+    '2m-10m': 10000000,
+    '10m-50m': 50000000,
+    '50m-plus': 250000000,
+  };
+  const revEst = revCeilingMap[businessProfile?.annual_revenue_band || ''] || 0;
+  const budgetEur = tender.budget?.amount_eur ?? tender.budget?.amount ?? null;
+  if (revEst > 0 && budgetEur != null) {
+    if (budgetEur <= revEst * 1.5) {
+      checks.push({ label: 'Turnover ratio', status: 'pass', detail: 'Contract value aligns with your revenue band' });
+    } else if (businessProfile?.open_to_consortium) {
+      checks.push({ label: 'Turnover ratio', status: 'warn', detail: 'Contract ceiling exceeds typical solo turnover ratio; consider teaming' });
+      cautions.push('High turnover ratio (consider teaming)');
+    } else {
+      checks.push({ label: 'Turnover ratio', status: 'blocker', detail: 'Contract value significantly exceeds declared annual revenue band' });
+      blockers.push('Turnover threshold risk');
+    }
+  }
+
+  // 3. Lead time check
+  const minLead = Number(prefs?.min_lead_days || 0);
+  if (tender.deadline_at) {
+    const daysLeft = Math.floor((Date.parse(tender.deadline_at) - Date.now()) / (1000 * 60 * 60 * 24));
+    if (daysLeft < 7) {
+      checks.push({ label: 'Submission runway', status: 'warn', detail: `Urgent: only ${Math.max(0, daysLeft)} days remaining` });
+      cautions.push(`Urgent deadline (${Math.max(0, daysLeft)}d)`);
+    } else if (minLead > 0 && daysLeft < minLead) {
+      checks.push({ label: 'Submission runway', status: 'warn', detail: `${daysLeft}d left (below your ${minLead}d target)` });
+      cautions.push(`Below ${minLead}d lead time`);
+    } else {
+      checks.push({ label: 'Submission runway', status: 'pass', detail: `${daysLeft} days remaining` });
+    }
+  }
+
+  // 4. Credential / Clearance detection against user's held catalog items
+  const heldSlugs = new Set((userCreds || []).map((c) => c.slug));
+  const heldLabelsLower = (userCreds || []).map((c) => String(c.label || '').toLowerCase());
+  const DETECTORS = [
+    { label: 'ISO 27001', pat: /\biso\s*\/?\s*(?:iec\s*)?27001\b/i, slugHint: 'iso-27001' },
+    { label: 'Cyber Essentials', pat: /\bcyber essentials\b/i, slugHint: 'cyber-essentials' },
+    { label: 'SOC 2', pat: /\bsoc\s*2\b/i, slugHint: 'soc-2' },
+    { label: 'IRAP / ISM', pat: /\b(?:irap|information security manual)\b/i, slugHint: 'irap' },
+    { label: 'Security Clearance (SC/DV/Secret/NV1)', pat: /\b(?:sc cleared|dv cleared|secret clearance|top secret|nv1|nv2|facility security clearance)\b/i, slugHint: 'clearance' },
+    { label: 'TBIPS / SBIPS Supply Arrangement', pat: /\b(?:tbips|sbips)\b/i, slugHint: 'tbips' },
+    { label: 'Indigenous Set-Aside', pat: /\bindigenous set-aside\b/i, slugHint: 'indigenous' },
+  ];
+
+  const missingCreds = [];
+  for (const d of DETECTORS) {
+    if (d.pat.test(hay)) {
+      const hasIt =
+        Array.from(heldSlugs).some((s) => s.includes(d.slugHint)) ||
+        heldLabelsLower.some((l) => l.includes(d.slugHint));
+      if (hasIt) {
+        checks.push({ label: d.label, status: 'pass', detail: `Matched in your Business Profile` });
+      } else {
+        missingCreds.push(d.label);
+        checks.push({ label: d.label, status: 'blocker', detail: `Mentioned in tender; not in your saved credentials` });
+        blockers.push(`Missing ${d.label}`);
+      }
+    }
+  }
+
+  let verdict = 'GO';
+  if (blockers.length > 0) verdict = 'NO_GO_BLOCKER';
+  else if (cautions.length > 0) verdict = 'REVIEW';
+
+  return {
+    verdict,
+    vehicle,
+    blockers,
+    cautions,
+    missing_credentials: missingCreds,
+    checks,
+  };
+}
+
+export function matchTendersForPrefs(tenders, prefs, sinceIso = null) {
   const markets = new Set((prefs.target_markets || []).map(normalizeMarketCode).filter(Boolean));
   const cats = new Set((prefs.categories || []).map(normalizeCategorySlug).filter(Boolean));
   const minVal = Number(prefs.min_value_eur || 0);
@@ -165,32 +322,35 @@ export function matchTendersForPrefs(tenders, prefs, sentUidsSet = new Set()) {
     .map((w) => w.trim().toLowerCase())
     .filter(Boolean);
 
+  const sinceMs = sinceIso ? Date.parse(sinceIso) : 0;
   const nowMs = Date.now();
   const matched = [];
 
   for (const t of tenders) {
-    if (!t || !t.uid || sentUidsSet.has(t.uid)) continue;
+    if (!t || !t.uid) continue;
 
-    // 1. Market filter
+    // Timestamp watermark gate: only send notices first seen strictly after last dispatch!
+    if (sinceMs > 0) {
+      const seenMs = Date.parse(t.first_seen_at || t.published_at || '');
+      if (Number.isFinite(seenMs) && seenMs <= sinceMs) continue;
+    }
+
     if (markets.size > 0) {
       const reg = normalizeMarketCode(t.region);
       const cc = normalizeMarketCode(t.country_code);
       if (!markets.has(reg) && !markets.has(cc)) continue;
     }
 
-    // 2. Category filter
     if (cats.size > 0) {
       const tCats = (t.taxonomy?.categories || []).map(normalizeCategorySlug);
       if (!tCats.some((c) => cats.has(c))) continue;
     }
 
-    // 3. Budget floor (keep undisclosed only if minVal == 0)
     if (minVal > 0) {
       const amtEur = t.budget?.amount_eur ?? t.budget?.amount ?? null;
       if (amtEur == null || Number(amtEur) < minVal) continue;
     }
 
-    // 4. Minimum lead time
     if (minLead > 0 && t.deadline_at) {
       const dlMs = Date.parse(t.deadline_at);
       if (Number.isFinite(dlMs)) {
@@ -200,16 +360,8 @@ export function matchTendersForPrefs(tenders, prefs, sentUidsSet = new Set()) {
     }
 
     const haystack = `${t.title || ''} ${t.summary || ''} ${t.buyer?.name || ''}`.toLowerCase();
-
-    // 5. Exclude keywords
-    if (exclWords.length > 0 && exclWords.some((w) => haystack.includes(w))) {
-      continue;
-    }
-
-    // 6. Must-have keywords (at least one match if specified)
-    if (mustWords.length > 0 && !mustWords.some((w) => haystack.includes(w))) {
-      continue;
-    }
+    if (exclWords.length > 0 && exclWords.some((w) => haystack.includes(w))) continue;
+    if (mustWords.length > 0 && !mustWords.some((w) => haystack.includes(w))) continue;
 
     matched.push(t);
   }
@@ -217,8 +369,8 @@ export function matchTendersForPrefs(tenders, prefs, sentUidsSet = new Set()) {
   return matched.sort((a, b) => (b.fit_score || 0) - (a.fit_score || 0));
 }
 
-export function renderDigestHtml(user, matchedTenders, appOrigin) {
-  const unsubUrl = `https://api.openittenders.com/api/unsubscribe?token=${encodeURIComponent(user.unsubscribe_token)}`;
+export function renderDigestHtml(user, matchedTenders, appOrigin, readinessMap = {}) {
+  const unsubUrl = `${appOrigin}/api/unsubscribe?token=${encodeURIComponent(user.unsubscribe_token)}`;
   const rows = matchedTenders
     .slice(0, 12)
     .map((t) => {
@@ -232,6 +384,15 @@ export function renderDigestHtml(user, matchedTenders, appOrigin) {
       const buyer = escapeHtml(t.buyer?.name || 'Public Authority');
       const title = escapeHtml(t.title || 'Untitled IT Tender');
       const market = escapeHtml(`${t.region || ''} · ${t.country_name || ''}`.replace(/^ · | · $/g, ''));
+      const rd = readinessMap[t.uid];
+      const badge = rd
+        ? rd.verdict === 'GO'
+          ? '<span style="color:#15803d;font-weight:700;">GO</span>'
+          : rd.verdict === 'REVIEW'
+          ? '<span style="color:#b45309;font-weight:700;">REVIEW</span>'
+          : '<span style="color:#b91c1c;font-weight:700;">BLOCKER</span>'
+        : '';
+      const vehicleLine = rd ? `<div style="font-size:12px;color:#4B5563;margin-bottom:6px;">${badge} · ${escapeHtml(rd.vehicle)}</div>` : '';
       return `
         <tr>
           <td style="padding:16px 0;border-bottom:1px solid #e5e7eb;">
@@ -241,8 +402,9 @@ export function renderDigestHtml(user, matchedTenders, appOrigin) {
             <a href="${href}" style="font-family:Georgia,serif;font-size:18px;font-weight:600;color:#111827;text-decoration:none;display:block;margin-bottom:4px;">
               ${title}
             </a>
-            <div style="font-size:13px;color:#4B5563;margin-bottom:8px;">${buyer}</div>
-            <a href="${href}" style="font-size:13px;font-weight:600;color:#0B4F6C;text-decoration:none;">View tender brief &rarr;</a>
+            <div style="font-size:13px;color:#4B5563;margin-bottom:4px;">${buyer}</div>
+            ${vehicleLine}
+            <a href="${href}" style="font-size:13px;font-weight:600;color:#0B4F6C;text-decoration:none;">View full tailored brief &rarr;</a>
           </td>
         </tr>`;
     })
@@ -259,12 +421,12 @@ export function renderDigestHtml(user, matchedTenders, appOrigin) {
     <div style="padding:24px 28px;">
       <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">${greeting}</p>
       <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#4B5563;">
-        We matched <strong>${matchedTenders.length}</strong> new IT ${matchedTenders.length === 1 ? 'opportunity' : 'opportunities'} against your saved criteria today. Reply directly to this email anytime to refine your markets, deal floor, or keywords.
+        We matched <strong>${matchedTenders.length}</strong> new IT ${matchedTenders.length === 1 ? 'opportunity' : 'opportunities'} published since your last briefing. Reply directly to this email anytime or update your preferences in your workspace.
       </p>
       <table width="100%" cellpadding="0" cellspacing="0" role="presentation">${rows}</table>
       <div style="margin-top:24px;">
-        <a href="${appOrigin}/" style="display:inline-block;background:#B45309;color:#FFFFFF;font-size:14px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;">
-          Browse all open IT tenders
+        <a href="${appOrigin}/workspace/" style="display:inline-block;background:#B45309;color:#FFFFFF;font-size:14px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;">
+          Open your workspace
         </a>
       </div>
       <p style="margin:24px 0 0;font-size:14px;color:#4B5563;">
@@ -273,7 +435,7 @@ export function renderDigestHtml(user, matchedTenders, appOrigin) {
         Open IT Tenders · maria@openittenders.com
       </p>
       <p style="margin:20px 0 0;padding-top:14px;border-top:1px solid #e5e7eb;font-size:12px;color:#6B7280;">
-        You are receiving this matched briefing because you requested access at openittenders.com.
+        You are receiving this briefing because you subscribed at openittenders.com.
         <a href="${unsubUrl}" style="color:#0B4F6C;">Unsubscribe in one click</a>.
       </p>
     </div>
@@ -282,9 +444,7 @@ export function renderDigestHtml(user, matchedTenders, appOrigin) {
 }
 
 async function sendResendEmail(env, { to, subject, html, replyTo }) {
-  if (!env.RESEND_API_KEY) {
-    return { ok: false, error: 'Email delivery is not configured.' };
-  }
+  if (!env.RESEND_API_KEY) return { ok: false, error: 'Email delivery is not configured.' };
   const resp = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -300,16 +460,14 @@ async function sendResendEmail(env, { to, subject, html, replyTo }) {
     }),
   });
   const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) {
-    return { ok: false, error: data.message || `Resend HTTP ${resp.status}` };
-  }
+  if (!resp.ok) return { ok: false, error: data.message || `Resend HTTP ${resp.status}` };
   return { ok: true, id: data.id || null };
 }
 
 function corsHeaders(request) {
   const origin = request.headers.get('Origin') || '';
   const headers = {
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Credentials': 'true',
     Vary: 'Origin',
@@ -320,22 +478,27 @@ function corsHeaders(request) {
   return headers;
 }
 
-function jsonResponse(request, status, payload, extraHeaders = {}) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      ...corsHeaders(request),
-      ...extraHeaders,
-    },
+function jsonResponse(request, status, payload, cookies = []) {
+  const headers = new Headers({
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...corsHeaders(request),
   });
+  for (const c of cookies) headers.append('Set-Cookie', c);
+  return new Response(JSON.stringify(payload), { status, headers });
 }
 
-function buildSessionCookie(request, rawToken, maxAge = SESSION_TTL_SECONDS) {
-  const host = new URL(request.url).hostname;
-  const domainPart = host.endsWith('openittenders.com') ? '; Domain=.openittenders.com' : '';
-  return `${SESSION_COOKIE}=${rawToken}; Path=/${domainPart}; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+function buildAuthCookies(rawToken, maxAge = SESSION_TTL_SECONDS) {
+  if (!rawToken || maxAge === 0) {
+    return [
+      `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+      `${HINT_COOKIE}=; Path=/; Secure; SameSite=Lax; Max-Age=0`,
+    ];
+  }
+  return [
+    `${SESSION_COOKIE}=${rawToken}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`,
+    `${HINT_COOKIE}=1; Path=/; Secure; SameSite=Lax; Max-Age=${maxAge}`,
+  ];
 }
 
 function getCookie(request, name) {
@@ -365,7 +528,8 @@ async function getAuthenticatedUser(request, env) {
   if (!rawToken) return null;
   const tokenHash = await sha256Hex(rawToken);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.email, u.company_name, u.plan_status, u.trial_ends_at, u.unsubscribe_token, s.expires_at
+    `SELECT u.id, u.email, u.company_name, u.plan_status, u.trial_ends_at, u.unsubscribe_token,
+            u.stripe_customer_id, u.stripe_subscription_id, s.expires_at
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ?`
@@ -380,31 +544,119 @@ async function getAuthenticatedUser(request, env) {
   return row;
 }
 
-async function loadUserPreferences(env, userId) {
-  const row = await env.DB.prepare('SELECT * FROM preferences WHERE user_id = ?').bind(userId).first();
-  if (!row) {
-    return {
-      target_markets: ['UK', 'IE', 'AU', 'CA', 'EU'],
-      categories: [],
-      min_value_eur: 0,
-      min_lead_days: 0,
-      must_have_keywords: '',
-      exclude_keywords: '',
-      digest_frequency: 'daily',
-    };
-  }
+async function loadUserFullState(env, userId) {
+  const [prefRow, bpRow, credsRes, whRow, keyRow] = await Promise.all([
+    env.DB.prepare('SELECT * FROM preferences WHERE user_id = ?').bind(userId).first(),
+    env.DB.prepare('SELECT * FROM business_profiles WHERE user_id = ?').bind(userId).first(),
+    env.DB.prepare(
+      `SELECT c.id, c.slug, c.label, c.category, c.market_scope, c.status
+       FROM user_credentials uc
+       JOIN capability_catalog c ON c.id = uc.catalog_id
+       WHERE uc.user_id = ?
+       ORDER BY c.label ASC`
+    )
+      .bind(userId)
+      .all(),
+    env.DB.prepare('SELECT url, active, last_webhook_sent_at, failure_count FROM subscriber_webhooks WHERE user_id = ?')
+      .bind(userId)
+      .first(),
+    env.DB.prepare('SELECT key_prefix, label, last_used_at, created_at FROM api_keys WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1')
+      .bind(userId)
+      .first(),
+  ]);
+
+  const preferences = prefRow
+    ? {
+        target_markets: JSON.parse(prefRow.target_markets_json || '[]'),
+        categories: JSON.parse(prefRow.categories_json || '[]'),
+        min_value_eur: prefRow.min_value_eur || 0,
+        min_lead_days: prefRow.min_lead_days || 0,
+        must_have_keywords: prefRow.must_have_keywords || '',
+        exclude_keywords: prefRow.exclude_keywords || '',
+        digest_frequency: prefRow.digest_frequency || 'daily',
+        last_email_sent_at: prefRow.last_email_sent_at || null,
+      }
+    : {
+        target_markets: ['UK', 'IE', 'AU', 'CA', 'EU'],
+        categories: [],
+        min_value_eur: 0,
+        min_lead_days: 0,
+        must_have_keywords: '',
+        exclude_keywords: '',
+        digest_frequency: 'daily',
+        last_email_sent_at: null,
+      };
+
+  const business_profile = bpRow
+    ? {
+        team_size: bpRow.team_size || '',
+        annual_revenue_band: bpRow.annual_revenue_band || '',
+        entity_countries: JSON.parse(bpRow.entity_countries_json || '[]'),
+        open_to_consortium: Boolean(bpRow.open_to_consortium),
+      }
+    : {
+        team_size: '',
+        annual_revenue_band: '',
+        entity_countries: [],
+        open_to_consortium: true,
+      };
+
   return {
-    target_markets: JSON.parse(row.target_markets_json || '[]'),
-    categories: JSON.parse(row.categories_json || '[]'),
-    min_value_eur: row.min_value_eur || 0,
-    min_lead_days: row.min_lead_days || 0,
-    must_have_keywords: row.must_have_keywords || '',
-    exclude_keywords: row.exclude_keywords || '',
-    digest_frequency: row.digest_frequency || 'daily',
+    preferences,
+    business_profile,
+    credentials: credsRes?.results || [],
+    webhook: whRow
+      ? {
+          url: whRow.url,
+          active: Boolean(whRow.active),
+          last_webhook_sent_at: whRow.last_webhook_sent_at || null,
+          failure_count: whRow.failure_count || 0,
+        }
+      : null,
+    api_key: keyRow || null,
   };
 }
 
-async function issueMagicLink(env, userId, purpose = 'login') {
+async function saveUserCredentials(env, userId, catalogIds = [], suggestedLabels = []) {
+  const nowIso = new Date().toISOString();
+  const finalIds = new Set(
+    (Array.isArray(catalogIds) ? catalogIds : [])
+      .map((x) => String(x || '').trim())
+      .filter((x) => x.length > 0 && x.length <= 64)
+  );
+
+  for (const rawLabel of Array.isArray(suggestedLabels) ? suggestedLabels.slice(0, 15) : []) {
+    const label = String(rawLabel || '').trim().slice(0, 100);
+    if (label.length < 2) continue;
+    const slug = slugify(label);
+    if (!slug) continue;
+    let existing = await env.DB.prepare('SELECT id FROM capability_catalog WHERE slug = ?').bind(slug).first();
+    if (existing) {
+      finalIds.add(existing.id);
+    } else {
+      const cid = `usr_${randomToken(8)}`;
+      await env.DB.prepare(
+        `INSERT INTO capability_catalog (id, slug, label, category, market_scope, match_patterns_json, status, usage_count, created_by_user_id, created_at)
+         VALUES (?, ?, ?, 'certification', 'GLOBAL', ?, 'user_suggested', 1, ?, ?)`
+      )
+        .bind(cid, slug, label, JSON.stringify([label.toLowerCase()]), userId, nowIso)
+        .run();
+      finalIds.add(cid);
+    }
+  }
+
+  await env.DB.prepare('DELETE FROM user_credentials WHERE user_id = ?').bind(userId).run();
+  for (const cid of finalIds) {
+    await env.DB.prepare('INSERT OR IGNORE INTO user_credentials (user_id, catalog_id, created_at) VALUES (?, ?, ?)')
+      .bind(userId, cid, nowIso)
+      .run();
+    await env.DB.prepare('UPDATE capability_catalog SET usage_count = usage_count + 1 WHERE id = ?')
+      .bind(cid)
+      .run();
+  }
+}
+
+async function issueMagicLink(env, userId, appOrigin) {
   const rawToken = randomToken(32);
   const tokenHash = await sha256Hex(rawToken);
   const now = new Date();
@@ -412,19 +664,74 @@ async function issueMagicLink(env, userId, purpose = 'login') {
   await env.DB.prepare(
     'INSERT INTO magic_links (token_hash, user_id, purpose, expires_at, created_at) VALUES (?, ?, ?, ?, ?)'
   )
-    .bind(tokenHash, userId, purpose, expires.toISOString(), now.toISOString())
+    .bind(tokenHash, userId, 'login', expires.toISOString(), now.toISOString())
     .run();
-  return `https://api.openittenders.com/api/auth/verify?token=${encodeURIComponent(rawToken)}`;
+  // Always on root domain openittenders.com — never api.* subdomain!
+  return `${appOrigin}/signin/?token=${encodeURIComponent(rawToken)}`;
+}
+
+async function verifyStripeSignature(rawBody, sigHeader, secret) {
+  if (!sigHeader || !secret) return false;
+  const parts = {};
+  for (const kv of sigHeader.split(',')) {
+    const [k, v] = kv.trim().split('=');
+    if (k && v) parts[k] = v;
+  }
+  const ts = parseInt(parts.t || '0', 10);
+  if (!ts || Math.abs(Math.floor(Date.now() / 1000) - ts) > 300) return false;
+  const expected = await hmacSha256Hex(secret, `${ts}.${rawBody}`);
+  return constantTimeEqual(expected, parts.v1 || '');
+}
+
+async function createStripeCheckout(env, user, appOrigin) {
+  if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PRICE_ID_PRO) {
+    return { configured: false, url: null };
+  }
+  const form = new URLSearchParams();
+  form.set('mode', 'subscription');
+  form.set('line_items[0][price]', env.STRIPE_PRICE_ID_PRO);
+  form.set('line_items[0][quantity]', '1');
+  form.set('subscription_data[trial_period_days]', '3');
+  form.set('subscription_data[metadata][user_id]', user.id);
+  form.set('client_reference_id', user.id);
+  form.set('success_url', `${appOrigin}/workspace/?welcome=1`);
+  form.set('cancel_url', `${appOrigin}/#access`);
+  form.set('allow_promotion_codes', 'true');
+  if (user.stripe_customer_id) {
+    form.set('customer', user.stripe_customer_id);
+  } else {
+    form.set('customer_email', user.email);
+  }
+
+  const resp = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: form.toString(),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data.url) {
+    throw new Error(data.error?.message || `Stripe Checkout HTTP ${resp.status}`);
+  }
+  return { configured: true, url: data.url, sessionId: data.id };
 }
 
 async function readJsonBody(request) {
   const text = await request.text();
-  if (!text || text.length > 500000) return null;
+  if (!text || text.length > 1000000) return null;
   try {
     return JSON.parse(text);
   } catch {
     return null;
   }
+}
+
+function checkInternalAuth(request, env) {
+  const authHeader = request.headers.get('Authorization') || '';
+  const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  return Boolean(env.INTERNAL_DIGEST_SECRET && constantTimeEqual(provided, env.INTERNAL_DIGEST_SECRET));
 }
 
 export default {
@@ -438,18 +745,16 @@ export default {
     const appOrigin = (env.APP_ORIGIN || 'https://openittenders.com').replace(/\/$/, '');
 
     try {
-      // 1. Health check
+      // 1. Health
       if (request.method === 'GET' && path === '/api/health') {
         return jsonResponse(request, 200, { ok: true, service: 'open-it-tenders-api' });
       }
 
-      // 2. 3-Step Trial Signup (creates/updates user + preferences + sends Maria welcome/sign-in link)
+      // 2. Trial / Subscription Onboarding (saves preferences + business profile + credentials -> returns Stripe 3-day trial URL if configured)
       if (request.method === 'POST' && path === '/api/trial-signup') {
         const body = await readJsonBody(request);
         if (!body) return jsonResponse(request, 400, { error: 'Invalid request body.' });
-        if (String(body.website || '').trim()) {
-          return jsonResponse(request, 200, { ok: true });
-        }
+        if (String(body.website || '').trim()) return jsonResponse(request, 200, { ok: true });
 
         const email = String(body.work_email || body.email || '').trim().toLowerCase();
         const company = String(body.company || '').trim().slice(0, 140);
@@ -464,7 +769,7 @@ export default {
           ? body.target_markets.map(normalizeMarketCode).filter(Boolean).slice(0, 10)
           : ['UK', 'IE', 'AU', 'CA', 'EU'];
         const categories = Array.isArray(body.categories)
-          ? body.categories.map(normalizeCategorySlug).filter(Boolean).slice(0, 10)
+          ? body.categories.map(normalizeCategorySlug).filter(Boolean).slice(0, 15)
           : [];
         const minValueEur = parseMinValueEur(body.min_value ?? body.min_value_eur);
         const minLeadDays = parseMinLeadDays(body.min_lead_time ?? body.min_lead_days);
@@ -475,26 +780,28 @@ export default {
         const nowIso = now.toISOString();
         const trialEndsIso = new Date(now.getTime() + 1000 * 60 * 60 * 24 * 3).toISOString();
 
-        let existing = await env.DB.prepare('SELECT id, plan_status FROM users WHERE email = ?')
+        let existing = await env.DB.prepare(
+          'SELECT id, plan_status, stripe_customer_id FROM users WHERE email = ?'
+        )
           .bind(email)
           .first();
 
         let userId;
+        const stripeEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID_PRO);
+        const initialPlan = stripeEnabled ? 'pending_checkout' : 'trial';
+
         if (existing) {
           userId = existing.id;
-          await env.DB.prepare(
-            'UPDATE users SET company_name = ?, updated_at = ? WHERE id = ?'
-          )
+          await env.DB.prepare('UPDATE users SET company_name = ?, updated_at = ? WHERE id = ?')
             .bind(company, nowIso, userId)
             .run();
         } else {
           userId = crypto.randomUUID();
-          const unsubToken = randomToken(24);
           await env.DB.prepare(
             `INSERT INTO users (id, email, company_name, auth_provider, plan_status, trial_ends_at, unsubscribe_token, created_at, updated_at)
-             VALUES (?, ?, ?, 'email', 'trial', ?, ?, ?, ?)`
+             VALUES (?, ?, ?, 'email', ?, ?, ?, ?, ?)`
           )
-            .bind(userId, email, company, trialEndsIso, unsubToken, nowIso, nowIso)
+            .bind(userId, email, company, initialPlan, trialEndsIso, randomToken(24), nowIso, nowIso)
             .run();
         }
 
@@ -510,73 +817,95 @@ export default {
              exclude_keywords = excluded.exclude_keywords,
              updated_at = excluded.updated_at`
         )
-          .bind(
-            userId,
-            JSON.stringify(targetMarkets),
-            JSON.stringify(categories),
-            minValueEur,
-            minLeadDays,
-            mustHaveKeywords,
-            excludeKeywords,
-            nowIso
-          )
+          .bind(userId, JSON.stringify(targetMarkets), JSON.stringify(categories), minValueEur, minLeadDays, mustHaveKeywords, excludeKeywords, nowIso)
           .run();
 
-        const signInUrl = await issueMagicLink(env, userId, 'login');
+        if (body.business_profile && typeof body.business_profile === 'object') {
+          const bp = body.business_profile;
+          const entities = Array.isArray(bp.entity_countries)
+            ? bp.entity_countries.map(normalizeMarketCode).filter(Boolean).slice(0, 10)
+            : targetMarkets;
+          await env.DB.prepare(
+            `INSERT INTO business_profiles (user_id, team_size, annual_revenue_band, entity_countries_json, open_to_consortium, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT(user_id) DO UPDATE SET
+               team_size = excluded.team_size,
+               annual_revenue_band = excluded.annual_revenue_band,
+               entity_countries_json = excluded.entity_countries_json,
+               open_to_consortium = excluded.open_to_consortium,
+               updated_at = excluded.updated_at`
+          )
+            .bind(
+              userId,
+              String(bp.team_size || '').slice(0, 40),
+              String(bp.annual_revenue_band || '').slice(0, 40),
+              JSON.stringify(entities),
+              bp.open_to_consortium === false ? 0 : 1,
+              nowIso
+            )
+            .run();
+        }
+
+        if (Array.isArray(body.credential_ids) || Array.isArray(body.suggested_credentials)) {
+          await saveUserCredentials(env, userId, body.credential_ids, body.suggested_credentials);
+        }
+
         const sessionToken = await createSession(env, userId);
 
-        const welcomeHtml = `
-          <div style="background:#F6F5F1;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111827;">
+        // If Stripe is configured, redirect user directly to Stripe 3-day free trial Checkout!
+        if (stripeEnabled && (!existing || existing.plan_status !== 'pro')) {
+          const checkout = await createStripeCheckout(
+            env,
+            { id: userId, email, stripe_customer_id: existing?.stripe_customer_id || null },
+            appOrigin
+          );
+          return jsonResponse(
+            request,
+            200,
+            { ok: true, checkout_url: checkout.url, plan_status: initialPlan },
+            buildAuthCookies(sessionToken)
+          );
+        }
+
+        // Otherwise send welcome + same-origin sign-in link from Maria immediately
+        const signInUrl = await issueMagicLink(env, userId, appOrigin);
+        await sendResendEmail(env, {
+          to: email,
+          subject: 'Your Open IT Tenders matched workspace is ready',
+          html: `<div style="background:#F6F5F1;padding:32px 16px;font-family:-apple-system,sans-serif;color:#111827;">
             <div style="max-width:580px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;overflow:hidden;">
               <div style="background:#0B0F17;padding:22px 28px;border-bottom:4px solid #F59E0B;">
                 <div style="font-family:Georgia,serif;font-size:16px;font-weight:600;letter-spacing:0.06em;color:#F3F4F6;">OPEN IT TENDERS</div>
               </div>
               <div style="padding:24px 28px;">
-                <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">Hi ${escapeHtml(company)} team,</p>
-                <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#4B5563;">
-                  Your 3-day free matched tender feed is active. Every morning you will receive newly published IT tenders matched to <strong>${escapeHtml(targetMarkets.join(', '))}</strong>.
-                </p>
-                <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#4B5563;">
-                  Use the link below anytime to sign in and sync your criteria directly on openittenders.com:
-                </p>
-                <a href="${signInUrl}" style="display:inline-block;background:#B45309;color:#FFFFFF;font-size:14px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;">
-                  Sign in to Open IT Tenders
-                </a>
-                <p style="margin:24px 0 0;font-size:14px;color:#4B5563;">
-                  Best,<br/><strong style="color:#111827;">Maria</strong><br/>Open IT Tenders · maria@openittenders.com
-                </p>
+                <p style="margin:0 0 14px;font-size:15px;">Hi ${escapeHtml(company)} team,</p>
+                <p style="margin:0 0 18px;font-size:15px;color:#4B5563;">Your matched IT tender feed is active for <strong>${escapeHtml(targetMarkets.join(', '))}</strong>. Open your workspace below anytime to refine criteria, add certifications, or configure webhooks:</p>
+                <a href="${signInUrl}" style="display:inline-block;background:#B45309;color:#FFFFFF;font-size:14px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;">Open your workspace</a>
+                <p style="margin:24px 0 0;font-size:14px;color:#4B5563;">Best,<br/><strong style="color:#111827;">Maria</strong><br/>Open IT Tenders · maria@openittenders.com</p>
               </div>
             </div>
-          </div>`;
-
-        await sendResendEmail(env, {
-          to: email,
-          subject: 'Your 3-day Open IT Tenders matched feed is active',
-          html: welcomeHtml,
+          </div>`,
         });
 
         return jsonResponse(
           request,
           200,
-          { ok: true, plan_status: existing ? existing.plan_status : 'trial' },
-          { 'Set-Cookie': buildSessionCookie(request, sessionToken) }
+          { ok: true, plan_status: existing ? existing.plan_status : 'trial', workspace_url: `${appOrigin}/workspace/?welcome=1` },
+          buildAuthCookies(sessionToken)
         );
       }
 
-      // 3. Contact form submission (stores in D1 + emails support@openittenders.com)
+      // 3. Contact form
       if (request.method === 'POST' && path === '/api/contact') {
         const body = await readJsonBody(request);
         if (!body) return jsonResponse(request, 400, { error: 'Invalid request body.' });
-        if (String(body.website || '').trim()) {
-          return jsonResponse(request, 200, { ok: true });
-        }
+        if (String(body.website || '').trim()) return jsonResponse(request, 200, { ok: true });
 
         const name = String(body.name || '').trim().slice(0, 120);
         const email = String(body.work_email || body.email || '').trim().toLowerCase();
         const company = String(body.company || '').trim().slice(0, 140);
         const topic = String(body.topic || 'General question').trim().slice(0, 100);
         const message = String(body.message || '').trim().slice(0, 2000);
-
         if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !message) {
           return jsonResponse(request, 400, { error: 'Please complete your name, valid work email, and message.' });
         }
@@ -590,14 +919,13 @@ export default {
         await sendResendEmail(env, {
           to: env.SUPPORT_EMAIL || 'support@openittenders.com',
           replyTo: email,
-          subject: `[Open IT Tenders Contact] ${topic} — ${name}`,
+          subject: `[Open IT Tenders Contact] ${topic} - ${name}`,
           html: `<p><strong>Name:</strong> ${escapeHtml(name)}</p>
                  <p><strong>Email:</strong> ${escapeHtml(email)}</p>
                  <p><strong>Company:</strong> ${escapeHtml(company || 'N/A')}</p>
                  <p><strong>Topic:</strong> ${escapeHtml(topic)}</p>
                  <p><strong>Message:</strong><br/>${escapeHtml(message).replace(/\n/g, '<br/>')}</p>`,
         });
-
         return jsonResponse(request, 200, { ok: true });
       }
 
@@ -608,24 +936,20 @@ export default {
         const email = String(body.email || '').trim().toLowerCase();
         const password = String(body.password || '');
         const company = String(body.company || '').trim().slice(0, 140);
-
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
           return jsonResponse(request, 400, { error: 'Please enter a valid work email.' });
         }
         if (password.length < 8 || password.length > 128) {
           return jsonResponse(request, 400, { error: 'Password must be at least 8 characters.' });
         }
-
         const existing = await env.DB.prepare('SELECT id, password_hash FROM users WHERE email = ?').bind(email).first();
         if (existing && existing.password_hash) {
           return jsonResponse(request, 409, { error: 'An account with this email already exists. Please sign in.' });
         }
-
         const pwHash = await hashPassword(password);
         const nowIso = new Date().toISOString();
         const trialEndsIso = new Date(Date.now() + 1000 * 60 * 60 * 24 * 3).toISOString();
         let userId;
-
         if (existing) {
           userId = existing.id;
           await env.DB.prepare('UPDATE users SET password_hash = ?, company_name = COALESCE(NULLIF(?, ""), company_name), updated_at = ? WHERE id = ?')
@@ -639,20 +963,10 @@ export default {
           )
             .bind(userId, email, pwHash, company, trialEndsIso, randomToken(24), nowIso, nowIso)
             .run();
-          await env.DB.prepare(
-            'INSERT OR IGNORE INTO preferences (user_id, updated_at) VALUES (?, ?)'
-          )
-            .bind(userId, nowIso)
-            .run();
+          await env.DB.prepare('INSERT OR IGNORE INTO preferences (user_id, updated_at) VALUES (?, ?)').bind(userId, nowIso).run();
         }
-
         const sessionToken = await createSession(env, userId);
-        return jsonResponse(
-          request,
-          200,
-          { ok: true, email },
-          { 'Set-Cookie': buildSessionCookie(request, sessionToken) }
-        );
+        return jsonResponse(request, 200, { ok: true, email }, buildAuthCookies(sessionToken));
       }
 
       // 5. Email + Password Login
@@ -661,22 +975,15 @@ export default {
         if (!body) return jsonResponse(request, 400, { error: 'Invalid request body.' });
         const email = String(body.email || '').trim().toLowerCase();
         const password = String(body.password || '');
-
         const user = await env.DB.prepare('SELECT id, email, password_hash FROM users WHERE email = ?').bind(email).first();
         if (!user || !(await verifyPassword(password, user.password_hash))) {
           return jsonResponse(request, 401, { error: 'Invalid email or password.' });
         }
-
         const sessionToken = await createSession(env, user.id);
-        return jsonResponse(
-          request,
-          200,
-          { ok: true, email: user.email },
-          { 'Set-Cookie': buildSessionCookie(request, sessionToken) }
-        );
+        return jsonResponse(request, 200, { ok: true, email: user.email }, buildAuthCookies(sessionToken));
       }
 
-      // 6. Send Magic Sign-In Link
+      // 6. Send Magic Sign-In Link (same-origin https://openittenders.com/signin/?token=...)
       if (request.method === 'POST' && path === '/api/auth/magic-link') {
         const body = await readJsonBody(request);
         const email = String(body?.email || '').trim().toLowerCase();
@@ -685,45 +992,38 @@ export default {
         }
         const user = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
         if (user) {
-          const link = await issueMagicLink(env, user.id, 'login');
+          const link = await issueMagicLink(env, user.id, appOrigin);
           await sendResendEmail(env, {
             to: email,
             subject: 'Your Open IT Tenders sign-in link',
-            html: `<p>Click below to sign in to Open IT Tenders (link expires in 30 minutes):</p>
-                   <p><a href="${link}" style="display:inline-block;background:#B45309;color:#FFFFFF;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600;">Sign in to Open IT Tenders</a></p>`,
+            html: `<div style="background:#F6F5F1;padding:28px 16px;font-family:-apple-system,sans-serif;color:#111827;">
+              <div style="max-width:540px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;padding:26px;">
+                <p style="margin:0 0 14px;">Click below to sign in to your Open IT Tenders workspace (valid for 30 minutes):</p>
+                <a href="${link}" style="display:inline-block;background:#B45309;color:#FFFFFF;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:600;">Sign in to Open IT Tenders</a>
+              </div>
+            </div>`,
           });
         }
-        // Always return ok to avoid email enumeration
         return jsonResponse(request, 200, { ok: true });
       }
 
-      // 7. Verify Magic Sign-In Link
-      if (request.method === 'GET' && path === '/api/auth/verify') {
-        const rawToken = url.searchParams.get('token') || '';
-        if (!rawToken) return Response.redirect(`${appOrigin}/?auth_error=missing`, 302);
+      // 7. Verify Magic Sign-In Token (called via POST from /signin/?token=... — no email 302 redirect!)
+      if (request.method === 'POST' && path === '/api/auth/verify') {
+        const body = await readJsonBody(request);
+        const rawToken = String(body?.token || '').trim();
+        if (!rawToken) return jsonResponse(request, 400, { error: 'Missing sign-in token.' });
         const tokenHash = await sha256Hex(rawToken);
-        const link = await env.DB.prepare(
-          'SELECT token_hash, user_id, expires_at, used_at FROM magic_links WHERE token_hash = ?'
-        )
+        const link = await env.DB.prepare('SELECT token_hash, user_id, expires_at, used_at FROM magic_links WHERE token_hash = ?')
           .bind(tokenHash)
           .first();
-
         if (!link || link.used_at || Date.parse(link.expires_at) < Date.now()) {
-          return Response.redirect(`${appOrigin}/?auth_error=expired`, 302);
+          return jsonResponse(request, 400, { error: 'This sign-in link has expired. Please request a fresh link.' });
         }
-
         await env.DB.prepare('UPDATE magic_links SET used_at = ? WHERE token_hash = ?')
           .bind(new Date().toISOString(), tokenHash)
           .run();
-
         const sessionToken = await createSession(env, link.user_id);
-        return new Response(null, {
-          status: 302,
-          headers: {
-            Location: `${appOrigin}/?signed_in=1`,
-            'Set-Cookie': buildSessionCookie(request, sessionToken),
-          },
-        });
+        return jsonResponse(request, 200, { ok: true }, buildAuthCookies(sessionToken));
       }
 
       // 8. Logout
@@ -733,19 +1033,14 @@ export default {
           const tokenHash = await sha256Hex(rawToken);
           await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
         }
-        return jsonResponse(
-          request,
-          200,
-          { ok: true },
-          { 'Set-Cookie': buildSessionCookie(request, '', 0) }
-        );
+        return jsonResponse(request, 200, { ok: true }, buildAuthCookies('', 0));
       }
 
-      // 9. Get Current User & Preferences
+      // 9. Get Current User + Preferences + Business Profile + Credentials + Webhook + API Key
       if (request.method === 'GET' && path === '/api/me') {
         const user = await getAuthenticatedUser(request, env);
-        if (!user) return jsonResponse(request, 200, { authenticated: false });
-        const preferences = await loadUserPreferences(env, user.id);
+        if (!user) return jsonResponse(request, 200, { authenticated: false }, buildAuthCookies('', 0));
+        const state = await loadUserFullState(env, user.id);
         return jsonResponse(request, 200, {
           authenticated: true,
           user: {
@@ -754,44 +1049,38 @@ export default {
             company_name: user.company_name,
             plan_status: user.plan_status,
             trial_ends_at: user.trial_ends_at,
+            has_billing: Boolean(user.stripe_customer_id),
           },
-          preferences,
+          ...state,
         });
       }
 
-      // 10. Update Preferences (Synced from browser criteria bar)
+      // 10. Update Preferences
       if (request.method === 'PATCH' && path === '/api/preferences') {
         const user = await getAuthenticatedUser(request, env);
         if (!user) return jsonResponse(request, 401, { error: 'Please sign in to save preferences.' });
         const body = await readJsonBody(request);
         if (!body) return jsonResponse(request, 400, { error: 'Invalid request body.' });
+        const state = await loadUserFullState(env, user.id);
+        const cur = state.preferences;
 
-        const current = await loadUserPreferences(env, user.id);
         const targetMarkets = Array.isArray(body.target_markets)
           ? body.target_markets.map(normalizeMarketCode).filter(Boolean).slice(0, 10)
-          : current.target_markets;
+          : cur.target_markets;
         const categories = Array.isArray(body.categories)
-          ? body.categories.map(normalizeCategorySlug).filter(Boolean).slice(0, 10)
-          : current.categories;
+          ? body.categories.map(normalizeCategorySlug).filter(Boolean).slice(0, 15)
+          : cur.categories;
         const minValueEur =
           body.min_value_eur !== undefined || body.min_value !== undefined
             ? parseMinValueEur(body.min_value_eur ?? body.min_value)
-            : current.min_value_eur;
+            : cur.min_value_eur;
         const minLeadDays =
           body.min_lead_days !== undefined || body.min_lead_time !== undefined
             ? parseMinLeadDays(body.min_lead_days ?? body.min_lead_time)
-            : current.min_lead_days;
-        const mustHave =
-          body.must_have_keywords !== undefined
-            ? String(body.must_have_keywords).trim().slice(0, 300)
-            : current.must_have_keywords;
-        const exclude =
-          body.exclude_keywords !== undefined
-            ? String(body.exclude_keywords).trim().slice(0, 300)
-            : current.exclude_keywords;
-        const freq = ['daily', 'weekly', 'paused'].includes(body.digest_frequency)
-          ? body.digest_frequency
-          : current.digest_frequency;
+            : cur.min_lead_days;
+        const mustHave = body.must_have_keywords !== undefined ? String(body.must_have_keywords).trim().slice(0, 300) : cur.must_have_keywords;
+        const exclude = body.exclude_keywords !== undefined ? String(body.exclude_keywords).trim().slice(0, 300) : cur.exclude_keywords;
+        const freq = ['daily', 'weekly', 'paused'].includes(body.digest_frequency) ? body.digest_frequency : cur.digest_frequency;
 
         const nowIso = new Date().toISOString();
         await env.DB.prepare(
@@ -807,34 +1096,231 @@ export default {
              digest_frequency = excluded.digest_frequency,
              updated_at = excluded.updated_at`
         )
+          .bind(user.id, JSON.stringify(targetMarkets), JSON.stringify(categories), minValueEur, minLeadDays, mustHave, exclude, freq, nowIso)
+          .run();
+
+        return jsonResponse(request, 200, { ok: true });
+      }
+
+      // 11. Update Business Profile & Credentials (supports crowdsourced suggestions!)
+      if (request.method === 'PATCH' && path === '/api/business-profile') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Please sign in to update your business profile.' });
+        const body = await readJsonBody(request);
+        if (!body) return jsonResponse(request, 400, { error: 'Invalid request body.' });
+
+        const nowIso = new Date().toISOString();
+        const entities = Array.isArray(body.entity_countries)
+          ? body.entity_countries.map(normalizeMarketCode).filter(Boolean).slice(0, 10)
+          : [];
+
+        await env.DB.prepare(
+          `INSERT INTO business_profiles (user_id, team_size, annual_revenue_band, entity_countries_json, open_to_consortium, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET
+             team_size = excluded.team_size,
+             annual_revenue_band = excluded.annual_revenue_band,
+             entity_countries_json = excluded.entity_countries_json,
+             open_to_consortium = excluded.open_to_consortium,
+             updated_at = excluded.updated_at`
+        )
           .bind(
             user.id,
-            JSON.stringify(targetMarkets),
-            JSON.stringify(categories),
-            minValueEur,
-            minLeadDays,
-            mustHave,
-            exclude,
-            freq,
+            String(body.team_size || '').slice(0, 40),
+            String(body.annual_revenue_band || '').slice(0, 40),
+            JSON.stringify(entities),
+            body.open_to_consortium === false ? 0 : 1,
             nowIso
           )
           .run();
 
-        return jsonResponse(request, 200, {
-          ok: true,
-          preferences: {
-            target_markets: targetMarkets,
-            categories,
-            min_value_eur: minValueEur,
-            min_lead_days: minLeadDays,
-            must_have_keywords: mustHave,
-            exclude_keywords: exclude,
-            digest_frequency: freq,
-          },
-        });
+        if (Array.isArray(body.credential_ids) || Array.isArray(body.suggested_credentials)) {
+          await saveUserCredentials(env, user.id, body.credential_ids, body.suggested_credentials);
+        }
+
+        const updated = await loadUserFullState(env, user.id);
+        return jsonResponse(request, 200, { ok: true, business_profile: updated.business_profile, credentials: updated.credentials });
       }
 
-      // 11. 1-Click Unsubscribe
+      // 12. Outbound Subscriber Webhook Configuration & Test Push
+      if (request.method === 'PUT' && path === '/api/webhook') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Please sign in first.' });
+        if (!['trial', 'trialing', 'pro'].includes(user.plan_status)) {
+          return jsonResponse(request, 403, { error: 'An active trial or Pro subscription is required for webhooks.' });
+        }
+        const body = await readJsonBody(request);
+        const webhookUrl = String(body?.url || '').trim();
+        const active = body?.active === false ? 0 : 1;
+        if (!isSafeWebhookUrl(webhookUrl)) {
+          return jsonResponse(request, 400, { error: 'Please enter a valid public HTTPS webhook URL.' });
+        }
+        const secret = `whsec_oit_${randomToken(20)}`;
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare(
+          `INSERT INTO subscriber_webhooks (id, user_id, url, hmac_secret, active, failure_count, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET
+             url = excluded.url,
+             active = excluded.active,
+             failure_count = 0,
+             updated_at = excluded.updated_at`
+        )
+          .bind(crypto.randomUUID(), user.id, webhookUrl, secret, active, nowIso, nowIso)
+          .run();
+        const saved = await env.DB.prepare('SELECT url, hmac_secret, active, last_webhook_sent_at FROM subscriber_webhooks WHERE user_id = ?')
+          .bind(user.id)
+          .first();
+        return jsonResponse(request, 200, { ok: true, webhook: saved });
+      }
+
+      if (request.method === 'POST' && path === '/api/webhook/test') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Please sign in first.' });
+        const wh = await env.DB.prepare('SELECT url, hmac_secret FROM subscriber_webhooks WHERE user_id = ? AND active = 1')
+          .bind(user.id)
+          .first();
+        if (!wh) return jsonResponse(request, 400, { error: 'Save an active HTTPS webhook URL first.' });
+
+        const payload = JSON.stringify({
+          event: 'tender.test',
+          sent_at: new Date().toISOString(),
+          company: user.company_name,
+          tenders: [
+            {
+              title: 'Sample Cloud & AI Platform Modernization',
+              region: 'UK',
+              country: 'United Kingdom',
+              budget: 'GBP 250,000',
+              readiness: { verdict: 'GO', vehicle: 'Direct Open Tender (RFP / RFT)' },
+              url: `${appOrigin}/`,
+            },
+          ],
+        });
+        const sig = await hmacSha256Hex(wh.hmac_secret, payload);
+        const resp = await fetch(wh.url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-OIT-Event': 'tender.test',
+            'X-OIT-Signature': `sha256=${sig}`,
+          },
+          body: payload,
+        });
+        return jsonResponse(request, 200, { ok: resp.ok, status_code: resp.status });
+      }
+
+      // 13. Pro-Only Personal MCP / API Key Rotation
+      if (request.method === 'POST' && path === '/api/api-keys/rotate') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Please sign in first.' });
+        if (user.plan_status !== 'pro') {
+          return jsonResponse(request, 403, { error: 'Personal MCP / API keys unlock automatically on the Pro Plan ($79/mo).' });
+        }
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare('UPDATE api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
+          .bind(nowIso, user.id)
+          .run();
+        const rawKey = `oit_live_${randomToken(24)}`;
+        const keyHash = await sha256Hex(rawKey);
+        const keyPrefix = rawKey.slice(0, 16);
+        await env.DB.prepare(
+          'INSERT INTO api_keys (id, user_id, key_prefix, key_hash, label, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+        )
+          .bind(crypto.randomUUID(), user.id, keyPrefix, keyHash, 'Pro MCP Key', nowIso)
+          .run();
+        return jsonResponse(request, 200, { ok: true, api_key: rawKey, key_prefix: keyPrefix });
+      }
+
+      // 14. Stripe Checkout & Customer Portal
+      if (request.method === 'POST' && path === '/api/billing/checkout') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Please sign in first.' });
+        const checkout = await createStripeCheckout(env, user, appOrigin);
+        if (!checkout.configured) {
+          return jsonResponse(request, 503, { error: 'Billing checkout is being configured. Contact billing@openittenders.com.' });
+        }
+        return jsonResponse(request, 200, { ok: true, checkout_url: checkout.url });
+      }
+
+      if (request.method === 'POST' && path === '/api/billing/portal') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user || !user.stripe_customer_id) {
+          return jsonResponse(request, 400, { error: 'No active billing profile found.' });
+        }
+        if (!env.STRIPE_SECRET_KEY) return jsonResponse(request, 503, { error: 'Billing portal unavailable.' });
+        const form = new URLSearchParams();
+        form.set('customer', user.stripe_customer_id);
+        form.set('return_url', `${appOrigin}/workspace/`);
+        const resp = await fetch('https://api.stripe.com/v1/billing_portal/sessions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: form.toString(),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.url) return jsonResponse(request, 502, { error: 'Could not open billing portal.' });
+        return jsonResponse(request, 200, { ok: true, portal_url: data.url });
+      }
+
+      // 15. Stripe Webhook Receiver
+      if (request.method === 'POST' && path === '/api/webhooks/stripe') {
+        const rawBody = await request.text();
+        const sig = request.headers.get('Stripe-Signature') || '';
+        if (!(await verifyStripeSignature(rawBody, sig, env.STRIPE_WEBHOOK_SECRET))) {
+          return jsonResponse(request, 400, { error: 'Invalid signature' });
+        }
+        const event = JSON.parse(rawBody);
+        const obj = event.data?.object || {};
+        const nowIso = new Date().toISOString();
+
+        if (event.type === 'checkout.session.completed') {
+          const userId = obj.client_reference_id;
+          const customerId = obj.customer || null;
+          const subId = obj.subscription || null;
+          if (userId) {
+            await env.DB.prepare(
+              `UPDATE users SET plan_status = 'trialing', stripe_customer_id = ?, stripe_subscription_id = ?, updated_at = ? WHERE id = ?`
+            )
+              .bind(customerId, subId, nowIso, userId)
+              .run();
+            await env.DB.prepare(
+              'INSERT INTO payment_events (id, user_id, stripe_customer_id, stripe_subscription_id, event_type, amount_cents, currency, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            )
+              .bind(crypto.randomUUID(), userId, customerId, subId, event.type, obj.amount_total || 0, (obj.currency || 'usd').toUpperCase(), nowIso)
+              .run();
+          }
+        } else if (event.type === 'invoice.paid') {
+          const customerId = obj.customer || null;
+          const amountPaid = Number(obj.amount_paid || 0);
+          if (customerId) {
+            const u = await env.DB.prepare('SELECT id FROM users WHERE stripe_customer_id = ?').bind(customerId).first();
+            if (u) {
+              const nextStatus = amountPaid > 0 ? 'pro' : 'trialing';
+              await env.DB.prepare('UPDATE users SET plan_status = ?, updated_at = ? WHERE id = ?')
+                .bind(nextStatus, nowIso, u.id)
+                .run();
+              await env.DB.prepare(
+                'INSERT INTO payment_events (id, user_id, stripe_customer_id, stripe_subscription_id, event_type, amount_cents, currency, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+              )
+                .bind(crypto.randomUUID(), u.id, customerId, obj.subscription || null, event.type, amountPaid, (obj.currency || 'usd').toUpperCase(), nowIso)
+                .run();
+            }
+          }
+        } else if (event.type === 'customer.subscription.deleted') {
+          const customerId = obj.customer || null;
+          if (customerId) {
+            await env.DB.prepare("UPDATE users SET plan_status = 'cancelled', updated_at = ? WHERE stripe_customer_id = ?")
+              .bind(nowIso, customerId)
+              .run();
+          }
+        }
+        return jsonResponse(request, 200, { received: true });
+      }
+
+      // 16. 1-Click Unsubscribe
       if (request.method === 'GET' && path === '/api/unsubscribe') {
         const token = url.searchParams.get('token') || '';
         if (token) {
@@ -850,100 +1336,77 @@ export default {
            <body style="font-family:-apple-system,sans-serif;background:#F6F5F1;color:#111827;padding:48px 20px;">
              <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #d6d3c9;border-radius:8px;padding:28px;">
                <h1 style="font-family:Georgia,serif;margin:0 0 12px;">Digest emails paused</h1>
-               <p style="color:#4B5563;line-height:1.6;">You will no longer receive daily tender briefings from Open IT Tenders. You can re-enable alerts anytime at <a href="${appOrigin}/" style="color:#0B4F6C;">openittenders.com</a>.</p>
+               <p style="color:#4B5563;line-height:1.6;">You will no longer receive daily tender briefings from Open IT Tenders. Re-enable alerts anytime in your <a href="${appOrigin}/workspace/" style="color:#0B4F6C;">workspace</a>.</p>
              </div>
            </body></html>`,
           { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
         );
       }
 
-      // 12. Internal Daily Digest Dispatcher (called post-ingestion by scheduled job)
-      if (request.method === 'POST' && path === '/api/internal/send-digests') {
-        const authHeader = request.headers.get('Authorization') || '';
-        const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-        if (!env.INTERNAL_DIGEST_SECRET || !constantTimeEqual(provided, env.INTERNAL_DIGEST_SECRET)) {
-          return jsonResponse(request, 401, { error: 'Unauthorized' });
-        }
-
-        const body = await readJsonBody(request);
-        const tenders = Array.isArray(body?.tenders) ? body.tenders : [];
-        const dryRun = Boolean(body?.dry_run);
-        const nowIso = new Date().toISOString();
-
-        const { results: subscribers } = await env.DB.prepare(
+      // 17. Internal Batch Endpoints (2 Worker requests/day total from GitHub Actions!)
+      if (request.method === 'GET' && path === '/api/internal/subscribers') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const { results: subs } = await env.DB.prepare(
           `SELECT u.id, u.email, u.company_name, u.plan_status, u.trial_ends_at, u.unsubscribe_token,
                   p.target_markets_json, p.categories_json, p.min_value_eur, p.min_lead_days,
-                  p.must_have_keywords, p.exclude_keywords, p.digest_frequency
+                  p.must_have_keywords, p.exclude_keywords, p.digest_frequency, p.last_email_sent_at,
+                  bp.team_size, bp.annual_revenue_band, bp.entity_countries_json, bp.open_to_consortium,
+                  w.url AS webhook_url, w.hmac_secret AS webhook_secret, w.active AS webhook_active, w.last_webhook_sent_at
            FROM users u
            JOIN preferences p ON p.user_id = u.id
-           WHERE u.plan_status IN ('trial', 'pro')
-             AND p.digest_frequency = 'daily'`
+           LEFT JOIN business_profiles bp ON bp.user_id = u.id
+           LEFT JOIN subscriber_webhooks w ON w.user_id = u.id
+           WHERE u.plan_status IN ('trial', 'trialing', 'pro')`
         ).all();
 
-        let sentCount = 0;
-        let skippedCount = 0;
-
-        for (const sub of subscribers || []) {
-          if (sub.plan_status === 'trial' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) < Date.now()) {
-            skippedCount++;
-            continue;
-          }
-
-          const { results: prevLogs } = await env.DB.prepare(
-            'SELECT tender_uids_json FROM delivery_log WHERE user_id = ? ORDER BY sent_at DESC LIMIT 30'
-          )
-            .bind(sub.id)
-            .all();
-
-          const sentSet = new Set();
-          for (const row of prevLogs || []) {
-            try {
-              for (const uid of JSON.parse(row.tender_uids_json || '[]')) sentSet.add(uid);
-            } catch {}
-          }
-
-          const prefs = {
-            target_markets: JSON.parse(sub.target_markets_json || '[]'),
-            categories: JSON.parse(sub.categories_json || '[]'),
-            min_value_eur: sub.min_value_eur || 0,
-            min_lead_days: sub.min_lead_days || 0,
-            must_have_keywords: sub.must_have_keywords || '',
-            exclude_keywords: sub.exclude_keywords || '',
-          };
-
-          const matched = matchTendersForPrefs(tenders, prefs, sentSet);
-          if (matched.length === 0) {
-            skippedCount++;
-            continue;
-          }
-
-          if (!dryRun) {
-            const html = renderDigestHtml(sub, matched, appOrigin);
-            const subject = `Today's Open IT Tenders briefing (${matched.length} matched ${matched.length === 1 ? 'opportunity' : 'opportunities'})`;
-            const res = await sendResendEmail(env, { to: sub.email, subject, html });
-            await env.DB.prepare(
-              'INSERT INTO delivery_log (id, user_id, sent_at, tender_uids_json, resend_message_id, status) VALUES (?, ?, ?, ?, ?, ?)'
-            )
-              .bind(
-                crypto.randomUUID(),
-                sub.id,
-                nowIso,
-                JSON.stringify(matched.slice(0, 12).map((t) => t.uid)),
-                res.id || null,
-                res.ok ? 'sent' : 'failed'
-              )
-              .run();
-          }
-          sentCount++;
+        const { results: allCreds } = await env.DB.prepare(
+          `SELECT uc.user_id, c.slug, c.label FROM user_credentials uc JOIN capability_catalog c ON c.id = uc.catalog_id`
+        ).all();
+        const credsByUser = {};
+        for (const row of allCreds || []) {
+          if (!credsByUser[row.user_id]) credsByUser[row.user_id] = [];
+          credsByUser[row.user_id].push({ slug: row.slug, label: row.label });
         }
 
         return jsonResponse(request, 200, {
           ok: true,
-          dry_run: dryRun,
-          subscribers_checked: (subscribers || []).length,
-          digests_sent: sentCount,
-          skipped: skippedCount,
+          subscribers: (subs || []).map((s) => ({
+            ...s,
+            credentials: credsByUser[s.id] || [],
+          })),
         });
+      }
+
+      if (request.method === 'POST' && path === '/api/internal/mark-dispatched') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const body = await readJsonBody(request);
+        const nowIso = new Date().toISOString();
+        const updates = Array.isArray(body?.updates) ? body.updates : [];
+
+        for (const u of updates) {
+          if (!u.user_id) continue;
+          if (u.email_sent_at) {
+            await env.DB.prepare('UPDATE preferences SET last_email_sent_at = ? WHERE user_id = ?')
+              .bind(u.email_sent_at, u.user_id)
+              .run();
+            await env.DB.prepare(
+              'INSERT INTO delivery_log (id, user_id, sent_at, tender_uids_json, resend_message_id, status) VALUES (?, ?, ?, ?, ?, ?)'
+            )
+              .bind(crypto.randomUUID(), u.user_id, u.email_sent_at, JSON.stringify(u.tender_uids || []), u.resend_message_id || null, 'sent')
+              .run();
+          }
+          if (u.webhook_sent_at) {
+            await env.DB.prepare('UPDATE subscriber_webhooks SET last_webhook_sent_at = ?, failure_count = 0 WHERE user_id = ?')
+              .bind(u.webhook_sent_at, u.user_id)
+              .run();
+          }
+        }
+
+        // Daily TTL hygiene: prune expired sessions & magic links so D1 stays tiny
+        await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(nowIso).run();
+        await env.DB.prepare('DELETE FROM magic_links WHERE expires_at < ?').bind(nowIso).run();
+
+        return jsonResponse(request, 200, { ok: true, updated: updates.length });
       }
 
       return jsonResponse(request, 404, { error: 'Not found' });

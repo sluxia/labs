@@ -4,7 +4,8 @@ main = "src/index.js"
 compatibility_date = "2025-12-01"
 
 routes = [
-  { pattern = "api.openittenders.com", custom_domain = true }
+  { pattern = "openittenders.com/api/*", zone_name = "openittenders.com" },
+  { pattern = "www.openittenders.com/api/*", zone_name = "openittenders.com" }
 ]
 
 [vars]

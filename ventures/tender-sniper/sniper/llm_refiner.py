@@ -36,35 +36,51 @@ from sniper.connectors import TenderNotice
 ALLOWED_CATEGORIES: frozenset[str] = frozenset({
     "ai-ml",
     "software-dev",
+    "web-mobile-ux",
     "cloud-infra",
+    "managed-it",
+    "networking-telecom",
     "crm-erp",
     "data-analytics",
     "cybersecurity",
+    "gis-iot",
+    "hardware-infra",
     "it-consulting",
 })
 
-# CPV / UNSPSC prefixes that positively indicate IT, software, cloud, telecom, or data contracts.
-IT_TAXONOMY_PREFIXES = ("72", "48", "302", "642", "4320", "4321", "4322", "4323", "8111", "8116", "D3", "N70", "5415")
+# CPV / UNSPSC prefixes that positively indicate IT, software, cloud, hardware, telecom, or data contracts.
+IT_TAXONOMY_PREFIXES = ("72", "48", "302", "324", "325", "642", "4320", "4321", "4322", "4323", "8111", "8116", "D3", "N70", "5415")
 
-# Strong title-level IT terms required to override an explicitly non-IT primary CPV/UNSPSC code.
+# Strong title-level IT deliverable terms required to override a non-IT primary CPV/UNSPSC or non-IT buyer domain
+# (e.g., "Fleet software for waste services" or "Tablets and Wi-Fi for hospital clinic" -> KEEP).
 STRONG_TITLE_IT_RE = re.compile(
     r"\b(?:software|cloud|saas|cyber\s*security|cybersecurity|artificial\s+intelligence|machine\s+learning|"
-    r"llm|generative\s+ai|data\s+platform|data\s+analytics|data\s+management|crm|erp|sap|servicenow|"
-    r"microsoft\s+365|dynamics\s+365|ict|it\s+managed|it\s+services|it\s+support|it\s+modernization|"
-    r"digital\s+twin|digital\s+registry|web\s+site\s+design|website\s+design|web\s+presence|"
-    r"content\s+management\s+system|information\s+system|database|sd-wan|server\s+infrastructure|"
-    r"identity\s+access|programmer\s+analyst|software\s+architect|ux\s+design)\b",
+    r"llm|generative\s+ai|data\s+platform|data\s+analytics|data\s+management|data\s+warehouse|crm|erp|sap|servicenow|"
+    r"microsoft\s+365|office\s+365|dynamics\s+365|ict|it\s+managed|managed\s+it|it\s+services|it\s+support|it\s+modernization|"
+    r"service\s+desk|help\s*desk|digital\s+twin|digital\s+registry|web\s*site|web\s+development|web\s+presence|mobile\s+app|"
+    r"content\s+management|cms|information\s+system|database|sd-wan|wi-?fi|voip|unified\s+communications|contact\s+cent(?:re|er)|"
+    r"network\s+(?:upgrade|infrastructure)|firewall|server\s+infrastructure|storage\s+servers?|laptops?|workstations?|tablets?|"
+    r"identity\s+access|iam|siem|mdr|mxdr|gis|geospatial|scada|telemetry|edrms|case\s+management|ehr|electronic\s+health\s+record|"
+    r"programmer\s+analyst|software\s+architect|ux\s+design|audio[- ]?visual|control\s+room|software\s+licen[cs]\w*)\b",
     re.IGNORECASE,
 )
 
-# Explicit out-of-context physical/facilities/civil works title patterns.
-NON_IT_TITLE_VETO_RE = re.compile(
-    r"\b(?:grass\s+verges|washroom\s+services|play\s+area\s+refurbishment|fishing\s+vessels|"
-    r"diving\s+services|flatbed\s+trailer|janitorial\s+services|duffle\s+bags|road\s+gravel|"
-    r"dust\s+control|vehicle\s+bodywork|ear\s+plug|furniture\s+for\s+workspaces|defibrillation\s+equipment|"
-    r"dressings\b|toner\s+cartridges|waste\s+collection\s+services|water\s+main\b|"
-    r"tissue\s+processors|outside\s+plant\s+construction|sanitary\s+upgrades|warden\s+building\s+reno|"
-    r"addEventListener|document\.addEvent)",
+# Physical construction / cleaning / facilities / commodities in title where the deliverable itself is non-IT
+# even if the buyer is an IT ministry or data centre (e.g., "Concrete pad construction for data centre" -> VETO).
+PHYSICAL_DELIVERABLE_VETO_RE = re.compile(
+    r"\b(?:cleaning\s+services|janitorial\s+services|grass\s+verges|washroom\s+services|play\s+area\s+refurbishment|"
+    r"fishing\s+vessels|diving\s+services|flatbed\s+trailer|duffle\s+bags|road\s+gravel|dust\s+control|"
+    r"vehicle\s+bodywork|ear\s+plug|furniture\s+for\s+workspaces|defibrillation\s+equipment|dressings\b|"
+    r"toner\s+cartridges|waste\s+collection\s+services|water\s+main\b|tissue\s+processors|"
+    r"outside\s+plant\s+construction|sanitary\s+upgrades|warden\s+building\s+reno|concrete\s+pad\s+construction|"
+    r"roof\s+replacement|plumbing\s+works|catering\s+services|addEventListener|document\.addEvent)\b",
+    re.IGNORECASE,
+)
+NON_IT_TITLE_VETO_RE = PHYSICAL_DELIVERABLE_VETO_RE
+
+# Strips e-tendering submission footer noise before checking IT signals.
+PORTAL_BOILERPLATE_RE = re.compile(
+    r"(?:submit|submitted|access|register|download)\s+(?:bids?|tenders?|proposals?|documents?)\s+(?:via|through|on)\s+(?:our|the)?\s*(?:online|digital|cloud|electronic|e-?tendering)\s+(?:portal|platform|system)",
     re.IGNORECASE,
 )
 
@@ -80,16 +96,21 @@ SUMMARY_UPDATE_NOTE_RE = re.compile(
 )
 
 SYSTEM_PROMPT = (
-    "You are an expert B2B software, cloud, data, cybersecurity, and AI public-procurement editor. "
-    "Evaluate each candidate tender notice and return ONLY valid JSON with key 'items' mapping to a list of objects:\n"
+    "You are an expert B2B IT, software, cloud, networking, hardware, data, cybersecurity, and AI public-procurement editor. "
+    "Evaluate WHAT IS BEING DELIVERED (not who the buyer is) and return ONLY valid JSON with key 'items' mapping to a list of objects:\n"
     "  {\"id\": \"<input id>\", \"is_genuine_it\": true|false, \"clean_title\": \"<concise human title>\", "
     "\"clean_summary\": \"<1-2 factual plain-English sentences on what is being procured>\", "
-    "\"categories\": [\"<1-3 slugs from: software-dev, cloud-infra, ai-ml, data-analytics, cybersecurity, crm-erp, it-consulting>\"], "
+    "\"categories\": [\"<1-3 slugs from: software-dev, web-mobile-ux, cloud-infra, managed-it, networking-telecom, cybersecurity, data-analytics, ai-ml, crm-erp, gis-iot, hardware-infra, it-consulting>\"], "
     "\"reason\": \"<short reason if false>\"}\n"
-    "Rules:\n"
-    "1. Set is_genuine_it=false for physical construction, groundskeeping, janitorial, vehicles, medical consumables, "
-    "furniture, clothing, or non-IT services that merely mention submitting bids via a digital/cloud portal.\n"
-    "2. Never invent budgets, dates, or buyers. Keep clean_title factual, Title Case or sentence case (fix ALL-CAPS), "
+    "Deliverable-vs-Buyer Rules (CRITICAL):\n"
+    "1. KEEP (is_genuine_it=true) whenever the DELIVERABLE is software, web/CMS/UX, cloud, managed IT, licensing, networking/telecom, "
+    "cybersecurity, data/BI, AI/ML, CRM/ERP/sector SaaS, GIS/IoT/SCADA, IT hardware/AV, or IT consulting — EVEN IF the buyer is a "
+    "hospital, waste authority, police force, utility, or facilities department (e.g., 'Fleet software for waste services' -> true; "
+    "'Tablets and Wi-Fi for medical clinic' -> true).\n"
+    "2. DROP (is_genuine_it=false) whenever the DELIVERABLE is physical construction, cleaning/janitorial, catering, vehicles, medical consumables, "
+    "furniture, or clothing — EVEN IF the buyer is an IT ministry or data centre, or the footer mentions submitting bids via an online/cloud portal "
+    "(e.g., 'Cleaning services for Ministry of IT' -> false; 'Concrete pad construction for data centre' -> false).\n"
+    "3. Never invent budgets, dates, or buyers. Keep clean_title factual, Title Case or sentence case (fix ALL-CAPS), "
     "and strip leading country/CPV boilerplate. No marketing fluff, no em dashes, no exclamation marks."
 )
 
@@ -140,22 +161,32 @@ def deterministic_clean_summary(summary: str, clean_title: str) -> str:
     stripped = SUMMARY_UPDATE_NOTE_RE.sub("", cleaned).strip()
     if len(stripped) >= 12:
         cleaned = stripped
+    cleaned = PORTAL_BOILERPLATE_RE.sub("", cleaned).strip()
     return cleaned or clean_title
 
 
 def is_deterministic_non_it(notice: TenderNotice) -> tuple[bool, str]:
-    """Return (True, reason) when a notice is provably non-IT noise."""
+    """Return (True, reason) when a notice's deliverable is provably non-IT noise.
+
+    Evaluates WHAT IS BEING DELIVERED, not who the buyer is:
+    - 'Fleet software for waste services' -> KEEP (IT deliverable in non-IT sector)
+    - 'Cleaning services for Ministry of IT' -> VETO (physical deliverable for IT buyer)
+    """
     title = (notice.title or "").strip()
     if not title or len(title) < 4:
         return True, "empty_title"
 
-    if NON_IT_TITLE_VETO_RE.search(title) and not STRONG_TITLE_IT_RE.search(title):
+    has_strong_it_deliverable = bool(STRONG_TITLE_IT_RE.search(title))
+
+    # Veto explicit physical deliverables unless the title clearly names an IT deliverable
+    # (e.g., "Fleet software for waste services" is kept; "Concrete pad construction for data centre" is vetoed).
+    if PHYSICAL_DELIVERABLE_VETO_RE.search(title) and not has_strong_it_deliverable:
         return True, "non_it_title_veto"
 
     codes = [str(c).strip().upper() for c in (notice.cpv_codes or []) if str(c).strip()]
     if codes:
         has_any_it_code = any(c.startswith(IT_TAXONOMY_PREFIXES) for c in codes)
-        if not has_any_it_code and not STRONG_TITLE_IT_RE.search(title):
+        if not has_any_it_code and not has_strong_it_deliverable:
             return True, f"non_it_taxonomy:{codes[0]}"
 
     return False, ""
