@@ -24,77 +24,71 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Probe all Phase 1 connectors & raw HTTP endpoints
+      - name: Probe AU & CA unblocked endpoints + parse samples
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
         run: |
           python3 - <<'PY'
-          import json, os, sys, time, traceback, urllib.error, urllib.request
+          import json, os, re, sys, urllib.error, urllib.request
+          import xml.etree.ElementTree as ET
           sys.path.insert(0, "ventures/tender-sniper")
-          from sniper.connectors import (
-              USER_AGENT,
-              fetch_eu_ted, fetch_ie_ted, fetch_ie_etenders,
-              fetch_uk_find_a_tender, fetch_uk_contracts_finder,
-              fetch_au_austender, fetch_ca_canadabuys,
-          )
+          from sniper.connectors import _parse_austender_rss, _parse_austender_list_html
 
-          lines = ["## Live Connector Diagnostic Report (GitHub Actions Runner)", ""]
-          lines.append("### 1. Connector Function Results")
-          for name, fn in [
-              ("EU_TED", lambda: fetch_eu_ted(days_back=60, limit=120, max_pages=4)),
-              ("IE_TED", lambda: fetch_ie_ted(days_back=90, limit=120, max_pages=4)),
-              ("IE_ETENDERS", lambda: fetch_ie_etenders(days_back=60, limit=120, max_pages=5)),
-              ("UK_FTS", lambda: fetch_uk_find_a_tender(days_back=60, limit=120, max_pages=10)),
-              ("UK_CF", lambda: fetch_uk_contracts_finder(days_back=60, limit=120, max_pages=4)),
-              ("AU_AUSTENDER", lambda: fetch_au_austender(days_back=60, limit=120, max_atm_pages=5, max_detail_fetches=15)),
-              ("CA_CANADABUYS", lambda: fetch_ca_canadabuys(days_back=60, limit=120)),
+          BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          lines = ["## AU & CA Deep Probe Report", ""]
+
+          def fetch(url, headers=None, data=None, method=None):
+              hdrs = {"User-Agent": BROWSER_UA, "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9"}
+              if headers:
+                  hdrs.update(headers)
+              req = urllib.request.Request(url, data=data, headers=hdrs, method=method or ("POST" if data else "GET"))
+              with urllib.request.urlopen(req, timeout=25) as resp:
+                  return resp.status, resp.headers.get("Content-Type", ""), resp.read()
+
+          # 1. AU RSS & ATM List parse counts with browser UA
+          try:
+              st, ct, raw = fetch("https://www.tenders.gov.au/public_data/rss/rss.xml")
+              items = _parse_austender_rss(raw.decode("utf-8", errors="replace"))
+              lines.append(f"- **AU RSS (Browser UA)**: HTTP `{st}`, parsed `{len(items)}` RSS items. Sample: `{items[0]['title'][:70] if items else 'NONE'}`")
+          except Exception as e:
+              lines.append(f"- **AU RSS**: ERR `{e}`")
+
+          try:
+              st, ct, raw = fetch("https://www.tenders.gov.au/atm?page=1")
+              html_txt = raw.decode("utf-8", errors="replace")
+              items = _parse_austender_list_html(html_txt)
+              atm_links = re.findall(r'/Atm/Show/[0-9a-fA-F-]+', html_txt)
+              lines.append(f"- **AU ATM Page 1 (Browser UA)**: HTTP `{st}`, parsed `{len(items)}` items, raw `/Atm/Show/` links=`{len(set(atm_links))}`")
+              if not items and atm_links:
+                  idx = html_txt.find(atm_links[0])
+                  lines.append(f"  - HTML around first link: `{html_txt[max(0, idx-200):idx+300].replace(chr(10), ' ')[:400]}`")
+          except Exception as e:
+              lines.append(f"- **AU ATM Page 1**: ERR `{e}`")
+
+          # 2. CA CanadaBuys with Browser UA
+          for label, url in [
+              ("CA Open CSV (Browser UA)", "https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv"),
+              ("CA New CSV (Browser UA)", "https://canadabuys.canada.ca/opendata/pub/newTenderNotice-nouvelAvisAppelOffres.csv"),
+              ("Open Canada CKAN API", "https://open.canada.ca/data/api/3/action/package_show?id=6abd20d4-7a1c-4b38-baa2-9525d0bb2fd2"),
+              ("Alberta APC Search API", "https://purchasing.alberta.ca/api/opportunity/search"),
+              ("Alberta APC Public Search", "https://purchasing.alberta.ca/api/opportunity/public/search"),
+              ("Alberta APC Home", "https://purchasing.alberta.ca/search"),
+              ("Quebec SEAO DonneesQuebec CKAN", "https://www.donneesquebec.ca/recherche/api/3/action/package_show?id=systeme-electronique-dappel-doffres-seao"),
+              ("Toronto Open Data CKAN", "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/package_search?q=tender"),
           ]:
-              t0 = time.time()
               try:
-                  res = fn()
-                  sample = f"{res[0].country} | {res[0].title[:60]} | dl={res[0].deadline_date}" if res else "NONE"
-                  lines.append(f"- **{name}**: `count={len(res)}` ({time.time()-t0:.1f}s) — sample: `{sample}`")
-              except Exception as exc:
-                  lines.append(f"- **{name}**: **ERROR** ({time.time()-t0:.1f}s) `{type(exc).__name__}: {exc}`")
-
-          lines.append("")
-          lines.append("### 2. Raw HTTP Probes (for any 0-count or failing endpoints)")
-          probes = [
-              ("AU RSS", "https://www.tenders.gov.au/public_data/rss/rss.xml", None),
-              ("AU ATM Page 1", "https://www.tenders.gov.au/atm?page=1", None),
-              ("AU OCDS Contracts", "https://api.tenders.gov.au/ocds/findByDates/contractPublished/2026-12-06T00:00:00Z/2026-12-13T00:00:00Z", None),
-              ("CA Open CSV", "https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv", None),
-              ("CA New CSV", "https://canadabuys.canada.ca/opendata/pub/newTenderNotice-nouvelAvisAppelOffres.csv", None),
-              ("IE eTenders", "https://www.etenders.gov.ie/epps/quickSearchAction.do?searchType=cftFTS", None),
-              ("IE TED POST", "https://api.ted.europa.eu/v3/notices/search", json.dumps({
-                  "query": "(classification-cpv=72* OR classification-cpv=48*) AND buyer-country=IRL AND publication-date>=20260901 AND notice-type=cn-standard",
-                  "fields": ["publication-number", "notice-title", "buyer-country"],
-                  "limit": 10,
-                  "scope": "ACTIVE",
-              }).encode("utf-8")),
-          ]
-          for label, url, data in probes:
-              headers = {
-                  "User-Agent": "Mozilla/5.0 (compatible; SluxiaTenderSniper/0.1; +https://github.com/sluxia/labs)",
-                  "Accept": "*/*",
-              }
-              if data is not None:
-                  headers["Content-Type"] = "application/json"
-              req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data else "GET")
-              try:
-                  with urllib.request.urlopen(req, timeout=20) as resp:
-                      chunk = resp.read(600).decode("utf-8", errors="replace").replace("\n", " ").replace("\r", "")
-                      ct = resp.headers.get("Content-Type", "")
-                      lines.append(f"- **{label}**: HTTP `{resp.status}` (`{ct}`) — snippet: `{chunk[:260]}`")
+                  if "api/opportunity" in url:
+                      body = json.dumps({"query": "", "queryScope": "All", "filter": {"solicitationNumber": "", "categories": [], "statuses": ["OPEN"], "agreementTypes": [], "solicitationTypes": [], "opportunityTypes": [], "deliveryRegions": [], "deliveryRegion": "", "organizations": [], "unspsc": [], "postDateRange": "$$custom", "onlyBookmarked": False, "onlyInterestExpressed": False}, "offset": 0, "limit": 20, "sortOptions": [{"field": "PostDateTime", "direction": "desc"}]}).encode("utf-8")
+                      st, ct, raw = fetch(url, headers={"Content-Type": "application/json", "Accept": "application/json"}, data=body, method="POST")
+                  else:
+                      st, ct, raw = fetch(url)
+                  snippet = raw[:350].decode("utf-8", errors="replace").replace("\n", " ").replace("\r", "")
+                  lines.append(f"- **{label}**: HTTP `{st}` (`{ct}`, bytes=`{len(raw)}`) — `{snippet[:240]}`")
               except urllib.error.HTTPError as exc:
-                  err_body = ""
-                  try:
-                      err_body = exc.read(300).decode("utf-8", errors="replace").replace("\n", " ")
-                  except Exception:
-                      pass
-                  lines.append(f"- **{label}**: **HTTP {exc.code}** — `{err_body[:240]}`")
+                  err = exc.read(200).decode("utf-8", errors="replace").replace("\n", " ")
+                  lines.append(f"- **{label}**: **HTTP {exc.code}** — `{err[:180]}`")
               except Exception as exc:
                   lines.append(f"- **{label}**: **EXC** `{type(exc).__name__}: {exc}`")
 
