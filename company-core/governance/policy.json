@@ -1,0 +1,36 @@
+{
+  "company": "Sluxia Autonomous Labs",
+  "governance_version": "1.0.0",
+  "human_founder_gates": [
+    "PAYMENT",
+    "RECRUITMENT"
+  ],
+  "spend_policy": {
+    "autonomous_spend_limit_usd": 0.0,
+    "refund_autonomous_limit_usd": 0.0,
+    "currency": "USD",
+    "require_kill_rule_on_all_spend": true
+  },
+  "recruitment_policy": {
+    "require_approval_for_human_contractors": true,
+    "require_approval_for_new_agent_roles": true
+  },
+  "operational_guardrails": {
+    "max_retries_per_job": 3,
+    "require_source_url_citations": true,
+    "disclose_ai_in_outbound": true,
+    "forbid_captcha_or_auth_bypass": true,
+    "deterministic_ledger_required": true
+  },
+  "ventures": {
+    "tender-sniper": {
+      "status": "mvp-validation",
+      "validation_window_days": 14,
+      "kill_rule": {
+        "min_agency_signups": 30,
+        "min_paid_trials": 2,
+        "max_unapproved_spend_usd": 0.0
+      }
+    }
+  }
+}

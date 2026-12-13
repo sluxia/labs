@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""CLI entrypoint for Tender Sniper autonomous pipeline."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from sniper.connectors import fetch_eu_ted, fetch_uk_contracts_finder, fetch_us_sam_gov
+from sniper.engine import fetch_top_tenders, render_html_digest, render_markdown_digest, upsert_tenders
+
+DEFAULT_DB = BASE_DIR / "data" / "tenders.sqlite3"
+DEFAULT_OUT = BASE_DIR / "output"
+
+
+def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> dict:
+    errors: list[str] = []
+    all_notices = []
+
+    for name, fn in (
+        ("EU_TED", fetch_eu_ted),
+        ("UK_CF", fetch_uk_contracts_finder),
+        ("US_SAM", fetch_us_sam_gov),
+    ):
+        try:
+            batch = fn(days_back=days_back, limit=limit)
+            all_notices.extend(batch)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{name}: {exc}")
+
+    stats = upsert_tenders(all_notices, db_path=db_path)
+    top = fetch_top_tenders(db_path=db_path, limit=15, min_score=35)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    md_path = out_dir / "latest_digest.md"
+    html_path = out_dir / "latest_digest.html"
+    md_path.write_text(render_markdown_digest(top), encoding="utf-8")
+    html_path.write_text(render_html_digest(top), encoding="utf-8")
+
+    return {
+        "fetched": len(all_notices),
+        "stored": stats["stored"],
+        "skipped_expired": stats["skipped_expired"],
+        "digest_count": len(top),
+        "markdown_digest": str(md_path),
+        "html_digest": str(html_path),
+        "errors": errors,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Tender Sniper Autonomous Pipeline")
+    parser.add_argument("--db", type=Path, default=DEFAULT_DB)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    run_p = sub.add_parser("run", help="Ingest live tenders, score, and publish digest")
+    run_p.add_argument("--days-back", type=int, default=14)
+    run_p.add_argument("--limit", type=int, default=20)
+    run_p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
+
+    args = parser.parse_args(argv)
+    if args.cmd == "run":
+        result = run_pipeline(
+            days_back=args.days_back,
+            limit=args.limit,
+            db_path=args.db,
+            out_dir=args.out_dir,
+        )
+        print(json.dumps(result, indent=2))
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
