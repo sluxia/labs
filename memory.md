@@ -40,5 +40,10 @@ Persistent project memory for all agents working in `sluxia/labs`. Append new da
 
 ### 2026-12-13 — Never Divulge Tech Stack or Backend Internals in Any Public or Outbound Copy (OpSec)
 - **What went wrong:** Public Astro web copy and outreach draft packs mentioned backend/technical details (`MCP`, `webhooks`, `Claude Code / Cursor / Codex / Antigravity`, `PDF requirement extraction`, `scoring rationale`, `"Tender Sniper's research agent"`, and `sluxia.github.io/labs`). Exposing tech stack and backend mechanics makes the platform easy to fingerprint, attack, or hijack.
-- **Rule going forward:** Zero tech-stack or backend disclosure in ANY public web page or customer/outbound copy. Never mention hosting, repos (`github.io`), protocols (`MCP`, `webhooks`, `APIs`), extraction/scoring mechanics, or internal agent architecture. Describe **customer outcomes only** (daily alerts, plain-English Go/No-Go briefs, eligibility checklists, private workspace access). `@mgr-reviewer` must automatically **REJECT** any PR containing stack/backend copy leaks.
+- **Rule going forward:** Zero tech-stack or backend disclosure in ANY public web page or customer/outbound copy. Never mention hosting, repos (`github.io`), protocols (`MCP`, `webhooks`, `APIs`), extraction/scoring mechanics, or internal agent architecture. Describe **customer outcomes only** (daily alerts, structured tender briefs, eligibility checklists, preference-matched shortlists, private workspace access). `@mgr-reviewer` must automatically **REJECT** any PR containing stack/backend copy leaks.
+
+### 2026-12-13 — Replace Prescriptive "Go/No-Go" With Preference-Driven Tender Briefs
+- **Founder insight:** We should NOT make the Go/No-Go decision for the customer's business. Every agency has different capacity, certifications, deal-size floors, and risk appetite.
+- **Rule going forward:** Provide objective, decision-ready **Tender Briefs** (scope, budget, timeline, requirements, buyer context, notable considerations) and let the customer set their own **Match Preferences** (target markets, capabilities/categories, budget range, minimum lead time, must-have & exclude keywords). Rank and display opportunities against *their* stated criteria so *they* decide what to pursue. Retire prescriptive "Go/No-Go" framing across web UI, signup flow, briefs, and outreach copy.
+
 
