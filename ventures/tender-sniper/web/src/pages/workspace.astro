@@ -95,7 +95,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       max-height: 220px;
       overflow-y: auto;
     }
-    .picker-opt {
+    .picker-dropdown :global(.picker-opt) {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -110,10 +110,10 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       font: inherit;
       font-size: var(--text-sm);
     }
-    .picker-opt:last-child {
+    .picker-dropdown :global(.picker-opt:last-child) {
       border-bottom: 0;
     }
-    .picker-opt:hover {
+    .picker-dropdown :global(.picker-opt:hover) {
       background: var(--surface-muted);
     }
     .picker-tags {
@@ -121,7 +121,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       flex-wrap: wrap;
       gap: 10px;
     }
-    .picker-tag {
+    .picker-tags :global(.picker-tag) {
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -132,19 +132,25 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       color: var(--ink);
       font: inherit;
       font-size: var(--text-sm);
+      line-height: 1.2;
       cursor: pointer;
     }
-    .picker-tag:hover {
+    .picker-tags :global(.picker-tag:hover) {
       border-color: var(--border-hover);
       background: var(--surface-muted);
     }
     .ws-kv {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 20px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px 32px;
       padding: 20px 0;
       border-top: 1px solid var(--border);
       border-bottom: 1px solid var(--border);
+    }
+    @media (max-width: 640px) {
+      .ws-kv {
+        grid-template-columns: 1fr;
+      }
     }
     .ws-kv dt {
       font-size: var(--text-xs);
@@ -158,6 +164,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       font-size: var(--text-body);
       color: var(--ink);
       font-weight: 500;
+      overflow-wrap: anywhere;
     }
   </style>
 
