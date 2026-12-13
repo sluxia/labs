@@ -83,6 +83,7 @@ const {
         font-size: var(--text-body);
         font-variant-numeric: tabular-nums;
         line-height: 1.6;
+        overflow-x: hidden;
         -webkit-font-smoothing: antialiased;
         transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
       }
@@ -98,6 +99,8 @@ const {
         text-underline-offset: 3px;
       }
 
+      [id] { scroll-margin-top: 88px; }
+
       .wrap {
         max-width: 1120px;
         margin: 0 auto;
@@ -107,7 +110,7 @@ const {
       header.masthead {
         position: sticky;
         top: 0;
-        z-index: 20;
+        z-index: 30;
         background: var(--bg);
         border-bottom: 1px solid var(--border);
       }
@@ -115,8 +118,8 @@ const {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 20px;
-        padding: 14px 0;
+        gap: 16px;
+        padding: 16px 0;
       }
       .wordmark {
         font-family: var(--font-serif);
@@ -127,21 +130,29 @@ const {
         white-space: nowrap;
       }
       .wordmark:hover { color: var(--ink); text-decoration: none; }
-      .nav-links {
+
+      .nav-desktop {
         display: flex;
         align-items: center;
         gap: 18px;
         font-size: var(--text-sm);
         font-weight: 500;
       }
-      .nav-links a { color: var(--ink-muted); white-space: nowrap; }
-      .nav-links a:hover { color: var(--ink); text-decoration: none; }
-      .theme-toggle {
+      .nav-desktop a { color: var(--ink-muted); white-space: nowrap; }
+      .nav-desktop a:hover { color: var(--ink); text-decoration: none; }
+
+      .nav-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .icon-btn {
         background: var(--surface);
         color: var(--ink);
         border: 1px solid var(--border);
         border-radius: 6px;
-        padding: 6px 11px;
+        padding: 7px 12px;
         font: inherit;
         font-size: var(--text-sm);
         font-weight: 500;
@@ -149,33 +160,63 @@ const {
         white-space: nowrap;
         transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .theme-toggle:hover {
-        background: var(--surface-muted);
+      .icon-btn:hover { background: var(--surface-muted); }
+
+      .menu-toggle { display: none; }
+
+      .mobile-drawer {
+        display: none;
+        border-top: 1px solid var(--border);
+        background: var(--bg);
+        padding: 14px 24px 20px;
       }
-      .nav-links a.cta-primary {
+      .mobile-drawer.open {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .mobile-drawer a {
+        color: var(--ink);
+        font-size: var(--text-body);
+        font-weight: 500;
+        padding: 6px 0;
+      }
+      .mobile-drawer a.cta-primary {
+        text-align: center;
+        margin-top: 4px;
+      }
+
+      .cta-primary,
+      .btn-primary {
+        display: inline-block;
         background: var(--accent);
         color: var(--accent-ink);
-        padding: 8px 15px;
-        border-radius: 6px;
+        font-size: var(--text-sm);
         font-weight: 600;
+        padding: 9px 16px;
+        border-radius: 6px;
         transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .nav-links a.cta-primary:hover {
+      .cta-primary:hover,
+      .btn-primary:hover {
         background: var(--accent-hover);
         color: var(--accent-ink);
         text-decoration: none;
       }
 
-      main { padding: 40px 0 80px; }
+      main {
+        padding: 56px 0 88px;
+      }
 
       h1 {
         font-family: var(--font-serif);
-        font-size: clamp(2.1rem, 4.2vw, 3.15rem);
+        font-size: clamp(2rem, 4.2vw, 3.15rem);
         font-weight: 500;
-        line-height: 1.08;
+        line-height: 1.1;
         letter-spacing: -0.03em;
-        margin: 0 0 12px;
+        margin: 0 0 14px;
         color: var(--ink);
+        overflow-wrap: anywhere;
       }
       h2 {
         font-family: var(--font-serif);
@@ -185,33 +226,18 @@ const {
         margin: 0 0 12px;
         color: var(--ink);
       }
-      p { margin: 0 0 14px; max-width: 65ch; }
-
-      .btn-primary {
-        display: inline-block;
-        background: var(--accent);
-        color: var(--accent-ink);
-        font-size: var(--text-sm);
-        font-weight: 600;
-        padding: 10px 18px;
-        border-radius: 6px;
-        transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
-      }
-      .btn-primary:hover {
-        background: var(--accent-hover);
-        color: var(--accent-ink);
-        text-decoration: none;
-      }
+      p { margin: 0 0 14px; max-width: 65ch; overflow-wrap: anywhere; }
 
       .segmented {
         display: inline-flex;
+        max-width: 100%;
+        overflow-x: auto;
         border: 1px solid var(--border);
         border-radius: 6px;
         background: var(--surface);
-        overflow: hidden;
       }
       .segmented a {
-        padding: 7px 14px;
+        padding: 8px 14px;
         font-size: var(--text-sm);
         font-weight: 500;
         color: var(--ink-muted);
@@ -229,10 +255,10 @@ const {
       .tab-strip {
         display: flex;
         flex-wrap: wrap;
-        gap: 18px;
+        gap: 14px 18px;
         border-bottom: 1px solid var(--border);
-        padding-bottom: 10px;
-        margin: 18px 0 24px;
+        padding-bottom: 12px;
+        margin: 20px 0 26px;
         font-size: var(--text-sm);
       }
       .tab-strip a {
@@ -252,9 +278,9 @@ const {
       }
       .ledger-row {
         display: grid;
-        grid-template-columns: 96px 1fr 190px;
+        grid-template-columns: 96px minmax(0, 1fr) 190px;
         gap: 20px;
-        padding: 20px 0;
+        padding: 22px 0;
         border-bottom: 1px solid var(--border);
         align-items: start;
       }
@@ -275,6 +301,7 @@ const {
         font-weight: 600;
         line-height: 1.28;
         margin: 0 0 6px;
+        overflow-wrap: anywhere;
       }
       .ledger-title a { color: var(--ink); }
       .ledger-title a:hover { color: var(--accent); }
@@ -318,19 +345,25 @@ const {
       }
 
       @media (max-width: 760px) {
-        .wrap { padding: 0 16px; }
-        .masthead-inner { gap: 10px; }
-        .nav-links { gap: 10px; }
-        .nav-links .hide-mobile { display: none; }
+        .wrap { padding: 0 18px; }
+        .masthead-inner { padding: 14px 0; }
+        .wordmark { font-size: 1.35rem; }
+        .nav-desktop { display: none; }
+        .menu-toggle { display: inline-flex; align-items: center; }
+        .mobile-drawer { padding: 14px 18px 20px; }
+        main { padding: 36px 0 64px; }
+        .segmented { width: 100%; }
+        .segmented a { flex: 1; text-align: center; padding: 8px 10px; }
         .ledger-row {
-          grid-template-columns: 1fr;
-          gap: 8px;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 10px;
+          padding: 18px 0;
         }
         .ledger-right {
           text-align: left;
           display: flex;
           flex-wrap: wrap;
-          gap: 12px;
+          gap: 10px 16px;
           align-items: baseline;
         }
         .sheet { padding: 20px; }
@@ -346,14 +379,32 @@ const {
     <header class="masthead">
       <div class="wrap masthead-inner">
         <a class="wordmark" href={withBase('/')}>Tender Sniper</a>
-        <nav class="nav-links" aria-label="Primary">
-          <a href={withBase('/region/eu/')}>EU</a>
-          <a href={withBase('/region/uk/')}>UK</a>
-          <a class="hide-mobile" href={withBase('/region/us/')}>US</a>
-          <button id="themeToggle" class="theme-toggle" type="button" aria-label="Toggle color theme">Light</button>
-          <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
-        </nav>
+        <div class="nav-controls">
+          <nav class="nav-desktop" aria-label="Primary">
+            <a href={withBase('/region/eu/')}>EU</a>
+            <a href={withBase('/region/uk/')}>UK</a>
+            <a href={withBase('/region/us/')}>US</a>
+            <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
+          </nav>
+          <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme">Light</button>
+          <button
+            id="menuToggle"
+            class="icon-btn menu-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="mobileDrawer"
+          >
+            Menu
+          </button>
+        </div>
       </div>
+      <nav id="mobileDrawer" class="mobile-drawer" aria-label="Mobile navigation">
+        <a href={withBase('/')}>All open tenders</a>
+        <a href={withBase('/region/eu/')}>EU tenders</a>
+        <a href={withBase('/region/uk/')}>UK tenders</a>
+        <a href={withBase('/region/us/')}>US tenders</a>
+        <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
+      </nav>
     </header>
     <main class="wrap">
       <slot />
@@ -365,20 +416,38 @@ const {
     </footer>
     <script is:inline>
       (function () {
-        const btn = document.getElementById('themeToggle');
-        if (!btn) return;
-        function syncLabel() {
-          const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-          btn.textContent = cur === 'dark' ? 'Light' : 'Dark';
+        const themeBtn = document.getElementById('themeToggle');
+        if (themeBtn) {
+          function syncThemeLabel() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            themeBtn.textContent = cur === 'dark' ? 'Light' : 'Dark';
+          }
+          syncThemeLabel();
+          themeBtn.addEventListener('click', function () {
+            const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            const next = cur === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', next);
+            try { localStorage.setItem('ts-theme', next); } catch {}
+            syncThemeLabel();
+          });
         }
-        syncLabel();
-        btn.addEventListener('click', function () {
-          const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-          const next = cur === 'dark' ? 'light' : 'dark';
-          document.documentElement.setAttribute('data-theme', next);
-          try { localStorage.setItem('ts-theme', next); } catch {}
-          syncLabel();
-        });
+
+        const menuBtn = document.getElementById('menuToggle');
+        const drawer = document.getElementById('mobileDrawer');
+        if (menuBtn && drawer) {
+          menuBtn.addEventListener('click', function () {
+            const open = drawer.classList.toggle('open');
+            menuBtn.setAttribute('aria-expanded', String(open));
+            menuBtn.textContent = open ? 'Close' : 'Menu';
+          });
+          drawer.querySelectorAll('a').forEach(function (link) {
+            link.addEventListener('click', function () {
+              drawer.classList.remove('open');
+              menuBtn.setAttribute('aria-expanded', 'false');
+              menuBtn.textContent = 'Menu';
+            });
+          });
+        }
       })();
     </script>
   </body>
