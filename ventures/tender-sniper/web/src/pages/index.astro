@@ -90,7 +90,6 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
         <button id="prevPageBtn" class="pagination-btn" type="button" aria-label="Previous page">
           &larr; Previous
         </button>
-        <span id="pageIndicator" class="pagination-page"></span>
         <button id="nextPageBtn" class="pagination-btn" type="button" aria-label="Next page">
           Next &rarr;
         </button>
@@ -154,7 +153,6 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
       const paginationControls = document.getElementById('paginationControls');
       const prevPageBtn = document.getElementById('prevPageBtn');
       const nextPageBtn = document.getElementById('nextPageBtn');
-      const pageIndicator = document.getElementById('pageIndicator');
       const totalInLedger = rows.length;
 
       let matchingRows = [];
@@ -208,9 +206,6 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
             }
             if (paginationControls) {
               paginationControls.style.display = total > PAGE_SIZE ? '' : 'none';
-            }
-            if (pageIndicator) {
-              pageIndicator.textContent = `Page ${currentPage} of ${totalPages} (${total} matching)`;
             }
             if (prevPageBtn) prevPageBtn.disabled = currentPage <= 1;
             if (nextPageBtn) nextPageBtn.disabled = currentPage >= totalPages;
