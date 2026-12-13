@@ -1,57 +1,71 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { withBase } from '../lib/tenders.js';
+
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
 ---
 <Layout
   title="Sign in | Open IT Tenders"
   description="Sign in to your Open IT Tenders workspace to manage match criteria, business credentials, outbound delivery, and billing."
 >
-  <section style="margin-bottom: 32px;">
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer is:inline></script>
+
+  <section style="margin-bottom: 32px; max-width: 520px;">
     <h1>Sign in to your workspace</h1>
-    <p class="hero-subtitle" style="margin-bottom: 28px;">
-      Use a one-click email link or your password to update your target markets, business profile, certifications, and billing settings.
+    <p class="hero-subtitle" style="margin-bottom: 24px;">
+      Sign in with your work email and password to update your target markets, business profile, certifications, and billing settings.
     </p>
 
-    <div id="verifyStatus" class="pref-recap" style="display: none; margin-bottom: 24px;"></div>
+    <div id="verifyStatus" class="pref-recap" style="display: none; margin-bottom: 20px;"></div>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 36px; padding-top: 28px; border-top: 1px solid var(--border);">
-      <form id="magicForm" class="pref-form" novalidate>
-        <h2 style="margin: 0 0 8px; font-size: 1.25rem;">One-click email sign-in</h2>
-        <p style="margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);">
-          Enter your work email and we will send a single-use sign-in link valid for 30 minutes.
-        </p>
-        <div class="pref-field">
-          <label class="pref-label" for="magicEmail">Work email</label>
-          <input id="magicEmail" type="email" required autocomplete="email" placeholder="you@agency.co.uk" class="pref-input" />
-        </div>
-        <div id="magicMsg" style="display: none; font-size: var(--text-sm); margin-top: 8px;"></div>
-        <div style="margin-top: 12px;">
-          <button id="magicBtn" type="submit" class="btn-primary">Send sign-in link</button>
-        </div>
-      </form>
+    <form id="passwordForm" class="pref-form" novalidate style="padding-top: 22px; border-top: 1px solid var(--border);">
+      <div class="pref-hp" aria-hidden="true">
+        <label for="authWebsite">Website</label>
+        <input id="authWebsite" name="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
 
-      <form id="passwordForm" class="pref-form" novalidate>
-        <h2 style="margin: 0 0 8px; font-size: 1.25rem;">Password sign-in</h2>
-        <p style="margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);">
-          Sign in with your password, or set a password for an existing trial email.
-        </p>
-        <div class="pref-field">
-          <label class="pref-label" for="pwEmail">Work email</label>
-          <input id="pwEmail" type="email" required autocomplete="email" placeholder="you@agency.co.uk" class="pref-input" />
-        </div>
-        <div class="pref-field">
-          <label class="pref-label" for="pwPass">Password</label>
-          <input id="pwPass" type="password" required minlength="8" autocomplete="current-password" placeholder="Minimum 8 characters" class="pref-input" />
-        </div>
-        <div id="pwMsg" style="display: none; font-size: var(--text-sm); margin-top: 8px;"></div>
-        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px;">
-          <button id="pwLoginBtn" type="submit" class="btn-primary">Sign in</button>
-          <button id="pwRegisterBtn" type="button" class="icon-btn">Create / set password</button>
-        </div>
-      </form>
+      <div class="pref-field">
+        <label class="pref-label" for="pwEmail">Work email</label>
+        <input id="pwEmail" type="email" required autocomplete="email" placeholder="you@agency.co.uk" class="pref-input" />
+      </div>
+      <div class="pref-field">
+        <label class="pref-label" for="pwPass">Password</label>
+        <input id="pwPass" type="password" required minlength="8" autocomplete="current-password" placeholder="Minimum 8 characters" class="pref-input" />
+      </div>
+
+      <div class="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-theme="auto" style="margin-top: 6px;"></div>
+
+      <div id="pwMsg" style="display: none; font-size: var(--text-sm); margin-top: 8px;"></div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px;">
+        <button id="pwLoginBtn" type="submit" class="btn-primary">Sign in</button>
+        <button id="pwRegisterBtn" type="button" class="icon-btn">Create / set password</button>
+      </div>
+
+      <div style="margin-top: 14px;">
+        <button
+          id="toggleRecoveryBtn"
+          type="button"
+          style="background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-size: var(--text-sm); cursor: pointer; text-decoration: underline; text-underline-offset: 3px;"
+        >
+          Forgot password? Send a one-time recovery link
+        </button>
+      </div>
+    </form>
+
+    <div id="recoveryPanel" style="display: none; margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--border);">
+      <h2 style="margin: 0 0 6px; font-size: 1.15rem;">Account recovery</h2>
+      <p style="margin: 0 0 12px; font-size: var(--text-sm); color: var(--ink-muted);">
+        Enter your registered work email and we will send a single-use sign-in link valid for 30 minutes.
+      </p>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+        <input id="recoveryEmail" type="email" autocomplete="email" placeholder="you@agency.co.uk" class="pref-input" style="flex: 1 1 220px;" />
+        <button id="recoveryBtn" type="button" class="icon-btn">Send recovery link</button>
+      </div>
+      <div id="recoveryMsg" style="display: none; font-size: var(--text-sm); margin-top: 8px;"></div>
     </div>
 
-    <p style="margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); font-size: var(--text-sm); color: var(--ink-muted);">
+    <p style="margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border); font-size: var(--text-sm); color: var(--ink-muted);">
       New to Open IT Tenders? <a href={withBase('/#access')}>Configure your match preferences and start your 3-day free trial</a>.
     </p>
   </section>
@@ -63,13 +77,18 @@ import { withBase } from '../lib/tenders.js';
           ? 'https://openittenders.com'
           : '';
 
+      function getTurnstileToken() {
+        const el = document.querySelector('input[name="cf-turnstile-response"]');
+        return el ? el.value : '';
+      }
+
       const verifyBox = document.getElementById('verifyStatus');
       const params = new URLSearchParams(window.location.search);
       const token = (params.get('token') || '').trim();
 
       if (token && verifyBox) {
         verifyBox.style.display = '';
-        verifyBox.textContent = 'Verifying your sign-in link...';
+        verifyBox.textContent = 'Verifying your recovery link...';
         fetch(`${API_BASE}/api/auth/verify`, {
           method: 'POST',
           credentials: 'include',
@@ -82,59 +101,20 @@ import { withBase } from '../lib/tenders.js';
               sessionStorage.removeItem('oit_me_cache');
               window.location.replace('/workspace/');
             } else {
-              verifyBox.textContent = d?.error || 'This sign-in link has expired. Request a new link below.';
+              verifyBox.textContent = d?.error || 'This link has expired. Sign in with your password or request a new recovery link below.';
             }
           })
           .catch(() => {
-            verifyBox.textContent = 'Could not verify the sign-in link right now. Please try again.';
+            verifyBox.textContent = 'Could not verify the link right now. Please try again.';
           });
       }
-
-      const magicForm = document.getElementById('magicForm');
-      const magicMsg = document.getElementById('magicMsg');
-      const magicBtn = document.getElementById('magicBtn');
-      magicForm?.addEventListener('submit', async function (e) {
-        e.preventDefault();
-        const email = (document.getElementById('magicEmail')?.value || '').trim();
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          if (magicMsg) {
-            magicMsg.style.display = '';
-            magicMsg.style.color = 'var(--status-exclude)';
-            magicMsg.textContent = 'Please enter a valid email address.';
-          }
-          return;
-        }
-        if (magicBtn) magicBtn.disabled = true;
-        try {
-          const res = await fetch(`${API_BASE}/api/auth/magic-link`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (magicMsg) {
-            magicMsg.style.display = '';
-            magicMsg.style.color = res.ok ? 'var(--status-go)' : 'var(--status-exclude)';
-            magicMsg.textContent = res.ok
-              ? 'If an account exists for that email, a one-click sign-in link is on its way.'
-              : (data?.error || 'Could not send link right now.');
-          }
-        } catch {
-          if (magicMsg) {
-            magicMsg.style.display = '';
-            magicMsg.style.color = 'var(--status-exclude)';
-            magicMsg.textContent = 'Could not send link right now. Please try again.';
-          }
-        } finally {
-          if (magicBtn) magicBtn.disabled = false;
-        }
-      });
 
       const pwForm = document.getElementById('passwordForm');
       const pwMsg = document.getElementById('pwMsg');
       async function submitPassword(endpoint) {
         const email = (document.getElementById('pwEmail')?.value || '').trim();
         const password = document.getElementById('pwPass')?.value || '';
+        const website = (document.getElementById('authWebsite')?.value || '').trim();
         if (!email || password.length < 8) {
           if (pwMsg) {
             pwMsg.style.display = '';
@@ -148,7 +128,7 @@ import { withBase } from '../lib/tenders.js';
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password }),
+            body: JSON.stringify({ email, password, website, turnstile_token: getTurnstileToken() }),
           });
           const data = await res.json().catch(() => ({}));
           if (res.ok && data?.ok) {
@@ -176,6 +156,58 @@ import { withBase } from '../lib/tenders.js';
       });
       document.getElementById('pwRegisterBtn')?.addEventListener('click', function () {
         submitPassword('/api/auth/register');
+      });
+
+      const toggleBtn = document.getElementById('toggleRecoveryBtn');
+      const recPanel = document.getElementById('recoveryPanel');
+      toggleBtn?.addEventListener('click', function () {
+        if (!recPanel) return;
+        const open = recPanel.style.display !== 'none';
+        recPanel.style.display = open ? 'none' : '';
+        if (!open) {
+          const curEmail = (document.getElementById('pwEmail')?.value || '').trim();
+          const recInput = document.getElementById('recoveryEmail');
+          if (curEmail && recInput && !recInput.value) recInput.value = curEmail;
+        }
+      });
+
+      const recBtn = document.getElementById('recoveryBtn');
+      const recMsg = document.getElementById('recoveryMsg');
+      recBtn?.addEventListener('click', async function () {
+        const email = (document.getElementById('recoveryEmail')?.value || '').trim();
+        const website = (document.getElementById('authWebsite')?.value || '').trim();
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          if (recMsg) {
+            recMsg.style.display = '';
+            recMsg.style.color = 'var(--status-exclude)';
+            recMsg.textContent = 'Please enter a valid email address.';
+          }
+          return;
+        }
+        recBtn.disabled = true;
+        try {
+          const res = await fetch(`${API_BASE}/api/auth/magic-link`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, website, turnstile_token: getTurnstileToken() }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (recMsg) {
+            recMsg.style.display = '';
+            recMsg.style.color = res.ok ? 'var(--status-go)' : 'var(--status-exclude)';
+            recMsg.textContent = res.ok
+              ? 'If an account exists for that email, a one-time recovery link is on its way.'
+              : (data?.error || 'Could not send recovery link right now.');
+          }
+        } catch {
+          if (recMsg) {
+            recMsg.style.display = '';
+            recMsg.style.color = 'var(--status-exclude)';
+            recMsg.textContent = 'Could not send recovery link right now.';
+          }
+        } finally {
+          recBtn.disabled = false;
+        }
       });
     })();
   </script>

@@ -5,11 +5,13 @@ import { withBase } from '../lib/tenders.js';
 const BRAND_NAME = 'Open IT Tenders';
 const SUPPORT_EMAIL = 'support@openittenders.com';
 const signupEndpoint = '/api/contact';
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
 ---
 <Layout
   title={`Contact | ${BRAND_NAME}`}
   description={`Get in touch with ${BRAND_NAME} for trial questions, custom market coverage requests, billing help, or agency partnerships.`}
 >
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer is:inline></script>
   <article class="sheet">
     <h1>Contact {BRAND_NAME}</h1>
     <p style="color: var(--ink-muted); margin-bottom: 24px; max-width: 72ch;">
@@ -86,6 +88,8 @@ const signupEndpoint = '/api/contact';
           style="height: auto; padding: 12px 13px; resize: vertical;"
         ></textarea>
       </div>
+
+      <div class="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-theme="auto" style="margin-top: 6px;"></div>
 
       <div id="contactError" class="pref-error" role="alert" style="display: none;"></div>
 
@@ -194,6 +198,7 @@ const signupEndpoint = '/api/contact';
         }
 
         try {
+          const tsInput = form.querySelector('input[name="cf-turnstile-response"]');
           const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -204,6 +209,7 @@ const signupEndpoint = '/api/contact';
               topic,
               message,
               website: hp,
+              turnstile_token: tsInput ? tsInput.value : '',
             }),
           });
           if (!res.ok) throw new Error('Failed');

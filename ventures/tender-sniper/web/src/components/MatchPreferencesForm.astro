@@ -19,7 +19,9 @@ const CAPABILITIES = [
 const BUDGET_OPTIONS = ['Any', '$50k+', '$100k+', '$250k+', '$500k+'];
 const LEAD_TIME_OPTIONS = ['Any', '7+ days', '14+ days', '30+ days'];
 const signupEndpoint = '/api/trial-signup';
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
 ---
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer is:inline></script>
 <div id="subscribe" class="pref-wrap">
   <form
     id="matchPreferencesForm"
@@ -139,6 +141,7 @@ const signupEndpoint = '/api/trial-signup';
           />
         </div>
       </div>
+      <div class="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-theme="auto" style="margin-top: 12px;"></div>
       <p style="margin: 12px 0 0; font-size: var(--text-xs); color: var(--ink-muted);">
         By starting your free trial, you agree to our <a href={withBase('/terms/')}>Terms of Service</a> and <a href={withBase('/privacy/')}>Privacy Policy</a>.
       </p>
@@ -313,6 +316,7 @@ const signupEndpoint = '/api/trial-signup';
         return;
       }
 
+      const tsInput = form.querySelector('input[name="cf-turnstile-response"]');
       const payload = {
         work_email: workEmail,
         company: company,
@@ -323,6 +327,7 @@ const signupEndpoint = '/api/trial-signup';
         keywords: (keywordsEl?.value || '').trim(),
         source_page: window.location.pathname || '/',
         website: (hpEl?.value || '').trim(),
+        turnstile_token: tsInput ? tsInput.value : '',
       };
 
       const endpoint = (form.getAttribute('data-endpoint') || '').trim();
