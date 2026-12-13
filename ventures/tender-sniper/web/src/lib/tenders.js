@@ -57,6 +57,30 @@ export function filterTendersByMarket(tenders, market) {
   return tenders.filter((t) => (t.country_code || '').toUpperCase() === market.matchValue);
 }
 
+export function getRelatedTenders(current, allTenders, count = 5) {
+  if (!current || !Array.isArray(allTenders)) return [];
+  const curCats = new Set(current.taxonomy?.categories || []);
+  const curCountry = (current.country_code || '').toUpperCase();
+  const curRegion = (current.region || '').toUpperCase();
+  const curBand = current.budget?.band || 'undisclosed';
+
+  return allTenders
+    .filter((t) => t && t.slug !== current.slug)
+    .map((t) => {
+      let score = 0;
+      if ((t.country_code || '').toUpperCase() === curCountry) score += 4;
+      else if ((t.region || '').toUpperCase() === curRegion) score += 2;
+      for (const c of t.taxonomy?.categories || []) {
+        if (curCats.has(c)) score += 3;
+      }
+      if (curBand !== 'undisclosed' && t.budget?.band === curBand) score += 1;
+      return { tender: t, score };
+    })
+    .sort((a, b) => b.score - a.score || (b.tender.fit_score || 0) - (a.tender.fit_score || 0))
+    .slice(0, count)
+    .map((x) => x.tender);
+}
+
 export function withBase(href) {
   const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
   const clean = href.startsWith('/') ? href : `/${href}`;
