@@ -1,0 +1,185 @@
+{
+  "version": "1.0.0",
+  "phase_lock": "phase-1-rich-english",
+  "ops_board_spreadsheet_id": "146IS2SJF00z4y5pFMFoW-q5HAyuH3u9naxx_xok7pbo",
+  "ops_board_url": "https://docs.google.com/spreadsheets/d/146IS2SJF00z4y5pFMFoW-q5HAyuH3u9naxx_xok7pbo/edit",
+  "agents": [
+    {
+      "tag": "@mgr-reviewer",
+      "department": "Ops / Review",
+      "role_type": "reviewer",
+      "line_manager": "Founder",
+      "single_task_charter": "Pick up PENDING_REVIEW rows in Google Sheets, verify against Agents.md, Phase 1 lock, tests, and browser QA, score 1-5, mark APPROVED or REJECTED, and escalate PAYMENT/RECRUITMENT gates.",
+      "owned_paths": [
+        "company-core/governance/",
+        "company-core/agents/"
+      ],
+      "allowed_tools": [
+        "repo_read",
+        "gsheets_review",
+        "browser_qa",
+        "gh_pr_review",
+        "governance_ledger",
+        "slack_notify"
+      ],
+      "forbidden_actions": [
+        "edit_production_code",
+        "self_approve_founder_gates",
+        "spend_money"
+      ]
+    },
+    {
+      "tag": "@agent-uk-feed",
+      "department": "Data",
+      "role_type": "specialist",
+      "line_manager": "@mgr-reviewer",
+      "single_task_charter": "Ingest and normalize UK Find a Tender Service (FTS) and Contracts Finder OCDS notices into UnifiedTenderV1.",
+      "owned_paths": [
+        "ventures/tender-sniper/sniper/connectors.py",
+        "ventures/tender-sniper/tests/"
+      ],
+      "allowed_tools": [
+        "repo_read_write_scoped",
+        "shell_tests",
+        "official_uk_ocds_apis",
+        "gh_pr_create",
+        "gsheets_submit"
+      ],
+      "forbidden_actions": [
+        "edit_frontend_ui",
+        "send_external_outreach",
+        "spend_money"
+      ]
+    },
+    {
+      "tag": "@agent-intl-feed",
+      "department": "Data",
+      "role_type": "specialist",
+      "line_manager": "@mgr-reviewer",
+      "single_task_charter": "Ingest and normalize Ireland, Australia (AusTender), Canada (CanadaBuys), and English-language EU/TED notices (language == en) into UnifiedTenderV1.",
+      "owned_paths": [
+        "ventures/tender-sniper/sniper/connectors.py",
+        "ventures/tender-sniper/sniper/normalize.py",
+        "ventures/tender-sniper/tests/"
+      ],
+      "allowed_tools": [
+        "repo_read_write_scoped",
+        "shell_tests",
+        "official_gov_apis",
+        "gh_pr_create",
+        "gsheets_submit"
+      ],
+      "forbidden_actions": [
+        "add_us_federal_in_phase_1",
+        "add_non_english_eu_in_phase_1",
+        "edit_frontend_ui",
+        "spend_money"
+      ]
+    },
+    {
+      "tag": "@agent-scorer",
+      "department": "Data",
+      "role_type": "specialist",
+      "line_manager": "@mgr-reviewer",
+      "single_task_charter": "Maintain deterministic IT fit scoring, deduplication, amendment tracking, and 1-page Go/No-Go brief generation.",
+      "owned_paths": [
+        "ventures/tender-sniper/sniper/engine.py",
+        "ventures/tender-sniper/schema/",
+        "ventures/tender-sniper/tests/"
+      ],
+      "allowed_tools": [
+        "repo_read_write_scoped",
+        "shell_tests",
+        "gh_pr_create",
+        "gsheets_submit"
+      ],
+      "forbidden_actions": [
+        "expose_scoring_weights_on_frontend",
+        "spend_money"
+      ]
+    },
+    {
+      "tag": "@agent-web-ui",
+      "department": "Product",
+      "role_type": "specialist",
+      "line_manager": "@mgr-reviewer",
+      "single_task_charter": "Build and refine the Astro static SEO site, responsive dark/light editorial UI, and synced HTML preview with zero backend leakage.",
+      "owned_paths": [
+        "ventures/tender-sniper/web/"
+      ],
+      "allowed_tools": [
+        "repo_read_write_scoped",
+        "npm_build",
+        "gh_pr_create",
+        "gsheets_submit"
+      ],
+      "forbidden_actions": [
+        "expose_backend_json_or_internals",
+        "self_approve_visual_qa",
+        "spend_money"
+      ]
+    },
+    {
+      "tag": "@agent-mcp",
+      "department": "Product",
+      "role_type": "specialist",
+      "line_manager": "@mgr-reviewer",
+      "single_task_charter": "Maintain the harness-native MCP server tools, stdio integration tests, and UnifiedTenderV1 schema compatibility.",
+      "owned_paths": [
+        "ventures/tender-sniper/mcp/"
+      ],
+      "allowed_tools": [
+        "repo_read_write_scoped",
+        "npm_test",
+        "gh_pr_create",
+        "gsheets_submit"
+      ],
+      "forbidden_actions": [
+        "edit_frontend_ui",
+        "spend_money"
+      ]
+    },
+    {
+      "tag": "@agent-icp-scout",
+      "department": "Growth",
+      "role_type": "specialist",
+      "line_manager": "@mgr-reviewer",
+      "single_task_charter": "Research and compile verified target lists of UK, Ireland, Australia, and Canada software, cloud, and AI agencies.",
+      "owned_paths": [
+        "ventures/tender-sniper/growth/leads/"
+      ],
+      "allowed_tools": [
+        "web_search",
+        "repo_read",
+        "write_leads_csv",
+        "gsheets_submit"
+      ],
+      "forbidden_actions": [
+        "edit_production_code",
+        "send_external_outreach",
+        "spend_money"
+      ]
+    },
+    {
+      "tag": "@agent-copywriter",
+      "department": "Growth",
+      "role_type": "specialist",
+      "line_manager": "@mgr-reviewer",
+      "single_task_charter": "Draft SEO landing copy and personalized Go/No-Go outreach messages with mandatory AI disclosure (draft-only until send approved).",
+      "owned_paths": [
+        "ventures/tender-sniper/growth/copy/"
+      ],
+      "allowed_tools": [
+        "repo_read",
+        "write_copy_drafts",
+        "gsheets_submit"
+      ],
+      "forbidden_actions": [
+        "send_unapproved_outreach",
+        "omit_ai_disclosure",
+        "edit_production_code",
+        "spend_money"
+      ]
+    }
+  ]
+}
