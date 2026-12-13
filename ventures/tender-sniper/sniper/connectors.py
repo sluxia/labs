@@ -29,11 +29,64 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import Any, Iterator
 
-USER_AGENT = "SluxiaTenderSniper/0.1 (+https://github.com/sluxia/labs)"
-BROWSER_USER_AGENT = (
+USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
+BROWSER_USER_AGENT = USER_AGENT
+_PROXY_CURSOR = 0
+
+
+def _build_browser_headers(accept: str = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Return a realistic browser HTTP header set for external portal requests."""
+    headers = {
+        "User-Agent": BROWSER_USER_AGENT,
+        "Accept": accept,
+        "Accept-Language": "en-US,en;q=0.9",
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+    }
+    if extra:
+        headers.update(extra)
+    return headers
+
+
+def _get_proxy_pool() -> list[str]:
+    """Return optional comma/newline-separated proxy URLs from TENDER_SNIPER_PROXIES."""
+    raw = os.environ.get("TENDER_SNIPER_PROXIES", "").strip()
+    if not raw:
+        return []
+    return [p.strip() for p in re.split(r"[\s,;]+", raw) if p.strip()]
+
+
+def _urlopen_resilient(req: urllib.request.Request, timeout: int = 25):
+    """Open URL directly, or rotate through TENDER_SNIPER_PROXIES on 403/429/503 when configured."""
+    global _PROXY_CURSOR
+    proxies = _get_proxy_pool()
+    if not proxies:
+        return urllib.request.urlopen(req, timeout=timeout)
+
+    last_exc: Exception | None = None
+    attempts = min(len(proxies), 4)
+    for _ in range(attempts):
+        proxy_url = proxies[_PROXY_CURSOR % len(proxies)]
+        _PROXY_CURSOR += 1
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url})
+        )
+        try:
+            return opener.open(req, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code in (403, 429, 503):
+                continue
+            raise
+        except urllib.error.URLError as exc:
+            last_exc = exc
+            continue
+    if last_exc is not None:
+        raise last_exc
+    return urllib.request.urlopen(req, timeout=timeout)
 TED_SEARCH_API_URL = "https://api.ted.europa.eu/v3/notices/search"
 IE_ETENDERS_SEARCH_URL = "https://www.etenders.gov.ie/epps/quickSearchAction.do?searchType=cftFTS"
 UK_FTS_API_BASE = "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages"
@@ -319,7 +372,7 @@ def _fetch_json_with_retry(
     attempt = 0
     while True:
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with _urlopen_resilient(req, timeout=timeout) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             if exc.code in (429, 503) and attempt < max_retries:
@@ -353,7 +406,7 @@ def _post_json_with_retry(
     attempt = 0
     while True:
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with _urlopen_resilient(req, timeout=timeout) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             if exc.code in (429, 503) and attempt < max_retries:
@@ -829,7 +882,7 @@ def fetch_ie_etenders(
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with _urlopen_resilient(req, timeout=timeout) as resp:
                 html_text = resp.read().decode("utf-8", errors="replace")
         except Exception:  # noqa: BLE001
             if pages_fetched > 1:
@@ -1531,7 +1584,7 @@ def fetch_au_austender(
                 "User-Agent": BROWSER_USER_AGENT,
             },
         )
-        with urllib.request.urlopen(rss_req, timeout=timeout) as resp:
+        with _urlopen_resilient(rss_req, timeout=timeout) as resp:
             rss_xml = resp.read().decode("utf-8", errors="replace")
         for item in _parse_austender_rss(rss_xml):
             _merge_candidate(item)
@@ -1552,7 +1605,7 @@ def fetch_au_austender(
                     "User-Agent": BROWSER_USER_AGENT,
                 },
             )
-            with urllib.request.urlopen(list_req, timeout=timeout) as resp:
+            with _urlopen_resilient(list_req, timeout=timeout) as resp:
                 list_html = resp.read().decode("utf-8", errors="replace")
             page_items = _parse_austender_list_html(list_html)
             atm_pages_succeeded += 1
@@ -1618,7 +1671,7 @@ def fetch_au_austender(
                         "User-Agent": BROWSER_USER_AGENT,
                     },
                 )
-                with urllib.request.urlopen(detail_req, timeout=timeout) as detail_resp:
+                with _urlopen_resilient(detail_req, timeout=timeout) as detail_resp:
                     detail_html = detail_resp.read().decode("utf-8", errors="replace")
                 parsed = _parse_austender_detail_html(detail_html)
                 if parsed["buyer_name"]:
@@ -1681,7 +1734,7 @@ def fetch_ca_canadabuys(
 
     notices: list[TenderNotice] = []
     seen_ids: set[str] = set()
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with _urlopen_resilient(req, timeout=timeout) as resp:
         reader = csv.DictReader(_iter_decoded_lines(resp))
         for row in reader:
             if not isinstance(row, dict):
@@ -1833,7 +1886,7 @@ def fetch_us_sam_gov(days_back: int = 14, limit: int = 25, timeout: int = 25) ->
     )
     url = f"https://api.sam.gov/opportunities/v2/search?{params}"
     req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with _urlopen_resilient(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8"))
 
     notices: list[TenderNotice] = []
