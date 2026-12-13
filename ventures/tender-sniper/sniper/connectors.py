@@ -30,6 +30,10 @@ from html.parser import HTMLParser
 from typing import Any, Iterator
 
 USER_AGENT = "SluxiaTenderSniper/0.1 (+https://github.com/sluxia/labs)"
+BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 TED_SEARCH_API_URL = "https://api.ted.europa.eu/v3/notices/search"
 IE_ETENDERS_SEARCH_URL = "https://www.etenders.gov.ie/epps/quickSearchAction.do?searchType=cftFTS"
 UK_FTS_API_BASE = "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages"
@@ -1523,7 +1527,8 @@ def fetch_au_austender(
             AU_AUSTENDER_RSS_URL,
             headers={
                 "Accept": "application/rss+xml, application/xml, text/xml, */*;q=0.8",
-                "User-Agent": USER_AGENT,
+                "Accept-Language": "en-US,en;q=0.9",
+                "User-Agent": BROWSER_USER_AGENT,
             },
         )
         with urllib.request.urlopen(rss_req, timeout=timeout) as resp:
@@ -1541,7 +1546,11 @@ def fetch_au_austender(
         try:
             list_req = urllib.request.Request(
                 page_url,
-                headers={"Accept": "text/html, */*;q=0.8", "User-Agent": USER_AGENT},
+                headers={
+                    "Accept": "text/html, */*;q=0.8",
+                    "Accept-Language": "en-US,en;q=0.9",
+                    "User-Agent": BROWSER_USER_AGENT,
+                },
             )
             with urllib.request.urlopen(list_req, timeout=timeout) as resp:
                 list_html = resp.read().decode("utf-8", errors="replace")
@@ -1603,7 +1612,11 @@ def fetch_au_austender(
             try:
                 detail_req = urllib.request.Request(
                     link,
-                    headers={"Accept": "text/html, */*;q=0.8", "User-Agent": USER_AGENT},
+                    headers={
+                        "Accept": "text/html, */*;q=0.8",
+                        "Accept-Language": "en-US,en;q=0.9",
+                        "User-Agent": BROWSER_USER_AGENT,
+                    },
                 )
                 with urllib.request.urlopen(detail_req, timeout=timeout) as detail_resp:
                     detail_html = detail_resp.read().decode("utf-8", errors="replace")
@@ -1659,7 +1672,11 @@ def fetch_ca_canadabuys(
     min_pub_date = ref_today - datetime.timedelta(days=max(days_back, 90))
     req = urllib.request.Request(
         CA_CANADABUYS_CSV_URL,
-        headers={"Accept": "text/csv, */*;q=0.8", "User-Agent": USER_AGENT},
+        headers={
+            "Accept": "text/csv, */*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+            "User-Agent": BROWSER_USER_AGENT,
+        },
     )
 
     notices: list[TenderNotice] = []
