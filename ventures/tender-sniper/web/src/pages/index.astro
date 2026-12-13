@@ -16,7 +16,7 @@ import {
 
 const manifest = loadManifest();
 const tenders = loadActiveTenders();
-const ledgerTenders = tenders.slice(0, 250);
+const ledgerTenders = tenders;
 const categories = Object.entries(manifest.counts_by_category || {});
 const marketOptions = PHASE_1_MARKETS.map((m) => ({
   ...m,

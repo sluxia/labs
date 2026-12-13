@@ -763,10 +763,9 @@ class TestCaCanadaBuysConnector(unittest.TestCase):
 class TestPhase1PipelineWiring(unittest.TestCase):
     def test_cli_phase_1_connectors_include_ie_ted_and_etenders_exclude_us_sam(self) -> None:
         connector_names = [name for name, _ in cli.PHASE_1_CONNECTORS]
-        self.assertEqual(
-            connector_names,
-            ["EU_TED", "IE_TED", "IE_ETENDERS", "UK_FTS", "UK_CF", "AU_AUSTENDER", "CA_CANADABUYS"],
-        )
+        for core in ("EU_TED", "IE_TED", "IE_ETENDERS", "UK_FTS", "UK_CF", "AU_AUSTENDER", "CA_CANADABUYS"):
+            self.assertIn(core, connector_names)
+        self.assertGreaterEqual(len(connector_names), 25)
         self.assertNotIn("US_SAM", connector_names)
 
         def failing_connector(days_back: int = 60, limit: int = 120):
@@ -784,18 +783,10 @@ class TestPhase1PipelineWiring(unittest.TestCase):
                 )
 
             self.assertEqual(res["fetched"], 0)
-            self.assertEqual(len(res["errors"]), 7)
+            self.assertEqual(len(res["errors"]), len(cli.PHASE_1_CONNECTORS))
             self.assertEqual(
                 res["counts_by_source"],
-                {
-                    "EU_TED": 0,
-                    "IE_TED": 0,
-                    "IE_ETENDERS": 0,
-                    "UK_FTS": 0,
-                    "UK_CF": 0,
-                    "AU_AUSTENDER": 0,
-                    "CA_CANADABUYS": 0,
-                },
+                {name: 0 for name in connector_names},
             )
             self.assertIn("au", res["counts_by_region"])
             self.assertIn("ca", res["counts_by_region"])

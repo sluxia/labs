@@ -20,7 +20,7 @@ export function getStaticPaths() {
       params: { region: market.slug },
       props: {
         market,
-        tenders: matched.slice(0, 250),
+        tenders: matched,
         totalInRegion: matched.length,
       },
     };
