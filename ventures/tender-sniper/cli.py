@@ -17,6 +17,7 @@ from sniper.connectors import (
     fetch_au_austender,
     fetch_ca_canadabuys,
     fetch_eu_ted,
+    fetch_ie_etenders,
     fetch_ie_ted,
     fetch_uk_contracts_finder,
     fetch_uk_find_a_tender,
@@ -31,6 +32,7 @@ DEFAULT_OUT = BASE_DIR / "output"
 PHASE_1_CONNECTORS = (
     ("EU_TED", fetch_eu_ted),
     ("IE_TED", fetch_ie_ted),
+    ("IE_ETENDERS", fetch_ie_etenders),
     ("UK_FTS", fetch_uk_find_a_tender),
     ("UK_CF", fetch_uk_contracts_finder),
     ("AU_AUSTENDER", fetch_au_austender),
@@ -86,8 +88,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     run_p = sub.add_parser("run", help="Ingest live tenders, normalize to v1, export JSON DB & digests")
-    run_p.add_argument("--days-back", type=int, default=30)
-    run_p.add_argument("--limit", type=int, default=40)
+    run_p.add_argument("--days-back", type=int, default=60)
+    run_p.add_argument("--limit", type=int, default=120)
     run_p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
 
     briefs_p = sub.add_parser("briefs", help="Export backend-only preference-matched tender briefs from SQLite store")
