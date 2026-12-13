@@ -1,0 +1,119 @@
+name: Connector Live Diagnostics
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "GitHub Issue number to post diagnostic report comment to"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Probe all Phase 1 connectors & raw HTTP endpoints
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, time, traceback, urllib.error, urllib.request
+          sys.path.insert(0, "ventures/tender-sniper")
+          from sniper.connectors import (
+              USER_AGENT,
+              fetch_eu_ted, fetch_ie_ted, fetch_ie_etenders,
+              fetch_uk_find_a_tender, fetch_uk_contracts_finder,
+              fetch_au_austender, fetch_ca_canadabuys,
+          )
+
+          lines = ["## Live Connector Diagnostic Report (GitHub Actions Runner)", ""]
+          lines.append("### 1. Connector Function Results")
+          for name, fn in [
+              ("EU_TED", lambda: fetch_eu_ted(days_back=60, limit=120, max_pages=4)),
+              ("IE_TED", lambda: fetch_ie_ted(days_back=90, limit=120, max_pages=4)),
+              ("IE_ETENDERS", lambda: fetch_ie_etenders(days_back=60, limit=120, max_pages=5)),
+              ("UK_FTS", lambda: fetch_uk_find_a_tender(days_back=60, limit=120, max_pages=10)),
+              ("UK_CF", lambda: fetch_uk_contracts_finder(days_back=60, limit=120, max_pages=4)),
+              ("AU_AUSTENDER", lambda: fetch_au_austender(days_back=60, limit=120, max_atm_pages=5, max_detail_fetches=15)),
+              ("CA_CANADABUYS", lambda: fetch_ca_canadabuys(days_back=60, limit=120)),
+          ]:
+              t0 = time.time()
+              try:
+                  res = fn()
+                  sample = f"{res[0].country} | {res[0].title[:60]} | dl={res[0].deadline_date}" if res else "NONE"
+                  lines.append(f"- **{name}**: `count={len(res)}` ({time.time()-t0:.1f}s) — sample: `{sample}`")
+              except Exception as exc:
+                  lines.append(f"- **{name}**: **ERROR** ({time.time()-t0:.1f}s) `{type(exc).__name__}: {exc}`")
+
+          lines.append("")
+          lines.append("### 2. Raw HTTP Probes (for any 0-count or failing endpoints)")
+          probes = [
+              ("AU RSS", "https://www.tenders.gov.au/public_data/rss/rss.xml", None),
+              ("AU ATM Page 1", "https://www.tenders.gov.au/atm?page=1", None),
+              ("AU OCDS Contracts", "https://api.tenders.gov.au/ocds/findByDates/contractPublished/2026-12-06T00:00:00Z/2026-12-13T00:00:00Z", None),
+              ("CA Open CSV", "https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv", None),
+              ("CA New CSV", "https://canadabuys.canada.ca/opendata/pub/newTenderNotice-nouvelAvisAppelOffres.csv", None),
+              ("IE eTenders", "https://www.etenders.gov.ie/epps/quickSearchAction.do?searchType=cftFTS", None),
+              ("IE TED POST", "https://api.ted.europa.eu/v3/notices/search", json.dumps({
+                  "query": "(classification-cpv=72* OR classification-cpv=48*) AND buyer-country=IRL AND publication-date>=20260901 AND notice-type=cn-standard",
+                  "fields": ["publication-number", "notice-title", "buyer-country"],
+                  "limit": 10,
+                  "scope": "ACTIVE",
+              }).encode("utf-8")),
+          ]
+          for label, url, data in probes:
+              headers = {
+                  "User-Agent": "Mozilla/5.0 (compatible; SluxiaTenderSniper/0.1; +https://github.com/sluxia/labs)",
+                  "Accept": "*/*",
+              }
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data else "GET")
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      chunk = resp.read(600).decode("utf-8", errors="replace").replace("\n", " ").replace("\r", "")
+                      ct = resp.headers.get("Content-Type", "")
+                      lines.append(f"- **{label}**: HTTP `{resp.status}` (`{ct}`) — snippet: `{chunk[:260]}`")
+              except urllib.error.HTTPError as exc:
+                  err_body = ""
+                  try:
+                      err_body = exc.read(300).decode("utf-8", errors="replace").replace("\n", " ")
+                  except Exception:
+                      pass
+                  lines.append(f"- **{label}**: **HTTP {exc.code}** — `{err_body[:240]}`")
+              except Exception as exc:
+                  lines.append(f"- **{label}**: **EXC** `{type(exc).__name__}: {exc}`")
+
+          report = "\n".join(lines)
+          print(report)
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          issue_num = os.environ["ISSUE_NUMBER"]
+          token = os.environ["GITHUB_TOKEN"]
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/issues/{issue_num}/comments",
+              data=json.dumps({"body": report}).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=15) as resp:
+              print("Posted diagnostic comment:", resp.status)
+          PY
