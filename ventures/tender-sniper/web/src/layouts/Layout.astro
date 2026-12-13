@@ -254,16 +254,16 @@ const intlCategoryCombos = [
         align-items: center;
         justify-content: center;
         gap: 6px;
-        height: 36px;
+        min-height: 40px;
         background: var(--surface);
         color: var(--ink);
         border: 1px solid var(--border);
         border-radius: 6px;
-        padding: 0 12px;
+        padding: 10px 16px;
         font: inherit;
         font-size: var(--text-sm);
         font-weight: 500;
-        line-height: 1;
+        line-height: 1.2;
         cursor: pointer;
         white-space: nowrap;
         transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -303,13 +303,6 @@ const intlCategoryCombos = [
         font-weight: 500;
         padding: 6px 0;
       }
-      .mobile-drawer a.cta-primary {
-        text-align: center;
-        margin-top: 4px;
-        height: 40px;
-        padding: 0 16px;
-      }
-
       .cta-primary,
       .nav-desktop a.cta-primary,
       .mobile-drawer a.cta-primary,
@@ -318,21 +311,31 @@ const intlCategoryCombos = [
         align-items: center;
         justify-content: center;
         gap: 6px;
-        height: 36px;
+        min-height: 40px;
         background: var(--signal);
         color: var(--signal-ink);
+        font: inherit;
         font-size: var(--text-sm);
         font-weight: 600;
-        line-height: 1;
-        padding: 0 15px;
+        line-height: 1.2;
+        padding: 10px 16px;
         border-radius: 6px;
-        border: 0;
+        border: 1px solid transparent;
         cursor: pointer;
+        white-space: nowrap;
         transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .btn-primary {
-        height: 40px;
-        padding: 0 18px;
+      .masthead .icon-btn,
+      .masthead .cta-primary,
+      .masthead .nav-desktop a.cta-primary {
+        min-height: 36px;
+        padding: 8px 14px;
+      }
+      .mobile-drawer a.cta-primary {
+        text-align: center;
+        margin-top: 4px;
+        min-height: 40px;
+        padding: 10px 16px;
       }
       .cta-primary:hover,
       .nav-desktop a.cta-primary:hover,
@@ -464,9 +467,10 @@ const intlCategoryCombos = [
       .criteria-toggle {
         display: inline-flex;
         align-items: center;
+        justify-content: center;
         gap: 7px;
-        height: 36px;
-        padding: 0 13px;
+        min-height: 40px;
+        padding: 10px 16px;
         background: var(--surface);
         color: var(--ink);
         border: 1px solid var(--border);
@@ -474,7 +478,7 @@ const intlCategoryCombos = [
         font: inherit;
         font-size: var(--text-sm);
         font-weight: 500;
-        line-height: 1;
+        line-height: 1.2;
         cursor: pointer;
         transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
@@ -793,8 +797,8 @@ const intlCategoryCombos = [
         align-items: center;
         justify-content: center;
         gap: 6px;
-        height: 36px;
-        padding: 0 13px;
+        min-height: 40px;
+        padding: 10px 16px;
         background: var(--surface);
         color: var(--ink);
         border: 1px solid var(--border);
@@ -802,7 +806,7 @@ const intlCategoryCombos = [
         font: inherit;
         font-size: var(--text-sm);
         font-weight: 500;
-        line-height: 1;
+        line-height: 1.2;
         cursor: pointer;
         white-space: nowrap;
         transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1202,7 +1206,8 @@ const intlCategoryCombos = [
         .wordmark { font-size: 0.875rem; letter-spacing: 0.045em; gap: 7px; }
         .wordmark-mark { width: 20px; height: 15px; }
         .nav-controls { gap: 6px; }
-        .masthead .icon-btn { height: 32px; padding: 0 9px; font-size: 0.8125rem; }
+        .masthead .icon-btn,
+        .masthead .cta-primary { min-height: 34px; padding: 7px 10px; font-size: 0.8125rem; }
         .nav-desktop { display: none; }
         .menu-toggle { display: inline-flex; align-items: center; }
         .mobile-drawer { padding: 14px 18px 20px; }
