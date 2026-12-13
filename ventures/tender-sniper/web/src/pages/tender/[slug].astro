@@ -27,8 +27,16 @@ const jsonLd = {
   description={`${tender.buyer.name} (${tender.country_name}). Budget: ${budgetText}. Deadline: ${tender.deadline_at || 'See notice'}.`}
   jsonLd={jsonLd}
 >
-  <p style="font-size: var(--text-sm); margin-bottom: 20px;">
-    <a href={withBase('/')}>← All open tenders</a> · <a href={withBase(`/region/${tender.region.toLowerCase()}/`)}>{tender.region} index</a>
+  <p style="font-size: var(--text-sm); margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+    <a class="inline-link" href={withBase('/')}>
+      <svg class="arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m12 19-7-7 7-7"></path>
+        <path d="M19 12H5"></path>
+      </svg>
+      <span>All open tenders</span>
+    </a>
+    <span style="color: var(--ink-muted);">·</span>
+    <a href={withBase(`/region/${tender.region.toLowerCase()}/`)}>{tender.region} index</a>
   </p>
 
   <article class="sheet">
@@ -74,7 +82,13 @@ const jsonLd = {
 
     <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
       <a class="btn-primary" href={withBase('/#access')}>Unlock full Go/No-Go brief</a>
-      <a href={tender.portal_url} target="_blank" rel="noopener noreferrer">Official public notice ↗</a>
+      <a class="inline-link" href={tender.portal_url} target="_blank" rel="noopener noreferrer">
+        <span>Official public notice</span>
+        <svg class="arrow-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 7h10v10"></path>
+          <path d="M7 17 17 7"></path>
+        </svg>
+      </a>
     </div>
   </article>
 </Layout>

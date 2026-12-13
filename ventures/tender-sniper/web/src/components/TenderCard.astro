@@ -44,6 +44,12 @@ const searchBlob = `${tender.title} ${tender.buyer.name} ${tender.country_name} 
       Due {tender.deadline_at || 'See notice'}
       {tender.days_remaining != null ? ` (${tender.days_remaining}d)` : ''}
     </div>
-    <a href={withBase(`/tender/${tender.slug}/`)}>View brief →</a>
+    <a class="inline-link" href={withBase(`/tender/${tender.slug}/`)}>
+      <span>View brief</span>
+      <svg class="arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12h14"></path>
+        <path d="m12 5 7 7-7 7"></path>
+      </svg>
+    </a>
   </div>
 </article>
