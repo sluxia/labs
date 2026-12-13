@@ -29,7 +29,7 @@ Read this file and [`memory.md`](./memory.md) before starting any task in `sluxi
 
 - **Evidence over hype:** Back business and product recommendations with verified revenue data, customer journeys, clear USPs, upsells, and 14-day kill rules. Do not anchor on the first 1–2 case studies.
 - **Inspect real outputs:** Always test connectors and renderers on real live data, not just mocks. Check for substring false positives (use word-boundary regexes) and mid-word text truncation.
-- **Visual QA:** Apply the `gemini-frontend-design` skill for UI work—editorial clarity, high contrast, zero decorative clutter—and visually verify desktop and mobile (`390x844`) layouts before shipping.
+- **Visual QA & Preview Sync:** Apply the `gemini-frontend-design` skill for UI work—editorial clarity, high contrast, zero decorative clutter—and visually verify desktop and mobile (`390x844`) layouts before shipping. Whenever a web UI is updated in a remote session, always sync the interactive HTML preview artifact so both versions match in design and public-only data boundaries.
 - **Git hygiene:** Work in scoped directories (`company-core/`, `ventures/<name>/`), run unit tests before committing, push to feature branches, and open Pull Requests rather than pushing directly to `main`.
 
 ## 4. Updating Memory
