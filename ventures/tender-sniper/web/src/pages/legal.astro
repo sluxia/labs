@@ -59,9 +59,9 @@ const POLICIES = [
   title="Legal & Compliance Center | Open IT Tenders"
   description="All privacy, terms, GDPR, California CCPA/CPRA, accessibility, cookie, acceptable use, refund, security, and procurement disclaimer policies for Open IT Tenders."
 >
-  <article class="sheet">
+  <section style="margin-bottom: 32px;">
     <h1>Legal and Compliance Center</h1>
-    <p style="font-size: var(--text-body); color: var(--ink-muted); margin-bottom: 28px;">
+    <p class="hero-subtitle" style="margin-bottom: 28px;">
       Review all legal terms, regional privacy disclosures, accessibility standards, and security practices governing Open IT Tenders (openittenders.com). For vendor-onboarding questionnaires, DPA requests, or compliance inquiries, email <a href="mailto:legal@openittenders.com">legal@openittenders.com</a>.
     </p>
 
@@ -69,7 +69,7 @@ const POLICIES = [
       {POLICIES.map((item) => (
         <a
           href={item.href}
-          style="display: block; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); text-decoration: none;"
+          style="display: block; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); text-decoration: none;"
         >
           <div style="font-family: var(--font-serif); font-size: 1.125rem; font-weight: 600; color: var(--ink); margin-bottom: 6px;">
             {item.title}
@@ -80,5 +80,5 @@ const POLICIES = [
         </a>
       ))}
     </div>
-  </article>
+  </section>
 </Layout>

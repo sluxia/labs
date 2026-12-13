@@ -2,11 +2,12 @@
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
 import { countryFlag, formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
+import { CATEGORY_SLUGS } from '../../lib/discovery.js';
 
 export function getStaticPaths() {
   const manifest = loadManifest();
   const tenders = loadActiveTenders();
-  const cats = Object.keys(manifest.counts_by_category || {});
+  const cats = Array.from(new Set([...CATEGORY_SLUGS, ...Object.keys(manifest.counts_by_category || {})]));
   return cats.map((category) => {
     const matched = tenders.filter((t) => (t.taxonomy?.categories || []).includes(category));
     return {

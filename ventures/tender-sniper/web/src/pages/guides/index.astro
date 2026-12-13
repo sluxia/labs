@@ -17,9 +17,9 @@ const jsonLd = {
   description="Practical qualification and market guides for software, cloud, data, cybersecurity, and AI agencies evaluating public and institutional IT tenders."
   jsonLd={jsonLd}
 >
-  <article class="sheet">
+  <section style="margin-bottom: 32px;">
     <h1>Agency IT Tender Qualification Guides</h1>
-    <p style="color: var(--ink-muted); margin-bottom: 28px;">
+    <p class="hero-subtitle" style="margin-bottom: 28px;">
       Practical playbooks for software consultancies, cloud engineering firms, data and AI studios, and cybersecurity practices bidding on institutional and public-sector technology contracts across English-speaking markets.
     </p>
 
@@ -27,7 +27,7 @@ const jsonLd = {
       {AEO_GUIDES.map((g) => (
         <a
           href={withBase(g.href)}
-          style="display: block; padding: 20px 22px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); text-decoration: none;"
+          style="display: block; padding: 20px 22px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); text-decoration: none;"
         >
           <div style="font-family: var(--font-serif); font-size: 1.2rem; font-weight: 600; color: var(--ink); margin-bottom: 8px; line-height: 1.3;">
             {g.title}
@@ -52,5 +52,5 @@ const jsonLd = {
       </span>
       <a class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
     </div>
-  </article>
+  </section>
 </Layout>
