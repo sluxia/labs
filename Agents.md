@@ -13,9 +13,10 @@ Read this file and [`memory.md`](./memory.md) before starting any task in `sluxi
 
 ## 2. Non-Negotiable Architecture Rules
 
-1. **Strict Frontend vs. Backend Separation (Need-to-Know Basis):**
-   - **NEVER** dump backend JSON databases (`output/data/v1/*`), internal repo paths (`ventures/...`), environment/secret variable names (`SAM_API_KEY`), internal schema names (`UnifiedTenderV1`), raw source keys (`eu_ted`, `uk_cf`), or proprietary scoring weights/heuristics onto any public frontend or `dist/` directory.
-   - Public web frontends serve **curated customer-facing teasers and SEO indexes only**. Full feeds, full Go/No-Go briefs, compliance matrices, and API/MCP queries stay strictly backend-only behind authenticated channels.
+1. **Strict Frontend vs. Backend Separation & Zero Tech-Stack Disclosure (OpSec Rule):**
+   - **NEVER** divulge the platform's tech stack, hosting/repo infrastructure (`Astro`, `GitHub Pages`, `github.io`, `SQLite`, `Python`, `Node`, `GitHub Actions`), backend architecture or mechanics (`MCP`, `webhooks`, `OCDS`, `CSV`, `JSON`, `APIs`, `PDF extraction`, `pipelines`, `scrapers`, `research agents`, `scoring weights`), internal schema/connector names (`UnifiedTenderV1`, `uk_fts`, `uk_cf`, `eu_ted`, `au_austender`, `ca_canadabuys`), env/secret names, or specific internal tools/harnesses (`Claude Code`, `Cursor`, `Codex`, `Antigravity`) in **any public web page, `dist/` bundle, or outbound/customer-facing copy**.
+   - Exposing stack or backend internals makes the platform easy to fingerprint, hijack, or attack. Public copy must speak **strictly in customer outcomes** (curated tenders, plain-English Go/No-Go briefs, eligibility checklists, daily alerts, private workspace access).
+   - Public web frontends serve **curated customer-facing teasers and SEO indexes only**. Any copy violation is an **automatic `REJECTED` (1/5)** from `@mgr-reviewer`.
 2. **Normalize Before Exporting:**
    - Always design a versioned unified schema (`schema/*.schema.json`) and deterministic normalization layer before wiring frontends, APIs, or MCP servers.
    - Standardize ISO-3166 alpha-2 countries, ISO-639-1 languages, dual-currency EUR normalization, unified category taxonomies, clean word-boundary text truncation, and SHA-256 content hashes.

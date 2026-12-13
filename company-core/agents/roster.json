@@ -175,6 +175,7 @@
         "gsheets_submit"
       ],
       "forbidden_actions": [
+        "divulge_tech_stack_or_backend_in_copy",
         "send_unapproved_outreach",
         "omit_ai_disclosure",
         "edit_production_code",

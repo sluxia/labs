@@ -37,3 +37,8 @@ Persistent project memory for all agents working in `sluxia/labs`. Append new da
 ### 2026-12-13 — Always Inspect Live Output for Substring & Truncation Bugs
 - **What went wrong:** Substring matching allowed `"ai"` to match inside `"maintenance"` (pulling in non-IT tenders), and fixed-character slicing cut summaries mid-word.
 - **Rule going forward:** Always use word-boundary regexes (`\b`) for keyword filters and word-boundary truncation in `clean_text()`, and verify real live API outputs before opening a PR.
+
+### 2026-12-13 — Never Divulge Tech Stack or Backend Internals in Any Public or Outbound Copy (OpSec)
+- **What went wrong:** Public Astro web copy and outreach draft packs mentioned backend/technical details (`MCP`, `webhooks`, `Claude Code / Cursor / Codex / Antigravity`, `PDF requirement extraction`, `scoring rationale`, `"Tender Sniper's research agent"`, and `sluxia.github.io/labs`). Exposing tech stack and backend mechanics makes the platform easy to fingerprint, attack, or hijack.
+- **Rule going forward:** Zero tech-stack or backend disclosure in ANY public web page or customer/outbound copy. Never mention hosting, repos (`github.io`), protocols (`MCP`, `webhooks`, `APIs`), extraction/scoring mechanics, or internal agent architecture. Describe **customer outcomes only** (daily alerts, plain-English Go/No-Go briefs, eligibility checklists, private workspace access). `@mgr-reviewer` must automatically **REJECT** any PR containing stack/backend copy leaks.
+
