@@ -1287,9 +1287,10 @@ const intlCategoryCombos = [
         </a>
         <div class="nav-controls">
           <nav class="nav-desktop" aria-label="Primary">
-            <a href={withBase('/#how-it-works')}>How it works</a>
+            <a id="navHowDesktop" href={withBase('/#how-it-works')}>How it works</a>
+            <a id="navBrowseDesktop" href={withBase('/')} style="display: none;">Browse tenders</a>
             <a id="navAccountDesktop" href={withBase('/signin/')}>Sign in</a>
-            <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
+            <a id="navCtaDesktop" class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
           </nav>
           <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme">
             <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1321,9 +1322,10 @@ const intlCategoryCombos = [
         </div>
       </div>
       <nav id="mobileDrawer" class="mobile-drawer" aria-label="Mobile navigation">
-        <a href={withBase('/#how-it-works')}>How it works</a>
+        <a id="navHowMobile" href={withBase('/#how-it-works')}>How it works</a>
+        <a id="navBrowseMobile" href={withBase('/')} style="display: none;">Browse tenders</a>
         <a id="navAccountMobile" href={withBase('/signin/')}>Sign in</a>
-        <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
+        <a id="navCtaMobile" class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
       </nav>
     </header>
     <main class="wrap">
@@ -1420,6 +1422,14 @@ const intlCategoryCombos = [
     <script is:inline>
       (function () {
         if (document.cookie.includes('oit_logged_in=1')) {
+          ['navHowDesktop', 'navHowMobile', 'navCtaDesktop', 'navCtaMobile'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+          });
+          ['navBrowseDesktop', 'navBrowseMobile'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = '';
+          });
           const d = document.getElementById('navAccountDesktop');
           const m = document.getElementById('navAccountMobile');
           if (d) { d.textContent = 'Workspace'; d.setAttribute('href', '/workspace/'); }

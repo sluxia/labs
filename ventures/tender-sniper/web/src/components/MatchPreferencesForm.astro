@@ -170,7 +170,7 @@ const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
         Start 3-day free matched feed
       </button>
 
-      <span id="prefFootnote" class="pref-footnote">Takes 30 seconds. No credit card required.</span>
+      <span id="prefFootnote" class="pref-footnote">Takes 30 seconds. $0 due today.</span>
     </div>
   </form>
 
@@ -259,8 +259,8 @@ const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
       if (submitBtn) submitBtn.style.display = step === 3 ? '' : 'none';
       if (footnote) {
         footnote.textContent = step === 3
-          ? 'No credit card required. Cancel or adjust criteria anytime.'
-          : 'Takes 30 seconds. No credit card required.';
+          ? '$0 due today. Cancel anytime during your 3-day trial.'
+          : 'Takes 30 seconds. $0 due today.';
       }
       if (step === 3) {
         updateRecap();
