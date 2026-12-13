@@ -48,7 +48,8 @@ jobs:
           python3 ventures/tender-sniper/cli.py run \
             --days-back 60 \
             --limit 120 \
-            --out-dir ventures/tender-sniper/output
+            --out-dir ventures/tender-sniper/output > /tmp/ts_run_report.json
+          cat /tmp/ts_run_report.json
 
       - name: Run governance, normalization, connector & agent unit tests
         run: |
@@ -69,6 +70,16 @@ jobs:
           parts.append(f"IE: {ie_count}")
           regions = ", ".join(parts)
           summary = f"{m.get('total_active', 0)} active tenders ({regions})"
+          try:
+              rep = json.load(open("/tmp/ts_run_report.json"))
+              ph = rep.get("portal_health") or {}
+              dedup_merged = rep.get("duplicates_merged", 0)
+              failed = [f["source"] for f in (ph.get("flagged") or []) if f.get("status") == "FAILED"]
+              summary += f" | dedup merged: {dedup_merged} | portals: {ph.get('healthy_portals', 0)}/{ph.get('total_portals', 0)} healthy"
+              if failed:
+                  summary += f" | FLAGGED FAILED: {', '.join(failed[:8])}"
+          except Exception:
+              pass
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"summary={summary}\n")
           PY

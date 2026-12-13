@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
+import urllib.error
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -22,39 +24,69 @@ from sniper.connectors import (
     fetch_uk_contracts_finder,
     fetch_uk_find_a_tender,
 )
+from sniper.dedup import deduplicate_notices
 from sniper.engine import export_json_db, fetch_top_tenders, render_html_digest, render_markdown_digest, upsert_tenders
+from sniper.health import PortalRunResult, record_portal_health, summarize_health
+from sniper.portals import PHASE_1_PORTALS
 
 DEFAULT_DB = BASE_DIR / "data" / "tenders.sqlite3"
 DEFAULT_OUT = BASE_DIR / "output"
 
 # Phase 1 Lock: strictly UK, Ireland, Australia, Canada, and English-language EU/TED notices.
-# US SAM.gov is intentionally excluded from default Phase 1 runs.
-PHASE_1_CONNECTORS = (
-    ("EU_TED", fetch_eu_ted),
-    ("IE_TED", fetch_ie_ted),
-    ("IE_ETENDERS", fetch_ie_etenders),
-    ("UK_FTS", fetch_uk_find_a_tender),
-    ("UK_CF", fetch_uk_contracts_finder),
-    ("AU_AUSTENDER", fetch_au_austender),
-    ("CA_CANADABUYS", fetch_ca_canadabuys),
-)
+# Backwards-compatible tuple kept in sync with PHASE_1_PORTALS (minimum 5 per market).
+PHASE_1_CONNECTORS = tuple((p.source_id, p.fetch) for p in PHASE_1_PORTALS if p.enabled)
+_PORTAL_META = {p.source_id: (p.market, p.domain) for p in PHASE_1_PORTALS}
 
 
 def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> dict:
     errors: list[str] = []
     counts_by_source: dict[str, int] = {}
     all_notices = []
+    portal_results: list[PortalRunResult] = []
 
     for name, fn in PHASE_1_CONNECTORS:
+        market, domain = _PORTAL_META.get(name, ("unknown", "unknown"))
+        t0 = time.monotonic()
         try:
             batch = fn(days_back=days_back, limit=limit)
+            latency_ms = int((time.monotonic() - t0) * 1000)
             counts_by_source[name] = len(batch)
             all_notices.extend(batch)
+            portal_results.append(
+                PortalRunResult(
+                    source=name,
+                    market=market,
+                    domain=domain,
+                    status="HEALTHY" if len(batch) > 0 else "DEGRADED",
+                    fetched=len(batch),
+                    latency_ms=latency_ms,
+                    http_status=200,
+                    error=None if len(batch) > 0 else "0 IT tenders returned",
+                )
+            )
         except Exception as exc:  # noqa: BLE001
+            latency_ms = int((time.monotonic() - t0) * 1000)
             counts_by_source[name] = 0
             errors.append(f"{name}: {exc}")
+            http_code = exc.code if isinstance(exc, urllib.error.HTTPError) else None
+            portal_results.append(
+                PortalRunResult(
+                    source=name,
+                    market=market,
+                    domain=domain,
+                    status="FAILED",
+                    fetched=0,
+                    latency_ms=latency_ms,
+                    http_status=http_code,
+                    error=str(exc),
+                )
+            )
 
-    stats = upsert_tenders(all_notices, db_path=db_path)
+    deduped_notices, dedup_stats = deduplicate_notices(all_notices)
+    stats = upsert_tenders(deduped_notices, db_path=db_path)
+    record_portal_health(portal_results, db_path=db_path)
+    health_summary = summarize_health(portal_results)
+
     manifest = export_json_db(db_path=db_path, data_dir=out_dir / "data", min_score=35)
     top = fetch_top_tenders(db_path=db_path, limit=15, min_score=35)
     briefs = export_briefs(db_path=db_path, out_dir=out_dir, min_score=35, limit=20)
@@ -67,6 +99,9 @@ def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> di
 
     return {
         "fetched": len(all_notices),
+        "deduped": dedup_stats.output_count,
+        "duplicates_merged": dedup_stats.merged_count,
+        "duplicates_by_tier": dedup_stats.merged_by_tier,
         "counts_by_source": counts_by_source,
         "stored": stats["stored"],
         "amended": stats["amended"],
@@ -78,6 +113,7 @@ def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> di
         "html_digest": str(html_path),
         "briefs_exported": len(briefs),
         "briefs_dir": str(out_dir / "briefs"),
+        "portal_health": health_summary,
         "errors": errors,
     }
 
