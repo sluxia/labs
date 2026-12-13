@@ -8,13 +8,23 @@ const {
 } = Astro.props;
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <script is:inline>
+      (function () {
+        try {
+          const saved = localStorage.getItem('ts-theme');
+          if (saved === 'light' || saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+          }
+        } catch {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -23,7 +33,30 @@ const {
     />
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
     <style is:global>
-      :root {
+      :root,
+      [data-theme="dark"] {
+        --bg: #0b0f17;
+        --surface: #121826;
+        --surface-muted: #1a2234;
+        --border: #243047;
+        --border-strong: #e5e7eb;
+        --ink: #f3f4f6;
+        --ink-muted: #9ca3af;
+        --accent: #38bdf8;
+        --accent-hover: #7dd3fc;
+        --accent-ink: #06131f;
+        --active-bg: #f3f4f6;
+        --active-ink: #0b0f17;
+        --status-go: #4ade80;
+        --status-review: #fbbf24;
+        --font-serif: 'Newsreader', Georgia, serif;
+        --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        --text-heading: 1.25rem;
+        --text-body: 0.9375rem;
+        --text-sm: 0.875rem;
+      }
+
+      [data-theme="light"] {
         --bg: #f6f5f1;
         --surface: #ffffff;
         --surface-muted: #eceae2;
@@ -33,13 +66,11 @@ const {
         --ink-muted: #4b5563;
         --accent: #0b4f6c;
         --accent-hover: #083b52;
+        --accent-ink: #ffffff;
+        --active-bg: #111827;
+        --active-ink: #ffffff;
         --status-go: #15803d;
         --status-review: #b45309;
-        --font-serif: 'Newsreader', Georgia, serif;
-        --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-        --text-heading: 1.25rem;
-        --text-body: 0.9375rem;
-        --text-sm: 0.875rem;
       }
 
       * { box-sizing: border-box; }
@@ -53,6 +84,7 @@ const {
         font-variant-numeric: tabular-nums;
         line-height: 1.6;
         -webkit-font-smoothing: antialiased;
+        transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       a {
@@ -98,15 +130,31 @@ const {
       .nav-links {
         display: flex;
         align-items: center;
-        gap: 22px;
+        gap: 18px;
         font-size: var(--text-sm);
         font-weight: 500;
       }
       .nav-links a { color: var(--ink-muted); white-space: nowrap; }
       .nav-links a:hover { color: var(--ink); text-decoration: none; }
+      .theme-toggle {
+        background: var(--surface);
+        color: var(--ink);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 6px 11px;
+        font: inherit;
+        font-size: var(--text-sm);
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .theme-toggle:hover {
+        background: var(--surface-muted);
+      }
       .nav-links a.cta-primary {
         background: var(--accent);
-        color: #ffffff;
+        color: var(--accent-ink);
         padding: 8px 15px;
         border-radius: 6px;
         font-weight: 600;
@@ -114,11 +162,11 @@ const {
       }
       .nav-links a.cta-primary:hover {
         background: var(--accent-hover);
-        color: #ffffff;
+        color: var(--accent-ink);
         text-decoration: none;
       }
 
-      main { padding: 36px 0 80px; }
+      main { padding: 40px 0 80px; }
 
       h1 {
         font-family: var(--font-serif);
@@ -142,7 +190,7 @@ const {
       .btn-primary {
         display: inline-block;
         background: var(--accent);
-        color: #ffffff;
+        color: var(--accent-ink);
         font-size: var(--text-sm);
         font-weight: 600;
         padding: 10px 18px;
@@ -151,7 +199,7 @@ const {
       }
       .btn-primary:hover {
         background: var(--accent-hover);
-        color: #ffffff;
+        color: var(--accent-ink);
         text-decoration: none;
       }
 
@@ -174,8 +222,8 @@ const {
       .segmented a:last-child { border-right: none; }
       .segmented a:hover { background: var(--surface-muted); color: var(--ink); text-decoration: none; }
       .segmented a[aria-current="page"] {
-        background: var(--ink);
-        color: #ffffff;
+        background: var(--active-bg);
+        color: var(--active-ink);
       }
 
       .tab-strip {
@@ -271,8 +319,8 @@ const {
 
       @media (max-width: 760px) {
         .wrap { padding: 0 16px; }
-        .masthead-inner { gap: 12px; }
-        .nav-links { gap: 12px; }
+        .masthead-inner { gap: 10px; }
+        .nav-links { gap: 10px; }
         .nav-links .hide-mobile { display: none; }
         .ledger-row {
           grid-template-columns: 1fr;
@@ -302,6 +350,7 @@ const {
           <a href={withBase('/region/eu/')}>EU</a>
           <a href={withBase('/region/uk/')}>UK</a>
           <a class="hide-mobile" href={withBase('/region/us/')}>US</a>
+          <button id="themeToggle" class="theme-toggle" type="button" aria-label="Toggle color theme">Light</button>
           <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
         </nav>
       </div>
@@ -314,5 +363,23 @@ const {
         Tender Sniper · Daily public-sector software, cloud, and AI tender intelligence for agencies.
       </div>
     </footer>
+    <script is:inline>
+      (function () {
+        const btn = document.getElementById('themeToggle');
+        if (!btn) return;
+        function syncLabel() {
+          const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+          btn.textContent = cur === 'dark' ? 'Light' : 'Dark';
+        }
+        syncLabel();
+        btn.addEventListener('click', function () {
+          const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+          const next = cur === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem('ts-theme', next); } catch {}
+          syncLabel();
+        });
+      })();
+    </script>
   </body>
 </html>
