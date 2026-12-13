@@ -1,0 +1,35 @@
+# memory.md — Founder Preferences, Decisions & Corrections Log
+
+Persistent project memory for all agents working in `sluxia/labs`. Append new dated entries whenever the founder clarifies a preference or corrects a mistake.
+
+---
+
+## Founder Preferences
+
+- **Operating Model (2026-12-13):** Build businesses run end-to-end by AI agents; the founder **only approves payments and recruitments**.
+- **Active Flagship Venture (2026-12-13):** **Tender Sniper** (`ventures/tender-sniper/`) — EU, UK & US public IT/software/AI tender intelligence (chosen from the two end-to-end-viable archetypes: *Niche Intelligence Vaults* & *Boring Change-Monitoring SaaS*).
+- **Frontend Stack (2026-12-13):** Use **Astro** (static zero-JS output) for speed and SEO. Use the `gemini-frontend-design` skill for polished editorial UI.
+- **No User Portal for V1 (2026-12-13):** Avoid building custom auth/dashboards before validating revenue; rely on self-serve Stripe Checkout/Portal, email/webhook alerts, and an **MCP server** for harness-native users.
+- **Temporary Hosting (2026-12-13):** Use **GitHub Pages** temporarily at $0 for MVP deployment (`.github/workflows/tender-sniper-daily.yml`), with clean migration path to Cloudflare Pages + custom domain later.
+- **Design & Preview Workflow (2026-12-13):** Prefer previewing live web UIs directly via the built-in Antigravity browser or interactive artifacts rather than asking the user to run local servers.
+- **Guidance Style (2026-12-13):** Be decisive and guide the founder with concrete, data-backed recommendations—complete with customer journeys, USPs, upsells, and verifiable revenue links (e.g., TrustMRR).
+
+---
+
+## Corrections & Lessons Learned
+
+### 2026-12-13 — Never Dump Backend Data or Internals into the Public Frontend
+- **What went wrong:** The initial Astro build copied the entire normalized `v1` JSON DB into `public/data/v1/` (`active.json`, `by-region/*.json`), linked to it from the nav/footer, and printed internal details (`ventures/tender-sniper/mcp/server.mjs`, `SAM_API_KEY`, `UnifiedTenderV1`, raw connector keys `eu_ted`/`uk_cf`, full score breakdowns) on public customer-facing pages.
+- **Rule going forward:** Enforce strict **need-to-know separation**. Public frontends show curated teasers/SEO indexes only. Raw datasets, internal file paths, env/secret names, connector IDs, and proprietary scoring/briefs stay strictly on the backend behind authenticated MCP or paid delivery.
+
+### 2026-12-13 — Normalize Multi-Source Data Before Exporting or Building UI/MCP
+- **What went wrong:** Started planning JSON feed exports before defining a unified cross-source schema across EU TED (alpha-3 countries, multilingual dicts, CPV, EUR), UK Contracts Finder (OCDS, GBP), and US SAM.gov (NAICS, USD).
+- **Rule going forward:** Always lock the unified schema (`UnifiedTenderV1`) and normalization layer (`sniper/normalize.py`) first so every downstream consumer shares one clean contract.
+
+### 2026-12-13 — Avoid Anchoring / Tunnel Vision on Early Search Results
+- **What went wrong:** Initially fixated on only two niches (AEO `llms.txt` fix desk and REScheck permits) and pitched a `$49 llms.txt` bundle that verified market data later proved had near-zero willingness to pay.
+- **Rule going forward:** Map the full landscape of business archetypes first, stress-test **Sourcing → Delivery → CX** end-to-end, and verify willingness-to-pay against real Stripe/TrustMRR revenue data before recommending a direction.
+
+### 2026-12-13 — Always Inspect Live Output for Substring & Truncation Bugs
+- **What went wrong:** Substring matching allowed `"ai"` to match inside `"maintenance"` (pulling in non-IT tenders), and fixed-character slicing cut summaries mid-word.
+- **Rule going forward:** Always use word-boundary regexes (`\b`) for keyword filters and word-boundary truncation in `clean_text()`, and verify real live API outputs before opening a PR.
