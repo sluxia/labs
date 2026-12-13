@@ -308,6 +308,136 @@ export function evaluateTenderReadiness(tender, prefs, businessProfile, userCred
   };
 }
 
+export function buildQualificationBrief(tender, prefs, businessProfile, userCreds = []) {
+  const readiness = evaluateTenderReadiness(tender, prefs, businessProfile, userCreds);
+  const verdictLabels = {
+    GO: 'Aligned with your profile',
+    REVIEW: 'Worth review',
+    NO_GO_BLOCKER: 'Potential blocker flagged',
+  };
+
+  const budgetEur = tender.budget?.amount_eur ?? null;
+  const budgetCurrency = tender.budget?.currency || 'EUR';
+  const budgetAmount = tender.budget?.amount ?? null;
+  const budgetText =
+    budgetAmount != null
+      ? `${budgetCurrency} ${Number(budgetAmount).toLocaleString('en-US')}${
+          budgetCurrency !== 'EUR' && budgetEur != null
+            ? ` (~€${Math.round(Number(budgetEur)).toLocaleString('en-US')})`
+            : ''
+        }`
+      : 'Not disclosed in notice';
+
+  let daysLeft = null;
+  if (tender.deadline_at) {
+    const ms = Date.parse(tender.deadline_at) - Date.now();
+    if (Number.isFinite(ms)) daysLeft = Math.max(0, Math.floor(ms / (1000 * 60 * 60 * 24)));
+  }
+
+  // Criteria alignment checks against user's Match Preferences
+  const criteriaChecks = [];
+  const targetMarkets = (prefs?.target_markets || []).map(normalizeMarketCode);
+  const tRegion = normalizeMarketCode(tender.region);
+  const tCountry = normalizeMarketCode(tender.country_code);
+  if (targetMarkets.length > 0) {
+    const mkMatch = targetMarkets.includes(tRegion) || targetMarkets.includes(tCountry);
+    criteriaChecks.push({
+      label: 'Target market',
+      status: mkMatch ? 'pass' : 'warn',
+      detail: mkMatch
+        ? `Matches your selected market (${tender.country_name || tCountry})`
+        : `Outside your selected markets (${tender.country_name || tCountry})`,
+    });
+  }
+
+  const targetCats = (prefs?.categories || []).map(normalizeCategorySlug);
+  const tCats = (tender.taxonomy?.categories || []).map(normalizeCategorySlug);
+  if (targetCats.length > 0) {
+    const catMatch = tCats.some((c) => targetCats.includes(c));
+    criteriaChecks.push({
+      label: 'IT capability',
+      status: catMatch ? 'pass' : 'warn',
+      detail: catMatch
+        ? `Matches your focus categories (${tCats.join(', ')})`
+        : `Tagged as ${tCats.join(', ') || 'general IT'}`,
+    });
+  }
+
+  const minVal = Number(prefs?.min_value_eur || 0);
+  if (minVal > 0) {
+    if (budgetEur == null) {
+      criteriaChecks.push({
+        label: 'Budget floor',
+        status: 'warn',
+        detail: `Budget not disclosed (your floor is €${minVal.toLocaleString('en-US')})`,
+      });
+    } else if (budgetEur >= minVal) {
+      criteriaChecks.push({
+        label: 'Budget floor',
+        status: 'pass',
+        detail: `Meets your €${minVal.toLocaleString('en-US')} minimum`,
+      });
+    } else {
+      criteriaChecks.push({
+        label: 'Budget floor',
+        status: 'warn',
+        detail: `Estimated value below your €${minVal.toLocaleString('en-US')} minimum`,
+      });
+    }
+  }
+
+  const actionChecklist = [
+    `Download the full specification and Q&A schedule from the official ${tender.country_name || tender.region} notice.`,
+    readiness.missing_credentials.length > 0
+      ? `Verify mandatory credentials flagged in this notice: ${readiness.missing_credentials.join(', ')}.`
+      : 'Confirm no unlisted mandatory certifications or local registrations appear in the tender pack.',
+    daysLeft != null
+      ? daysLeft < 10
+        ? `Short runway (${daysLeft} days left): assign bid owner immediately and lock internal review dates.`
+        : `${daysLeft} days until deadline (${tender.deadline_at}): calendar the buyer clarification cutoff.`
+      : 'Check the official notice for exact submission and clarification cutoff dates.',
+    readiness.cautions.length > 0 || readiness.blockers.length > 0
+      ? 'Review flagged considerations above and decide whether to bid solo, team via consortium, or pass.'
+      : 'Prepare capability case studies and pricing structure aligned to the buyer scope.',
+  ];
+
+  const profileComplete = Boolean(
+    businessProfile &&
+      (businessProfile.team_size ||
+        businessProfile.annual_revenue_band ||
+        (businessProfile.entity_countries || []).length > 0 ||
+        (userCreds || []).length > 0)
+  );
+
+  return {
+    slug: tender.slug,
+    uid: tender.uid,
+    title: tender.title,
+    buyer_name: tender.buyer?.name || 'Public Buyer',
+    country_name: tender.country_name || tender.country_code,
+    country_code: tender.country_code,
+    region: tender.region,
+    budget_text: budgetText,
+    deadline_at: tender.deadline_at || null,
+    days_remaining: daysLeft,
+    published_at: tender.published_at || null,
+    categories: tender.taxonomy?.categories || [],
+    portal_url: tender.portal_url,
+    summary: tender.summary || '',
+    profile_complete: profileComplete,
+    readiness: {
+      verdict: readiness.verdict,
+      verdict_label: verdictLabels[readiness.verdict] || 'Worth review',
+      vehicle: readiness.vehicle,
+      blockers: readiness.blockers,
+      cautions: readiness.cautions,
+      missing_credentials: readiness.missing_credentials,
+      checks: [...criteriaChecks, ...readiness.checks],
+    },
+    action_checklist: actionChecklist,
+  };
+}
+
 export function matchTendersForPrefs(tenders, prefs, sinceIso = null) {
   const markets = new Set((prefs.target_markets || []).map(normalizeMarketCode).filter(Boolean));
   const cats = new Set((prefs.categories || []).map(normalizeCategorySlug).filter(Boolean));
@@ -1392,7 +1522,197 @@ export default {
         );
       }
 
-      // 17. Internal Batch Endpoints (2 Worker requests/day total from GitHub Actions!)
+      // 16b. Authenticated Subscriber Matched Tenders Feed (Trial & Pro)
+      if (request.method === 'GET' && path === '/api/matched-tenders') {
+        const user = await requireAuth(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        if (!['trial', 'trialing', 'pro'].includes(user.plan_status)) {
+          return jsonResponse(request, 403, { error: 'Active trial or Pro subscription required.' });
+        }
+
+        const prefsRow = await env.DB.prepare('SELECT * FROM preferences WHERE user_id = ?').bind(user.id).first();
+        const bpRow = await env.DB.prepare('SELECT * FROM business_profiles WHERE user_id = ?').bind(user.id).first();
+        const { results: userCreds } = await env.DB.prepare(
+          `SELECT c.id, c.slug, c.label, c.category
+           FROM user_credentials uc
+           JOIN capability_catalog c ON c.id = uc.catalog_id
+           WHERE uc.user_id = ?`
+        ).bind(user.id).all();
+
+        const prefs = prefsRow
+          ? {
+              target_markets: JSON.parse(prefsRow.target_markets_json || '[]'),
+              categories: JSON.parse(prefsRow.categories_json || '[]'),
+              min_value_eur: prefsRow.min_value_eur || 0,
+              min_lead_days: prefsRow.min_lead_days || 0,
+              must_have_keywords: prefsRow.must_have_keywords || '',
+              exclude_keywords: prefsRow.exclude_keywords || '',
+            }
+          : {};
+        const bp = bpRow
+          ? {
+              team_size: bpRow.team_size || '',
+              annual_revenue_band: bpRow.annual_revenue_band || '',
+              entity_countries: JSON.parse(bpRow.entity_countries_json || '[]'),
+              open_to_consortium: Boolean(bpRow.open_to_consortium),
+            }
+          : null;
+
+        const { results: rows } = await env.DB.prepare(
+          'SELECT payload_json FROM live_tenders ORDER BY score DESC LIMIT 180'
+        ).all();
+        const allTenders = (rows || [])
+          .map((r) => {
+            try { return JSON.parse(r.payload_json); } catch { return null; }
+          })
+          .filter(Boolean);
+
+        const matched = matchTendersForPrefs(allTenders, prefs, null);
+        const limit = Math.min(40, Math.max(1, Number(url.searchParams.get('limit') || 20)));
+        const items = matched
+          .slice(0, limit)
+          .map((t) => buildQualificationBrief(t, prefs, bp, userCreds || []));
+
+        return jsonResponse(request, 200, {
+          ok: true,
+          plan_status: user.plan_status,
+          total_matched: matched.length,
+          items,
+        });
+      }
+
+      // 16c. Authenticated Subscriber Tender Qualification Brief (Trial & Pro)
+      if (request.method === 'GET' && path.startsWith('/api/tenders/') && path.endsWith('/brief')) {
+        const user = await requireAuth(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        if (!['trial', 'trialing', 'pro'].includes(user.plan_status)) {
+          return jsonResponse(request, 403, { error: 'Active trial or Pro subscription required.' });
+        }
+
+        const slug = decodeURIComponent(path.slice('/api/tenders/'.length, -'/brief'.length)).trim();
+        if (!slug) return jsonResponse(request, 400, { error: 'Missing tender slug.' });
+
+        const row = await env.DB.prepare('SELECT payload_json FROM live_tenders WHERE slug = ?').bind(slug).first();
+        if (!row) return jsonResponse(request, 404, { error: 'Tender brief not found.' });
+
+        let tender;
+        try {
+          tender = JSON.parse(row.payload_json);
+        } catch {
+          return jsonResponse(request, 500, { error: 'Malformed tender record.' });
+        }
+
+        const prefsRow = await env.DB.prepare('SELECT * FROM preferences WHERE user_id = ?').bind(user.id).first();
+        const bpRow = await env.DB.prepare('SELECT * FROM business_profiles WHERE user_id = ?').bind(user.id).first();
+        const { results: userCreds } = await env.DB.prepare(
+          `SELECT c.id, c.slug, c.label, c.category
+           FROM user_credentials uc
+           JOIN capability_catalog c ON c.id = uc.catalog_id
+           WHERE uc.user_id = ?`
+        ).bind(user.id).all();
+
+        const prefs = prefsRow
+          ? {
+              target_markets: JSON.parse(prefsRow.target_markets_json || '[]'),
+              categories: JSON.parse(prefsRow.categories_json || '[]'),
+              min_value_eur: prefsRow.min_value_eur || 0,
+              min_lead_days: prefsRow.min_lead_days || 0,
+              must_have_keywords: prefsRow.must_have_keywords || '',
+              exclude_keywords: prefsRow.exclude_keywords || '',
+            }
+          : {};
+        const bp = bpRow
+          ? {
+              team_size: bpRow.team_size || '',
+              annual_revenue_band: bpRow.annual_revenue_band || '',
+              entity_countries: JSON.parse(bpRow.entity_countries_json || '[]'),
+              open_to_consortium: Boolean(bpRow.open_to_consortium),
+            }
+          : null;
+
+        return jsonResponse(request, 200, {
+          ok: true,
+          plan_status: user.plan_status,
+          brief: buildQualificationBrief(tender, prefs, bp, userCreds || []),
+        });
+      }
+
+      // 17. Internal Batch Endpoints (2-3 Worker requests/day total from GitHub Actions!)
+      if (request.method === 'POST' && path === '/api/internal/sync-tenders') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const body = await readJsonBody(request);
+        const tenders = Array.isArray(body?.tenders) ? body.tenders : [];
+        const prune = Boolean(body?.prune);
+        const nowIso = new Date().toISOString();
+
+        const stmt = env.DB.prepare(
+          `INSERT INTO live_tenders (slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(slug) DO UPDATE SET
+             uid = excluded.uid,
+             region = excluded.region,
+             country_code = excluded.country_code,
+             title = excluded.title,
+             buyer_name = excluded.buyer_name,
+             deadline_at = excluded.deadline_at,
+             budget_eur = excluded.budget_eur,
+             score = excluded.score,
+             payload_json = excluded.payload_json,
+             updated_at = excluded.updated_at`
+        );
+
+        let upserted = 0;
+        const CHUNK = 50;
+        for (let i = 0; i < tenders.length; i += CHUNK) {
+          const slice = tenders.slice(i, i + CHUNK);
+          const batch = [];
+          for (const t of slice) {
+            if (!t?.slug || !t?.uid) continue;
+            const compact = {
+              slug: t.slug,
+              uid: t.uid,
+              region: t.region || 'UK',
+              country_code: t.country_code || 'GB',
+              country_name: t.country_name || '',
+              title: t.title || '',
+              buyer: { name: t.buyer?.name || 'Public Buyer' },
+              budget: t.budget || null,
+              deadline_at: t.deadline_at || null,
+              published_at: t.published_at || null,
+              first_seen_at: t.first_seen_at || t.published_at || nowIso,
+              taxonomy: { categories: t.taxonomy?.categories || [] },
+              summary: t.summary || '',
+              portal_url: t.portal_url || '',
+              score: Number(t.score || 0),
+              verdict: t.verdict || 'REVIEW',
+            };
+            batch.push(
+              stmt.bind(
+                compact.slug,
+                compact.uid,
+                compact.region,
+                compact.country_code,
+                compact.title,
+                compact.buyer.name,
+                compact.deadline_at,
+                compact.budget?.amount_eur ?? null,
+                compact.score,
+                JSON.stringify(compact),
+                nowIso
+              )
+            );
+            upserted += 1;
+          }
+          if (batch.length) await env.DB.batch(batch);
+        }
+
+        if (prune && upserted > 0) {
+          await env.DB.prepare('DELETE FROM live_tenders WHERE updated_at < ?').bind(nowIso).run();
+        }
+
+        return jsonResponse(request, 200, { ok: true, upserted });
+      }
+
       if (request.method === 'GET' && path === '/api/internal/subscribers') {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
         const { results: subs } = await env.DB.prepare(

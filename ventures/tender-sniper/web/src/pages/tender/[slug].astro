@@ -102,14 +102,123 @@ const jsonLd = {
       </div>
     </div>
 
-    <div data-auth-only style="padding-top: 16px; border-top: 1px solid var(--border);">
+    <div data-auth-only id="subscriberBriefRoot" data-slug={tender.slug} style="padding-top: 22px; border-top: 1px solid var(--border);">
+      <div id="briefLoading" style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 18px;">
+        Loading your tailored qualification brief...
+      </div>
+
+      <div id="briefContent" style="display: none; margin-bottom: 24px;">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 16px;">
+          <h2 style="margin: 0;">Tailored qualification brief</h2>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+            <span id="briefVerdict" style="font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);"></span>
+            <span id="briefVehicle" style="font-size: var(--text-xs); color: var(--ink-muted); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);"></span>
+          </div>
+        </div>
+
+        <p id="briefProfileHint" style="display: none; margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);">
+          Add your team size, revenue band, jurisdictions, and certifications in your <a href={withBase('/workspace/')}>Business Profile</a> to unlock turnover ratio and certification checks on every notice.
+        </p>
+
+        <div style="margin-bottom: 20px;">
+          <h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Readiness &amp; criteria checks</h3>
+          <ul id="briefChecks" style="list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--border);"></ul>
+        </div>
+
+        <div>
+          <h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Bid preparation checklist</h3>
+          <ol id="briefChecklist" style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--ink); font-size: var(--text-sm); line-height: 1.55;"></ol>
+        </div>
+      </div>
+
       <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
         <a class="btn-primary" href={tender.portal_url} target="_blank" rel="noopener noreferrer">
           Open official public notice &nearr;
         </a>
-        <a class="icon-btn" href={withBase('/workspace/')}>Manage match preferences</a>
+        <a class="icon-btn" href={withBase('/workspace/')}>Adjust match preferences</a>
       </div>
     </div>
+
+    <script is:inline>
+      (function () {
+        if (!document.cookie.includes('oit_logged_in=1')) return;
+        const root = document.getElementById('subscriberBriefRoot');
+        const slug = root?.getAttribute('data-slug');
+        if (!slug) return;
+        const apiBase =
+          window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
+            ? 'https://openittenders.com'
+            : '';
+
+        fetch(`${apiBase}/api/tenders/${encodeURIComponent(slug)}/brief`, { credentials: 'include' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            const loading = document.getElementById('briefLoading');
+            if (loading) loading.style.display = 'none';
+            if (!data?.ok || !data?.brief) return;
+
+            const b = data.brief;
+            const r = b.readiness || {};
+            const verdictEl = document.getElementById('briefVerdict');
+            const vehicleEl = document.getElementById('briefVehicle');
+            if (verdictEl) {
+              verdictEl.textContent = r.verdict_label || 'Worth review';
+              if (r.verdict === 'GO') {
+                verdictEl.style.color = 'var(--status-go)';
+                verdictEl.style.borderColor = 'var(--status-go)';
+              } else if (r.verdict === 'NO_GO_BLOCKER') {
+                verdictEl.style.color = 'var(--status-exclude)';
+                verdictEl.style.borderColor = 'var(--status-exclude)';
+              } else {
+                verdictEl.style.color = 'var(--signal)';
+                verdictEl.style.borderColor = 'var(--signal)';
+              }
+            }
+            if (vehicleEl) vehicleEl.textContent = r.vehicle || 'Open Tender';
+
+            if (!b.profile_complete) {
+              const hint = document.getElementById('briefProfileHint');
+              if (hint) hint.style.display = '';
+            }
+
+            const checksEl = document.getElementById('briefChecks');
+            if (checksEl) {
+              checksEl.innerHTML = '';
+              (r.checks || []).forEach((c) => {
+                const li = document.createElement('li');
+                li.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--border);font-size:var(--text-sm);';
+                const badgeColor =
+                  c.status === 'pass'
+                    ? 'var(--status-go)'
+                    : c.status === 'blocker'
+                    ? 'var(--status-exclude)'
+                    : 'var(--signal)';
+                const badgeText =
+                  c.status === 'pass' ? 'Aligned' : c.status === 'blocker' ? 'Blocker' : 'Review';
+                li.innerHTML = `<span><strong style="color:var(--ink);">${c.label}</strong> <span style="color:var(--ink-muted);">· ${c.detail}</span></span><span style="font-weight:700;font-size:var(--text-xs);text-transform:uppercase;color:${badgeColor};">${badgeText}</span>`;
+                checksEl.appendChild(li);
+              });
+            }
+
+            const listEl = document.getElementById('briefChecklist');
+            if (listEl) {
+              listEl.innerHTML = '';
+              (b.action_checklist || []).forEach((step) => {
+                const li = document.createElement('li');
+                li.textContent = step;
+                listEl.appendChild(li);
+              });
+            }
+
+            const content = document.getElementById('briefContent');
+            if (content) content.style.display = '';
+          })
+          .catch(() => {
+            const loading = document.getElementById('briefLoading');
+            if (loading) loading.style.display = 'none';
+          });
+      })();
+    </script>
   </article>
 
   {relatedTenders.length > 0 && (
