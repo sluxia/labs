@@ -1,0 +1,93 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { AEO_GUIDES, PHASE_1_MARKETS, absUrl } from '../lib/discovery.js';
+import { withBase } from '../lib/tenders.js';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'How Preference-Matched IT Tender Briefings Work',
+  description:
+    'How Open IT Tenders consolidates multi-market procurement notices, removes duplicates and non-IT noise, and delivers daily qualification briefs matched to each agency.',
+  author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+  publisher: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+  mainEntityOfPage: absUrl(Astro.site, '/how-matching-works/'),
+};
+---
+<Layout
+  title="How Preference-Matched IT Tender Briefings Work | Open IT Tenders"
+  description="See how Open IT Tenders consolidates fragmented procurement boards, removes non-IT noise and duplicate listings, and matches contracts to your agency's deal filters."
+  jsonLd={jsonLd}
+>
+  <article class="sheet">
+    <h1>How Preference-Matched IT Tender Briefings Work</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 24px;">
+      Software consultancies, cloud engineering practices, cybersecurity specialists, and AI studios lose hours every week checking disconnected national, state, provincial, and utility procurement portals filled with construction and facilities contracts. Open IT Tenders turns that daily manual search into one structured, criteria-matched shortlist.
+    </p>
+
+    <h2>1. Consolidating fragmented English-language procurement boards</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Public and institutional technology buyers publish opportunities across dozens of separate national, regional, health, university, crown, and utility portals across the <a href={withBase('/region/uk/')}>United Kingdom</a>, <a href={withBase('/region/ie/')}>Ireland</a>, <a href={withBase('/region/au/')}>Australia</a>, <a href={withBase('/region/ca/')}>Canada</a>, and <a href={withBase('/region/eu/')}>English-language European authorities</a>. Open IT Tenders monitors multiple independent official sources in every covered market each day so relevant notices are surfaced early in their submission window.
+    </p>
+
+    <h2>2. Isolating genuine IT contracts and removing cross-listed duplicates</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Raw procurement category codes frequently misclassify physical building upgrades, medical hardware, or print logistics alongside software services. Every notice indexed on openittenders.com is screened specifically for software development, cloud infrastructure, data engineering, artificial intelligence, cybersecurity, CRM and ERP implementation, or digital technology consulting. When the same tender is cross-published across a regional board and a national or European journal, duplicate records are consolidated into one clean entry with its authoritative source link intact.
+    </p>
+
+    <h2>3. Objective Tender Briefs instead of generic advice</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      An opportunity that fits a 60-person cloud consultancy holding government security clearances may be completely wrong for a 10-person product engineering studio. Rather than making a blanket recommendation for every reader, each Tender Brief lays out the objective qualification facts your partners need in under a minute: contracting buyer, country, published budget and reference comparison value, submission deadline, capability tags, scope summary, and a one-click link to the official tender pack.
+    </p>
+
+    <h2>4. Five match controls tailored to your agency</h2>
+    <dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; padding: 18px 0; margin: 0 0 24px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Target markets</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Choose any combination of UK, Ireland, Australia, Canada, and English-language European tenders where your entity is eligible to bid or partner.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Core capabilities</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Focus strictly on your billable practice areas across Software Dev, Cloud &amp; Infra, Data &amp; Analytics, AI &amp; ML, Cybersecurity, CRM &amp; ERP, or IT Consulting.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Minimum deal floor</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Set a minimum disclosed budget threshold ($50k+, $100k+, $250k+, or $500k+) aligned with your minimum engagement economics.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Lead time &amp; keywords</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Require 7+, 14+, or 30+ days until closing so you never chase impossible deadlines, and add must-have or excluded stack keywords.
+        </dd>
+      </div>
+    </dl>
+
+    <h2>5. Further reading for bid teams</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 28px;">
+      {AEO_GUIDES.map((g) => (
+        <a
+          href={withBase(g.href)}
+          style="display: block; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); text-decoration: none;"
+        >
+          <div style="font-family: var(--font-serif); font-size: 1.05rem; font-weight: 600; color: var(--ink); margin-bottom: 6px;">
+            {g.title}
+          </div>
+          <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">{g.summary}</p>
+        </a>
+      ))}
+    </div>
+
+    <div style="padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <span style="font-size: var(--text-sm); color: var(--ink-muted);">
+        Configure your agency's match filters in 30 seconds with zero credit card required.
+      </span>
+      <a class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+    </div>
+  </article>
+</Layout>

@@ -1,0 +1,75 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LegalNav from '../components/LegalNav.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="GDPR & UK Data Protection | Open IT Tenders"
+  description="EU GDPR and UK GDPR lawful bases, data subject rights, international transfers, and Data Processing Addendum availability for Open IT Tenders."
+>
+  <article class="sheet">
+    <h1>GDPR and UK Data Protection Notice</h1>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 24px;">
+      Last updated: 13 December 2026
+    </p>
+
+    <h2>1. Scope and controller role</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      This notice supplements our <a href={withBase('/privacy/')}>Privacy Policy</a> for visitors, trial participants, and subscribers located in the United Kingdom, the European Economic Area, and Switzerland. Open IT Tenders acts as the data controller for account registration records, tender match preferences, billing contact details, and customer support inquiries submitted on openittenders.com. Our designated data protection contact can be reached at <a href="mailto:dpo@openittenders.com">dpo@openittenders.com</a>.
+    </p>
+
+    <h2>2. Lawful bases for processing</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Under Article 6 of the EU General Data Protection Regulation and the UK GDPR, we process personal data only where a clear lawful basis applies. When you request a 3-day free trial or subscribe to the Pro Plan, we process your work email address, agency name, and tender match preferences under Article 6(1)(b) (performance of a contract or pre-contractual steps at your request). We process security logs, fraud-prevention signals, and essential service notices under Article 6(1)(f) (legitimate interests in operating a secure B2B intelligence service that do not override your fundamental rights). We retain statutory invoice records under Article 6(1)(c) (compliance with tax and accounting obligations). Where optional communications ever require consent under Article 6(1)(a) or ePrivacy rules, you may withdraw consent at any time with a single click.
+    </p>
+
+    <h2>3. Your rights under GDPR and UK GDPR</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 18px;">
+      Individuals in the UK, EEA, and Switzerland hold the following statutory rights regarding their personal data:
+    </p>
+
+    <dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; padding: 18px 0; margin: 0 0 24px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Access and portability (Arts. 15 &amp; 20)</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Request confirmation of what personal data we hold and receive a structured, machine-readable copy of your account and preference records.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Rectification (Art. 16)</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Correct inaccurate or outdated contact details, company names, or match preferences at any time.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Erasure (Art. 17)</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Request deletion of your personal data when your trial or subscription ends, subject only to mandatory tax retention records.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Restriction and objection (Arts. 18 &amp; 21)</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Object to processing based on legitimate interests or ask us to restrict processing while a concern is verified.
+        </dd>
+      </div>
+    </dl>
+
+    <h2>4. Exercising your rights and response timeframe</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      To exercise any right, email <a href="mailto:privacy@openittenders.com">privacy@openittenders.com</a> from the work email associated with your account. We respond to verified requests within 30 calendar days without charge. We do not use automated decision-making or profiling that produces legal or similarly significant effects on individuals under Article 22.
+    </p>
+
+    <h2>5. International data transfers and DPA</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Where vetted infrastructure, email delivery, or payment subprocessors process personal data outside the UK or EEA, transfers are governed by adequacy regulations (including the UK-US Data Bridge and EU-US Data Privacy Framework where certified) or the European Commission Standard Contractual Clauses paired with the UK International Data Transfer Addendum. Enterprise agencies requiring a countersigned Data Processing Addendum for vendor onboarding may request one at <a href="mailto:legal@openittenders.com">legal@openittenders.com</a>.
+    </p>
+
+    <h2>6. Supervisory authorities</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 0;">
+      If you believe a data protection concern has not been resolved satisfactorily, you have the right to lodge a complaint with your local supervisory authority, including the Information Commissioner's Office (ICO) in the United Kingdom, the Data Protection Commission (DPC) in Ireland, or the data protection authority in your EU Member State of residence or work.
+    </p>
+
+    <LegalNav current="gdpr" />
+  </article>
+</Layout>

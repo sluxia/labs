@@ -264,7 +264,9 @@ def normalize_notice(
     # Split CPV vs NAICS cleanly
     cpv_codes = sorted({c for c in notice.cpv_codes if len(c) == 8 and c.isdigit()})
     naics_codes = sorted({c for c in notice.cpv_codes if len(c) == 6 and c.isdigit()})
-    categories = classify_categories(title, summary, cpv_codes, naics_codes)
+    allowed_cats = {slug for slug, _ in CATEGORY_RULES} | {"it-consulting"}
+    override_cats = [c for c in (notice.categories_override or []) if c in allowed_cats]
+    categories = override_cats if override_cats else classify_categories(title, summary, cpv_codes, naics_codes)
 
     days_remaining: int | None = None
     status = "unknown"

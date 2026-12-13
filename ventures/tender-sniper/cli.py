@@ -27,6 +27,7 @@ from sniper.connectors import (
 from sniper.dedup import deduplicate_notices
 from sniper.engine import export_json_db, fetch_top_tenders, render_html_digest, render_markdown_digest, upsert_tenders
 from sniper.health import PortalRunResult, record_portal_health, summarize_health
+from sniper.llm_refiner import refine_notices
 from sniper.portals import PHASE_1_PORTALS
 
 DEFAULT_DB = BASE_DIR / "data" / "tenders.sqlite3"
@@ -83,7 +84,8 @@ def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> di
             )
 
     deduped_notices, dedup_stats = deduplicate_notices(all_notices)
-    stats = upsert_tenders(deduped_notices, db_path=db_path)
+    refined_notices, refiner_stats = refine_notices(deduped_notices, db_path=db_path)
+    stats = upsert_tenders(refined_notices, db_path=db_path)
     record_portal_health(portal_results, db_path=db_path)
     health_summary = summarize_health(portal_results)
 
@@ -102,6 +104,7 @@ def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> di
         "deduped": dedup_stats.output_count,
         "duplicates_merged": dedup_stats.merged_count,
         "duplicates_by_tier": dedup_stats.merged_by_tier,
+        "refiner": refiner_stats.to_dict(),
         "counts_by_source": counts_by_source,
         "stored": stats["stored"],
         "amended": stats["amended"],

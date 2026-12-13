@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="oit-sqd-title">
+  <title id="oit-sqd-title">Open IT Tenders Square Icon (Dark)</title>
+  <rect id="oit-sqd-bg" width="512" height="512" fill="#0B0F17"/>
+  <g transform="translate(71.68,117.76) scale(0.960000)">
+    <path id="oit-sqd-ot" fill="#F3F4F6" fill-rule="evenodd" d="M 86 0 L 384 0 L 384 46 L 340 46 L 340 288 L 294 288 L 294 46 L 172 46 L 172 202 A 86 86 0 0 1 86 288 A 86 86 0 0 1 0 202 L 0 86 A 86 86 0 0 1 86 0 Z M 86 46 A 40 40 0 0 0 46 86 L 46 202 A 40 40 0 0 0 126 202 L 126 86 A 40 40 0 0 0 86 46 Z"/>
+    <rect id="oit-sqd-i" x="210" y="84" width="46" height="204" fill="#2694BC"/>
+  </g>
+</svg>

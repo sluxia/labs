@@ -191,6 +191,7 @@ class TenderNotice:
     summary: str
     source_url: str
     raw_language: str
+    categories_override: list[str] | None = None
 
 
 def _pick_multilang(value: Any, preferred: tuple[str, ...] = ("eng", "en", "deu", "fra", "spa", "ces")) -> tuple[str, str]:
@@ -1807,7 +1808,7 @@ def fetch_ca_canadabuys(
             all_codes = sorted(set(unspsc_codes + gsin_codes))
 
             haystack = f"{title} {desc}"
-            is_it_unspsc = any(c.startswith(("43", "81")) for c in unspsc_codes)
+            is_it_unspsc = any(c.startswith(("4320", "4321", "4322", "4323", "8111", "8116")) for c in unspsc_codes)
             is_it_gsin = any(c.upper().startswith(("D3", "N70")) for c in gsin_codes)
             is_it_kw = bool(IT_KEYWORD_RE.search(haystack))
             if not (is_it_unspsc or is_it_gsin or is_it_kw):

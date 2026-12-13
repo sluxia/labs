@@ -1,0 +1,46 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { FAQ_ITEMS, absUrl } from '../lib/discovery.js';
+import { withBase } from '../lib/tenders.js';
+
+const faqJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: FAQ_ITEMS.map((item) => ({
+    '@type': 'Question',
+    name: item.question,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.answer,
+    },
+  })),
+};
+---
+<Layout
+  title="Frequently Asked Questions | Open IT Tenders"
+  description="Answers about Open IT Tenders market coverage, preference-matched daily digests, SME eligibility, currency normalization, and the 3-day free trial."
+  jsonLd={faqJsonLd}
+>
+  <article class="sheet">
+    <h1>Frequently Asked Questions</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 28px;">
+      Clear answers on how Open IT Tenders indexes software, cloud, data, cybersecurity, and AI contracts across English-speaking markets and delivers daily briefings matched to your agency's criteria. Need something specific answered? Email <a href="mailto:support@openittenders.com">support@openittenders.com</a> or visit our <a href={withBase('/contact/')}>Contact page</a>.
+    </p>
+
+    <div style="display: flex; flex-direction: column; gap: 22px;">
+      {FAQ_ITEMS.map((item) => (
+        <section style="padding-top: 18px; border-top: 1px solid var(--border);">
+          <h2 style="margin: 0 0 8px; font-size: 1.2rem;">{item.question}</h2>
+          <p style="margin: 0; color: var(--ink-muted);">{item.answer}</p>
+        </section>
+      ))}
+    </div>
+
+    <div style="margin-top: 32px; padding-top: 22px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <span style="font-size: var(--text-sm); color: var(--ink-muted);">
+        Ready to test daily matched tender briefings with your own deal filters?
+      </span>
+      <a class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+    </div>
+  </article>
+</Layout>

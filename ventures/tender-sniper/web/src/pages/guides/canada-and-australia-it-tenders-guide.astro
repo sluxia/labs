@@ -1,0 +1,105 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TenderCard from '../../components/TenderCard.astro';
+import { PHASE_1_MARKETS, absUrl, loadActiveTenders } from '../../lib/discovery.js';
+import { filterTendersByMarket, withBase } from '../../lib/tenders.js';
+
+const all = loadActiveTenders();
+const caMarket = PHASE_1_MARKETS.find((m) => m.slug === 'ca');
+const auMarket = PHASE_1_MARKETS.find((m) => m.slug === 'au');
+const caTenders = filterTendersByMarket(all, caMarket);
+const auTenders = filterTendersByMarket(all, auMarket);
+const sampleTenders = [...caTenders.slice(0, 2), ...auTenders.slice(0, 2)];
+
+const guideFaqs = [
+  {
+    q: 'How are public IT tenders structured in Canada?',
+    a: 'Canadian public ICT procurement spans federal departments and Crown corporations alongside provincial, territorial, and municipal portals. Notices range from open Requests for Proposals and Requests for Information to task-based and solutions-based informatics supply arrangements.',
+  },
+  {
+    q: 'How are public ICT tenders structured in Australia?',
+    a: 'Australian ICT procurement combines Commonwealth approaches to market with separate state and territory tender boards across New South Wales, Victoria, Queensland, Western Australia, South Australia, Tasmania, and the ACT, covering both open RFTs and multi-use technology service panels.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: 'Canada and Australia IT Tenders: Practical Guide for Software and Cloud Teams',
+    description:
+      'How software, cloud, data, cybersecurity, and AI agencies navigate federal, provincial, state, and territory technology tenders across Canada and Australia.',
+    author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    publisher: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    mainEntityOfPage: absUrl(Astro.site, '/guides/canada-and-australia-it-tenders-guide/'),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: guideFaqs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  },
+];
+---
+<Layout
+  title="Canada & Australia IT Tenders Guide for Agencies | Open IT Tenders"
+  description="Federal, provincial, state, and territory ICT procurement guide for software, cloud, data, cybersecurity, and AI consultancies bidding in Canada and Australia."
+  jsonLd={jsonLd}
+>
+  <article class="sheet">
+    <p style="font-size: var(--text-sm); margin: 0 0 14px;">
+      <a href={withBase('/guides/')}>Agency Guides</a> · <a href={withBase('/region/ca/')}>Canada ({caTenders.length})</a> · <a href={withBase('/region/au/')}>Australia ({auTenders.length})</a>
+    </p>
+    <h1>Canada and Australia IT Tenders: Practical Guide for Software and Cloud Teams</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 24px;">
+      Canada and Australia represent high-budget English-language technology procurement markets where federal ministries, Crown corporations, and state or provincial governments procure cloud migration, custom software engineering, cybersecurity augmentation, spatial analytics, and AI tooling year-round.
+    </p>
+
+    <h2>1. Canadian federal, Crown, and provincial IT opportunities</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      In <a href={withBase('/region/ca/')}>Canada</a>, technology buyers use two primary routes: open RFPs and Invitations to Qualify open to any eligible vendor, and pre-qualified informatics vehicles (such as task-based or solutions-based professional services arrangements). Watching open RFPs, sovereign cloud consultations, and provincial Crown notices side by side gives software and AI practices early visibility into both direct contracts and new panel intake windows.
+    </p>
+
+    <h2>2. Australian Commonwealth, state, and territory ICT approaches to market</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      In <a href={withBase('/region/au/')}>Australia</a>, federal departments publish formal Approaches to Market while high-volume service delivery agencies in Victoria, New South Wales, Queensland, Tasmania, and the ACT operate independent state procurement portals. State-level healthcare, transport, education, and utility buyers frequently issue practical SaaS, data platform, and managed cloud tenders with straightforward commercial terms.
+    </p>
+
+    <h2>3. Data residency and security posture signals</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Both markets place strong emphasis on sovereign cloud hosting regions (Canadian or Australian data residency for protected workloads), Essential Eight or ISM alignment in Australia, and reliability or secret facility clearances on defence-adjacent Canadian files. Always verify residency and clearance clauses in the official notice summary before allocating engineering estimators.
+    </p>
+
+    <h2>4. Canada and Australia ICT FAQ</h2>
+    <div style="display: flex; flex-direction: column; gap: 18px; margin-bottom: 28px;">
+      {guideFaqs.map((item) => (
+        <div style="padding-top: 14px; border-top: 1px solid var(--border);">
+          <h3 style="font-family: var(--font-serif); font-size: 1.1rem; margin: 0 0 6px;">{item.q}</h3>
+          <p style="margin: 0; color: var(--ink-muted); font-size: var(--text-sm);">{item.a}</p>
+        </div>
+      ))}
+    </div>
+
+    <div style="padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+        <a class="icon-btn" href={withBase('/region/ca/')}>Canada IT tenders ({caTenders.length})</a>
+        <a class="icon-btn" href={withBase('/region/au/')}>Australia IT tenders ({auTenders.length})</a>
+      </div>
+      <a class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+    </div>
+  </article>
+
+  {sampleTenders.length > 0 && (
+    <section class="ledger-section" style="margin-top: 36px;">
+      <h2 style="font-family: var(--font-serif); font-size: 1.35rem; margin: 0 0 14px;">
+        Active Canada &amp; Australia IT Tenders Open Today
+      </h2>
+      <div class="ledger">
+        {sampleTenders.map((tender) => <TenderCard tender={tender} />)}
+      </div>
+    </section>
+  )}
+</Layout>

@@ -1,0 +1,84 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { withBase } from '../lib/tenders.js';
+
+const POLICIES = [
+  {
+    title: 'Privacy Policy',
+    href: withBase('/privacy/'),
+    summary: 'What information we collect when you browse, start a 3-day trial, or subscribe, how we use it, and how to request export or deletion.',
+  },
+  {
+    title: 'Terms of Service',
+    href: withBase('/terms/'),
+    summary: 'Contractual terms governing access to openittenders.com, free trials, Pro Plan subscriptions, and limitation of liability.',
+  },
+  {
+    title: 'GDPR and UK Data Protection Notice',
+    href: withBase('/gdpr/'),
+    summary: 'Article 6 lawful bases, UK/EEA data subject rights, international transfer safeguards, supervisory authorities, and DPA availability.',
+  },
+  {
+    title: 'California and US State Privacy Notice',
+    href: withBase('/california-privacy/'),
+    summary: 'CCPA/CPRA Notice at Collection, US state privacy rights, and our Do Not Sell or Share My Personal Information confirmation.',
+  },
+  {
+    title: 'Cookie and Storage Policy',
+    href: withBase('/cookies/'),
+    summary: 'Zero advertising trackers, plus details on essential local storage for theme selection, on-page criteria filtering, and session security.',
+  },
+  {
+    title: 'Accessibility Statement',
+    href: withBase('/accessibility/'),
+    summary: 'WCAG 2.1 Level AA conformance target, high-contrast theme standards, keyboard operability, and alternative-format support.',
+  },
+  {
+    title: 'Acceptable Use Policy',
+    href: withBase('/acceptable-use/'),
+    summary: 'Permitted internal bid-team collaboration and rules prohibiting bulk automated scraping, mirroring, or digest resale.',
+  },
+  {
+    title: 'Refund and Cancellation Policy',
+    href: withBase('/refunds/'),
+    summary: 'Zero-card 3-day free trial guarantee, anytime monthly cancellation without lock-in, and refund handling for billing errors.',
+  },
+  {
+    title: 'Security and Subprocessors',
+    href: withBase('/security/'),
+    summary: 'HTTPS/TLS transport encryption, PCI-DSS Level 1 payment isolation, subprocessor categories, and responsible vulnerability disclosure.',
+  },
+  {
+    title: 'Procurement Disclaimer',
+    href: withBase('/disclaimer/'),
+    summary: 'Independent publisher disclosure, requirement to verify addenda and deadlines on official source portals, and currency conversion notes.',
+  },
+];
+---
+<Layout
+  title="Legal & Compliance Center | Open IT Tenders"
+  description="All privacy, terms, GDPR, California CCPA/CPRA, accessibility, cookie, acceptable use, refund, security, and procurement disclaimer policies for Open IT Tenders."
+>
+  <article class="sheet">
+    <h1>Legal and Compliance Center</h1>
+    <p style="font-size: var(--text-body); color: var(--ink-muted); margin-bottom: 28px;">
+      Review all legal terms, regional privacy disclosures, accessibility standards, and security practices governing Open IT Tenders (openittenders.com). For vendor-onboarding questionnaires, DPA requests, or compliance inquiries, email <a href="mailto:legal@openittenders.com">legal@openittenders.com</a>.
+    </p>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; padding-top: 8px;">
+      {POLICIES.map((item) => (
+        <a
+          href={item.href}
+          style="display: block; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); text-decoration: none;"
+        >
+          <div style="font-family: var(--font-serif); font-size: 1.125rem; font-weight: 600; color: var(--ink); margin-bottom: 6px;">
+            {item.title}
+          </div>
+          <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.55;">
+            {item.summary}
+          </p>
+        </a>
+      ))}
+    </div>
+  </article>
+</Layout>

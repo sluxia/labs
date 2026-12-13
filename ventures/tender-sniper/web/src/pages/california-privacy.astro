@@ -1,0 +1,69 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LegalNav from '../components/LegalNav.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="California & US Privacy Notice | Open IT Tenders"
+  description="CCPA, CPRA, and US state privacy disclosures, Notice at Collection, and Do Not Sell or Share confirmation for Open IT Tenders."
+>
+  <article class="sheet">
+    <h1>California and US State Privacy Notice</h1>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 24px;">
+      Last updated: 13 December 2026
+    </p>
+
+    <h2>1. Scope of this notice</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      This notice supplements our <a href={withBase('/privacy/')}>Privacy Policy</a> and applies to residents of California under the California Consumer Privacy Act as amended by the California Privacy Rights Act (CCPA/CPRA), as well as residents of Virginia, Colorado, Connecticut, Texas, Utah, Oregon, and other US states with comprehensive consumer privacy statutes.
+    </p>
+
+    <h2>2. Do Not Sell or Share My Personal Information</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Open IT Tenders does not sell personal information for monetary or other valuable consideration, and we do not share personal information for cross-context behavioral advertising. We have not sold or shared personal information in the preceding 12 months, and we do not knowingly collect, sell, or share personal information of individuals under 16 years of age. We honor Global Privacy Control (GPC) browser signals automatically.
+    </p>
+
+    <h2>3. Notice at collection and categories of information</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 18px;">
+      In the preceding 12 months, we collected only the limited B2B categories of personal information necessary to deliver matched tender briefings and manage subscriptions:
+    </p>
+
+    <dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; padding: 18px 0; margin: 0 0 24px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Business identifiers</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Work email address, company or agency name, and IP-level security logs provided directly when starting a trial, subscribing, or contacting support.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Commercial &amp; preference records</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Selected target procurement markets, IT capability categories, budget thresholds, lead-time filters, subscription plan status, and invoice history.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Sensitive personal information</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          We do not collect government ID numbers, precise geolocation, biometric data, health records, or demographic classifications, and never infer characteristics from sensitive data.
+        </dd>
+      </div>
+    </dl>
+
+    <h2>4. Business purposes and disclosures to service providers</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      We use and disclose the categories above strictly to service providers bound by written data-processing contracts for hosting openittenders.com, delivering matched daily tender emails, processing subscription payments, and protecting network security. Service providers are contractually prohibited from retaining, using, or disclosing personal information for any purpose outside performing services for Open IT Tenders.
+    </p>
+
+    <h2>5. Your California and US state privacy rights</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Eligible US residents have the right to know and access the specific pieces and categories of personal information we have collected, the right to request deletion of personal information, the right to correct inaccurate personal information, the right to data portability, and the right to be free from unlawful discrimination or retaliation for exercising privacy rights. Where applicable under state law, you may also appeal a decision regarding your privacy request.
+    </p>
+
+    <h2>6. How to submit a verified request</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 0;">
+      You or an authorized agent acting with your signed written permission may submit a privacy request or appeal by emailing <a href="mailto:privacy@openittenders.com">privacy@openittenders.com</a> or writing through our <a href={withBase('/contact/')}>Contact page</a>. To protect your account from unauthorized disclosure, we verify requests by confirming control of the work email address associated with the record and complete verified requests within 45 days.
+    </p>
+
+    <LegalNav current="california-privacy" />
+  </article>
+</Layout>

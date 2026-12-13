@@ -2,10 +2,39 @@
 import { PHASE_1_MARKETS, formatCategoryLabel, loadManifest, withBase } from '../lib/tenders.js';
 
 const {
-  title = 'Tender Sniper: Open Public IT Tenders Across English Markets',
+  title = 'Open IT Tenders: Daily Software, Cloud & AI Contracts Across English Markets',
   description = 'Curated daily index of open public-sector software, cloud, and AI tenders across the UK, Ireland, Australia, Canada, and English-language EU.',
   jsonLd = null,
 } = Astro.props;
+
+const siteOrigin = (Astro.site ? Astro.site.origin : 'https://openittenders.com').replace(/\/$/, '');
+const canonicalUrl = new URL(Astro.url.pathname, `${siteOrigin}/`).toString();
+const globalJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Open IT Tenders',
+    url: `${siteOrigin}${withBase('/')}`,
+    email: 'support@openittenders.com',
+    contactPoint: {
+      '@type': 'ContactPoint',
+      email: 'support@openittenders.com',
+      contactType: 'customer support',
+      availableLanguage: ['English'],
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Open IT Tenders',
+    url: `${siteOrigin}${withBase('/')}`,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${siteOrigin}${withBase('/')}?q={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
+  },
+];
 
 const manifest = loadManifest();
 const footerCategories = Object.entries(manifest.counts_by_category || {}).slice(0, 5);
@@ -25,7 +54,21 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="sitemap" type="application/xml" href={withBase('/sitemap-index.xml')} />
+    <link rel="alternate" type="text/plain" href={withBase('/llms.txt')} title="Open IT Tenders Reference" />
+    <meta property="og:site_name" content="Open IT Tenders" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
     <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <link rel="icon" href={withBase('/favicon.ico')} sizes="any" />
+    <link rel="alternate icon" type="image/png" href={withBase('/favicon-32.png')} sizes="32x32" />
+    <link rel="apple-touch-icon" href={withBase('/apple-touch-icon.png')} />
     <script is:inline>
       (function () {
         try {
@@ -42,6 +85,7 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
       href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script type="application/ld+json" set:html={JSON.stringify(globalJsonLd)} />
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
     <style is:global>
       :root,
@@ -55,15 +99,18 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
         --border-strong: #e5e7eb;
         --ink: #f3f4f6;
         --ink-muted: #9ca3af;
-        --accent: #38bdf8;
-        --accent-hover: #7dd3fc;
-        --accent-ink: #06131f;
+        --accent: #2694bc;
+        --accent-hover: #3ea8ce;
+        --accent-ink: #ffffff;
+        --signal: #f59e0b;
+        --signal-hover: #fbbf24;
+        --signal-ink: #0b0f17;
         --active-bg: #f3f4f6;
         --active-ink: #0b0f17;
         --status-go: #4ade80;
         --status-review: #fbbf24;
         --status-exclude: #f87171;
-        --focus-ring: rgba(56, 189, 248, 0.28);
+        --focus-ring: rgba(38, 148, 188, 0.28);
         --chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
         --font-serif: 'Newsreader', Georgia, serif;
         --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -85,6 +132,9 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
         --accent: #0b4f6c;
         --accent-hover: #083b52;
         --accent-ink: #ffffff;
+        --signal: #b45309;
+        --signal-hover: #92400e;
+        --signal-ink: #ffffff;
         --active-bg: #111827;
         --active-ink: #ffffff;
         --status-go: #15803d;
@@ -146,12 +196,22 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
         padding: 16px 24px;
       }
       .wordmark {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
         font-family: var(--font-serif);
-        font-size: 1.5rem;
+        font-size: 1.05rem;
         font-weight: 600;
-        letter-spacing: -0.025em;
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
         color: var(--ink);
         white-space: nowrap;
+      }
+      .wordmark-mark {
+        width: 24px;
+        height: 18px;
+        flex-shrink: 0;
+        display: block;
       }
       .wordmark:hover { color: var(--ink); text-decoration: none; }
 
@@ -241,13 +301,15 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
         justify-content: center;
         gap: 6px;
         height: 36px;
-        background: var(--accent);
-        color: var(--accent-ink);
+        background: var(--signal);
+        color: var(--signal-ink);
         font-size: var(--text-sm);
         font-weight: 600;
         line-height: 1;
         padding: 0 15px;
         border-radius: 6px;
+        border: 0;
+        cursor: pointer;
         transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .btn-primary {
@@ -258,8 +320,8 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
       .nav-desktop a.cta-primary:hover,
       .mobile-drawer a.cta-primary:hover,
       .btn-primary:hover {
-        background: var(--accent-hover);
-        color: var(--accent-ink);
+        background: var(--signal-hover);
+        color: var(--signal-ink);
         text-decoration: none;
       }
 
@@ -761,7 +823,7 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
         transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .pref-bar.active {
-        background: var(--accent);
+        background: var(--signal);
       }
       .pref-step {
         display: flex;
@@ -1102,8 +1164,11 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
 
       @media (max-width: 767px) {
         .wrap { padding: 0 18px; }
-        .masthead-inner { padding: 14px 18px; }
-        .wordmark { font-size: 1.35rem; }
+        .masthead-inner { padding: 12px 16px; gap: 10px; }
+        .wordmark { font-size: 0.875rem; letter-spacing: 0.045em; gap: 7px; }
+        .wordmark-mark { width: 20px; height: 15px; }
+        .nav-controls { gap: 6px; }
+        .masthead .icon-btn { height: 32px; padding: 0 9px; font-size: 0.8125rem; }
         .nav-desktop { display: none; }
         .menu-toggle { display: inline-flex; align-items: center; }
         .mobile-drawer { padding: 14px 18px 20px; }
@@ -1174,7 +1239,13 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
   <body>
     <header class="masthead">
       <div class="wrap masthead-inner">
-        <a class="wordmark" href={withBase('/')}>Tender Sniper</a>
+        <a class="wordmark" href={withBase('/')}>
+          <svg class="wordmark-mark" viewBox="0 0 384 288" width="30" height="23" aria-hidden="true">
+            <path fill="currentColor" fill-rule="evenodd" d="M 86 0 L 384 0 L 384 46 L 340 46 L 340 288 L 294 288 L 294 46 L 172 46 L 172 202 A 86 86 0 0 1 86 288 A 86 86 0 0 1 0 202 L 0 86 A 86 86 0 0 1 86 0 Z M 86 46 A 40 40 0 0 0 46 86 L 46 202 A 40 40 0 0 0 126 202 L 126 86 A 40 40 0 0 0 86 46 Z" />
+            <rect x="210" y="84" width="46" height="204" fill="var(--accent)" />
+          </svg>
+          <span>Open IT Tenders</span>
+        </a>
         <div class="nav-controls">
           <nav class="nav-desktop" aria-label="Primary">
             <a href={withBase('/')}>Open tenders</a>
@@ -1259,9 +1330,51 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
           </div>
         </div>
 
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 24px; padding-bottom: 24px; margin-bottom: 20px; border-bottom: 1px solid var(--border);">
+          <div>
+            <h2 class="footer-heading">Guides &amp; Discovery</h2>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px 14px;">
+              <a href={withBase('/how-matching-works/')}>How matching works</a>
+              <a href={withBase('/guides/')}>Agency guides</a>
+              <a href={withBase('/faq/')}>FAQ</a>
+              <a href={withBase('/about/')}>About</a>
+              <a href={withBase('/contact/')}>Contact</a>
+              <a href={withBase('/sitemap/')}>Sitemap</a>
+            </div>
+          </div>
+
+          <div>
+            <h2 class="footer-heading">Legal &amp; Compliance</h2>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px 14px;">
+              <a href={withBase('/legal/')}>Legal center</a>
+              <a href={withBase('/privacy/')}>Privacy</a>
+              <a href={withBase('/terms/')}>Terms</a>
+              <a href={withBase('/gdpr/')}>GDPR</a>
+              <a href={withBase('/california-privacy/')}>California privacy</a>
+              <a href={withBase('/cookies/')}>Cookies</a>
+              <a href={withBase('/accessibility/')}>Accessibility</a>
+              <a href={withBase('/acceptable-use/')}>Acceptable use</a>
+              <a href={withBase('/refunds/')}>Refunds</a>
+              <a href={withBase('/security/')}>Security</a>
+              <a href={withBase('/disclaimer/')}>Disclaimer</a>
+            </div>
+          </div>
+        </div>
+
         <div class="footer-base">
-          <span>Tender Sniper · Daily public-sector software, cloud, and AI tender intelligence for agencies.</span>
-          <a href={withBase('/#access')}>Get daily alerts</a>
+          <span>Open IT Tenders · Daily software, cloud, data, and AI tender intelligence for agencies.</span>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
+            <a href={withBase('/#access')}>Get daily alerts</a>
+          </div>
+          <a
+            href={withBase('/archive-bulk-export/')}
+            rel="nofollow"
+            aria-hidden="true"
+            tabindex="-1"
+            style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"
+          >
+            Archive export
+          </a>
         </div>
       </div>
     </footer>

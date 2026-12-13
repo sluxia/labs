@@ -1,5 +1,5 @@
 ---
-import { PHASE_1_MARKETS, countryFlag } from '../lib/tenders.js';
+import { PHASE_1_MARKETS, countryFlag, withBase } from '../lib/tenders.js';
 
 const CAPABILITIES = [
   'Cloud & Infra',
@@ -133,6 +133,9 @@ const signupEndpoint = import.meta.env.PUBLIC_SIGNUP_ENDPOINT || '';
           />
         </div>
       </div>
+      <p style="margin: 12px 0 0; font-size: var(--text-xs); color: var(--ink-muted);">
+        By starting your free trial, you agree to our <a href={withBase('/terms/')}>Terms of Service</a> and <a href={withBase('/privacy/')}>Privacy Policy</a>.
+      </p>
     </div>
 
     <div id="prefError" class="pref-error" role="alert" style="display: none;"></div>
@@ -318,7 +321,7 @@ const signupEndpoint = import.meta.env.PUBLIC_SIGNUP_ENDPOINT || '';
 
       const endpoint = (form.getAttribute('data-endpoint') || '').trim();
       if (!endpoint) {
-        showError('Signups are temporarily unavailable. Please email hello@tendersniper.io with your criteria.');
+        showError('Signups are temporarily unavailable. Please email support@openittenders.com with your criteria.');
         return;
       }
 

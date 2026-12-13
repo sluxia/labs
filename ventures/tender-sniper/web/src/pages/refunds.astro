@@ -1,0 +1,38 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LegalNav from '../components/LegalNav.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="Refund & Cancellation Policy | Open IT Tenders"
+  description="Transparent 3-day free trial, monthly cancellation without lock-in, and refund terms for Open IT Tenders."
+>
+  <article class="sheet">
+    <h1>Refund and Cancellation Policy</h1>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 24px;">
+      Last updated: 13 December 2026
+    </p>
+
+    <h2>1. Three-day free trial with zero auto-charge</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Every new agency or bid team can evaluate Open IT Tenders through a 3-day free matched trial without entering a credit card. Because no payment method is collected at trial signup, you will never be surprised by an automatic charge when your trial concludes. You are billed only if you explicitly choose to upgrade to the Pro Plan.
+    </p>
+
+    <h2>2. Monthly Pro Plan and anytime cancellation</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      The Pro Plan is billed monthly in advance ($79 per month unless a different rate is shown at checkout) with zero annual lock-in or cancellation fees. You can cancel your subscription at any time through your billing management link or by emailing <a href="mailto:billing@openittenders.com">billing@openittenders.com</a> before your next renewal date. Once canceled, your subscription will not renew, and your team retains full access through the end of the current paid billing cycle.
+    </p>
+
+    <h2>3. Refund eligibility</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Because every team can test live matched digests free of charge before subscribing, monthly subscription fees are generally non-refundable once a billing period is underway. However, if you experience a duplicate charge, a billing error, or forgot to cancel before a monthly renewal and contact us within 7 calendar days of the renewal charge without having used the service during that new period, we will issue a full refund of that renewal charge to your original payment method. Nothing in this policy limits mandatory statutory withdrawal or consumer rights that apply under local law.
+    </p>
+
+    <h2>4. How to request billing assistance</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 0;">
+      Send billing, invoice, cancellation, or refund requests to <a href="mailto:billing@openittenders.com">billing@openittenders.com</a> from your subscribed work email address, or reach us via the <a href={withBase('/contact/')}>Contact page</a>. Approved refunds are processed within 2 business days and typically appear on your statement within 5 to 10 business days depending on your card issuer.
+    </p>
+
+    <LegalNav current="refunds" />
+  </article>
+</Layout>

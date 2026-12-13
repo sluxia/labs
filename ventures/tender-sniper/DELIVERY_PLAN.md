@@ -34,9 +34,10 @@ Currently, the top **"Set my criteria"** bar stores filter preferences only in b
 - **Resend:** `$0/mo` up to 3,000 emails/mo (requires custom domain DNS verification—gated behind Founder `PAYMENT` approval when domain is purchased)
 - **Stripe:** `$0/mo` fixed cost (transaction fee only on paid conversions)
 
-## Execution Sequence (Starts Immediately After Current Fetching PR Merges)
-1. Provision Cloudflare D1 database (`tender-sniper-db`) on the existing Cloudflare account (`5a250271e1984fbf5bd9d466d5fd07e3`) and apply the 4-table SQL schema.
+## Execution Sequence (Starts Immediately After Current Launch PR Merges)
+1. Provision Cloudflare D1 database (`open-it-tenders-db`) on the Cloudflare account (`c2554c5cffe9cb7d1a979cc33bf9f391`) and apply the 4-table SQL schema.
 2. Build the thin Cloudflare Worker API (`/api/auth/*`, `/api/preferences`, `/api/trial-signup`) with Google OAuth + email/password + signed session cookies.
 3. Connect the 3-step signup form + `CriteriaBar` to sync with D1 when signed in.
 4. Build the daily matched-digest Resend mailer + `delivery_log` deduplication.
 5. Wire Stripe Checkout + Customer Portal webhook into `payment_events`.
+6. Expose an authenticated subscriber MCP server backed by D1 + normalized tender briefs so paying agencies can consume matched tenders directly in their agent workflows.
