@@ -1,7 +1,7 @@
 """Cross-source normalization layer for Tender Sniper (Unified Schema v1).
 
 Normalizes heterogeneous official procurement feeds (EU TED, UK Contracts Finder,
-US SAM.gov) into one canonical structure with ISO-3166 alpha-2 countries,
+UK Find a Tender Service, US SAM.gov) into one canonical structure with ISO-3166 alpha-2 countries,
 ISO-639-1 languages, EUR-converted budget bands, unified IT categories,
 clean plain text, deterministic SEO slugs, and SHA-256 content hashes.
 """
@@ -108,6 +108,7 @@ LANG_MAP: dict[str, str] = {
 SOURCE_MAP: dict[str, str] = {
     "EU_TED": "eu_ted",
     "UK_CF": "uk_cf",
+    "UK_FTS": "uk_fts",
     "US_SAM": "us_sam",
 }
 
