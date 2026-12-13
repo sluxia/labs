@@ -150,68 +150,87 @@ const jsonLd = {
             ? 'https://openittenders.com'
             : '';
 
+        function renderBrief(b) {
+          const loading = document.getElementById('briefLoading');
+          if (loading) loading.style.display = 'none';
+          const r = b.readiness || {};
+          const verdictEl = document.getElementById('briefVerdict');
+          const vehicleEl = document.getElementById('briefVehicle');
+          if (verdictEl) {
+            verdictEl.textContent = r.verdict_label || 'Worth review';
+            if (r.verdict === 'GO') {
+              verdictEl.style.color = 'var(--status-go)';
+              verdictEl.style.borderColor = 'var(--status-go)';
+            } else if (r.verdict === 'NO_GO_BLOCKER') {
+              verdictEl.style.color = 'var(--status-exclude)';
+              verdictEl.style.borderColor = 'var(--status-exclude)';
+            } else {
+              verdictEl.style.color = 'var(--signal)';
+              verdictEl.style.borderColor = 'var(--signal)';
+            }
+          }
+          if (vehicleEl) vehicleEl.textContent = r.vehicle || 'Open Tender';
+
+          if (!b.profile_complete) {
+            const hint = document.getElementById('briefProfileHint');
+            if (hint) hint.style.display = '';
+          }
+
+          const checksEl = document.getElementById('briefChecks');
+          if (checksEl) {
+            checksEl.innerHTML = '';
+            (r.checks || []).forEach((c) => {
+              const li = document.createElement('li');
+              li.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--border);font-size:var(--text-sm);';
+              const badgeColor =
+                c.status === 'pass'
+                  ? 'var(--status-go)'
+                  : c.status === 'blocker'
+                  ? 'var(--status-exclude)'
+                  : 'var(--signal)';
+              const badgeText =
+                c.status === 'pass' ? 'Aligned' : c.status === 'blocker' ? 'Blocker' : 'Review';
+              li.innerHTML = `<span><strong style="color:var(--ink);">${c.label}</strong> <span style="color:var(--ink-muted);">· ${c.detail}</span></span><span style="font-weight:700;font-size:var(--text-xs);text-transform:uppercase;color:${badgeColor};">${badgeText}</span>`;
+              checksEl.appendChild(li);
+            });
+          }
+
+          const listEl = document.getElementById('briefChecklist');
+          if (listEl) {
+            listEl.innerHTML = '';
+            (b.action_checklist || []).forEach((step) => {
+              const li = document.createElement('li');
+              li.textContent = step;
+              listEl.appendChild(li);
+            });
+          }
+
+          const content = document.getElementById('briefContent');
+          if (content) content.style.display = '';
+        }
+
+        const rev = localStorage.getItem('oit_profile_rev') || '0';
+        const cacheKey = `oit_brief_v1:${slug}`;
+        try {
+          const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+          if (cached && cached.rev === rev && Date.now() - cached.ts < 1000 * 60 * 15 && cached.brief) {
+            renderBrief(cached.brief);
+            return;
+          }
+        } catch {}
+
         fetch(`${apiBase}/api/tenders/${encodeURIComponent(slug)}/brief`, { credentials: 'include' })
           .then((r) => (r.ok ? r.json() : null))
           .then((data) => {
-            const loading = document.getElementById('briefLoading');
-            if (loading) loading.style.display = 'none';
-            if (!data?.ok || !data?.brief) return;
-
-            const b = data.brief;
-            const r = b.readiness || {};
-            const verdictEl = document.getElementById('briefVerdict');
-            const vehicleEl = document.getElementById('briefVehicle');
-            if (verdictEl) {
-              verdictEl.textContent = r.verdict_label || 'Worth review';
-              if (r.verdict === 'GO') {
-                verdictEl.style.color = 'var(--status-go)';
-                verdictEl.style.borderColor = 'var(--status-go)';
-              } else if (r.verdict === 'NO_GO_BLOCKER') {
-                verdictEl.style.color = 'var(--status-exclude)';
-                verdictEl.style.borderColor = 'var(--status-exclude)';
-              } else {
-                verdictEl.style.color = 'var(--signal)';
-                verdictEl.style.borderColor = 'var(--signal)';
-              }
+            if (!data?.ok || !data?.brief) {
+              const loading = document.getElementById('briefLoading');
+              if (loading) loading.style.display = 'none';
+              return;
             }
-            if (vehicleEl) vehicleEl.textContent = r.vehicle || 'Open Tender';
-
-            if (!b.profile_complete) {
-              const hint = document.getElementById('briefProfileHint');
-              if (hint) hint.style.display = '';
-            }
-
-            const checksEl = document.getElementById('briefChecks');
-            if (checksEl) {
-              checksEl.innerHTML = '';
-              (r.checks || []).forEach((c) => {
-                const li = document.createElement('li');
-                li.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--border);font-size:var(--text-sm);';
-                const badgeColor =
-                  c.status === 'pass'
-                    ? 'var(--status-go)'
-                    : c.status === 'blocker'
-                    ? 'var(--status-exclude)'
-                    : 'var(--signal)';
-                const badgeText =
-                  c.status === 'pass' ? 'Aligned' : c.status === 'blocker' ? 'Blocker' : 'Review';
-                li.innerHTML = `<span><strong style="color:var(--ink);">${c.label}</strong> <span style="color:var(--ink-muted);">· ${c.detail}</span></span><span style="font-weight:700;font-size:var(--text-xs);text-transform:uppercase;color:${badgeColor};">${badgeText}</span>`;
-                checksEl.appendChild(li);
-              });
-            }
-
-            const listEl = document.getElementById('briefChecklist');
-            if (listEl) {
-              listEl.innerHTML = '';
-              (b.action_checklist || []).forEach((step) => {
-                const li = document.createElement('li');
-                li.textContent = step;
-                listEl.appendChild(li);
-              });
-            }
-
-            const content = document.getElementById('briefContent');
-            if (content) content.style.display = '';
+            try {
+              sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), rev, brief: data.brief }));
+            } catch {}
+            renderBrief(data.brief);
           })
           .catch(() => {
             const loading = document.getElementById('briefLoading');
