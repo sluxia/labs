@@ -505,11 +505,11 @@ def fetch_ie_ted(
 
 
 def fetch_uk_contracts_finder(
-    days_back: int = 30,
-    limit: int = 40,
+    days_back: int = 60,
+    limit: int = 120,
     timeout: int = 25,
-    max_pages: int = 3,
-    page_cooldown: float = 0.3,
+    max_pages: int = 6,
+    page_cooldown: float = 0.25,
     today: datetime.date | None = None,
 ) -> list[TenderNotice]:
     """Fetch open UK digital/IT tenders from Contracts Finder OCDS API."""
@@ -604,11 +604,11 @@ def fetch_uk_contracts_finder(
 
 
 def fetch_uk_find_a_tender(
-    days_back: int = 30,
-    limit: int = 40,
+    days_back: int = 60,
+    limit: int = 120,
     timeout: int = 25,
-    max_pages: int = 12,
-    page_cooldown: float = 0.6,
+    max_pages: int = 25,
+    page_cooldown: float = 0.35,
     today: datetime.date | None = None,
 ) -> list[TenderNotice]:
     """Fetch open UK high-value IT/Software tenders from GOV.UK Find a Tender OCDS API.
