@@ -43,6 +43,7 @@ jobs:
       - name: Run Tender Sniper ingestion & v1 JSON DB export
         env:
           SAM_API_KEY: ${{ secrets.SAM_API_KEY }}
+          TENDER_SNIPER_PROXIES: ${{ secrets.TENDER_SNIPER_PROXIES }}
         run: |
           python3 ventures/tender-sniper/cli.py run \
             --days-back 60 \

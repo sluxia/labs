@@ -59,25 +59,24 @@ try {
   const gbClosingData = JSON.parse(gbClosingRes.content[0].text);
   assert.ok(gbClosingData.tenders.every((t) => t.country_code === 'GB'));
 
-  // Verify graceful empty-array handling when regional file (e.g. by-region/au.json) does not exist yet
+  // Verify AU region queries succeed both when live AU tenders exist and when empty
   const auSearchRes = await client.callTool({
     name: 'search_tenders',
     arguments: { region: 'AU', limit: 5 },
   });
-  assert.ok(!auSearchRes.isError, 'Missing AU region file should not error');
+  assert.ok(!auSearchRes.isError, 'AU region search should not error');
   const auSearchData = JSON.parse(auSearchRes.content[0].text);
-  assert.equal(auSearchData.total_matched, 0);
-  assert.equal(auSearchData.returned, 0);
-  assert.deepEqual(auSearchData.tenders, []);
+  assert.ok(Array.isArray(auSearchData.tenders), 'AU search should return tenders array');
+  assert.ok(auSearchData.tenders.every((t) => t.region === 'AU'), 'All AU search results must have region AU');
 
   const auClosingRes = await client.callTool({
     name: 'list_closing_soon',
     arguments: { region: 'AU', max_days: 30, limit: 5 },
   });
-  assert.ok(!auClosingRes.isError, 'Missing AU region file in list_closing_soon should not error');
+  assert.ok(!auClosingRes.isError, 'AU region list_closing_soon should not error');
   const auClosingData = JSON.parse(auClosingRes.content[0].text);
-  assert.equal(auClosingData.count, 0);
-  assert.deepEqual(auClosingData.tenders, []);
+  assert.ok(Array.isArray(auClosingData.tenders), 'AU closing_soon should return tenders array');
+  assert.ok(auClosingData.tenders.every((t) => t.region === 'AU'), 'All AU closing_soon results must have region AU');
 
   const firstUid = searchData.tenders[0].uid;
   const briefRes = await client.callTool({ name: 'get_tender_brief', arguments: { identifier: firstUid } });
@@ -94,7 +93,7 @@ try {
         manifest_active: manifest.total_active,
         uk_100k_plus_matches: searchData.total_matched,
         gb_matches: gbSearchData.total_matched,
-        au_empty_handled: auSearchData.tenders.length === 0 && auClosingData.tenders.length === 0,
+        au_matches: auSearchData.total_matched,
         sample_brief_title: brief.title,
       },
       null,
