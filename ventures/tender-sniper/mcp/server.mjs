@@ -18,19 +18,38 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LOCAL_DATA_DIR = path.resolve(__dirname, '../output/data/v1');
 const REMOTE_BASE_URL = (process.env.TENDER_SNIPER_DATA_URL || '').replace(/\/$/, '');
 
-async function loadJson(relPath) {
+const PHASE1_REGIONS = ['UK', 'EU', 'AU', 'CA'];
+
+async function loadJson(relPath, { fallback } = {}) {
   if (REMOTE_BASE_URL) {
     const res = await fetch(`${REMOTE_BASE_URL}/${relPath}`, {
       headers: { Accept: 'application/json', 'User-Agent': 'TenderSniperMCP/0.1' },
     });
+    if (res.status === 404 && fallback !== undefined) {
+      return fallback;
+    }
     if (!res.ok) {
       throw new Error(`Failed to fetch ${relPath}: HTTP ${res.status}`);
     }
     return res.json();
   }
   const fullPath = path.join(LOCAL_DATA_DIR, relPath);
-  const raw = await fs.readFile(fullPath, 'utf-8');
-  return JSON.parse(raw);
+  try {
+    const raw = await fs.readFile(fullPath, 'utf-8');
+    return JSON.parse(raw);
+  } catch (err) {
+    if (err?.code === 'ENOENT' && fallback !== undefined) {
+      return fallback;
+    }
+    throw err;
+  }
+}
+
+async function loadTenders(region) {
+  if (region) {
+    return loadJson(`by-region/${region.toLowerCase()}.json`, { fallback: [] });
+  }
+  return loadJson('active.json', { fallback: [] });
 }
 
 const server = new McpServer({
@@ -40,7 +59,7 @@ const server = new McpServer({
 
 server.tool(
   'get_manifest',
-  'Return Tender Sniper v1 JSON DB metadata: schema version, last update time, active counts by region (eu/uk/us) and category.',
+  'Return Tender Sniper v1 JSON DB metadata: schema version, last update time, active counts by Phase 1 region (uk/eu/au/ca) and category.',
   {},
   async () => {
     const manifest = await loadJson('manifest.json');
@@ -52,10 +71,10 @@ server.tool(
 
 server.tool(
   'search_tenders',
-  'Search active normalized EU, UK, and US IT/Software/AI public tenders by region, ISO-2 country code, category, EUR budget range, keyword, or minimum fit score.',
+  'Search active normalized Phase 1 (UK, EU, AU, CA) IT/Software/AI public tenders by region, ISO-2 country code, category, EUR budget range, keyword, or minimum fit score.',
   {
-    region: z.enum(['EU', 'UK', 'US']).optional().describe('Region filter: EU, UK, or US'),
-    country_code: z.string().length(2).optional().describe('ISO-3166 alpha-2 country code, e.g. GB, FR, DE, CZ, US'),
+    region: z.enum(PHASE1_REGIONS).optional().describe('Phase 1 region filter: UK, EU, AU, or CA'),
+    country_code: z.string().length(2).optional().describe('ISO-3166 alpha-2 country code, e.g. GB, IE, AU, CA'),
     category: z
       .enum(['ai-ml', 'software-dev', 'cloud-infra', 'crm-erp', 'data-analytics', 'cybersecurity', 'it-consulting'])
       .optional()
@@ -67,14 +86,14 @@ server.tool(
     limit: z.number().int().min(1).max(50).default(10).describe('Maximum results to return (1-50)'),
   },
   async ({ region, country_code, category, query, min_budget_eur, max_budget_eur, min_score, limit }) => {
-    let tenders = await loadJson('active.json');
+    let tenders = await loadTenders(region);
     const q = query ? query.toLowerCase().trim() : '';
     const cc = country_code ? country_code.toUpperCase() : '';
 
     tenders = tenders.filter((t) => {
       if (t.fit_score < min_score) return false;
       if (region && t.region !== region) return false;
-      if (cc && t.country_code !== cc) return false;
+      if (cc && t.country_code?.toUpperCase() !== cc) return false;
       if (category && !(t.taxonomy?.categories || []).includes(category)) return false;
       if (min_budget_eur != null && (t.budget?.amount_eur == null || t.budget.amount_eur < min_budget_eur)) {
         return false;
@@ -124,7 +143,7 @@ server.tool(
     identifier: z.string().min(2).describe('Tender uid or URL slug'),
   },
   async ({ identifier }) => {
-    const tenders = await loadJson('active.json');
+    const tenders = await loadJson('active.json', { fallback: [] });
     const match = tenders.find((t) => t.uid === identifier || t.slug === identifier);
     if (!match) {
       return {
@@ -140,17 +159,20 @@ server.tool(
 
 server.tool(
   'list_closing_soon',
-  'List active tenders closing within max_days (default 14 days), sorted by fit_score descending.',
+  'List active Phase 1 (UK, EU, AU, CA) tenders closing within max_days (default 14 days), optionally filtered by region or ISO-2 country_code, sorted by fit_score descending.',
   {
-    max_days: z.number().int().min(1).max(90).default(14),
-    region: z.enum(['EU', 'UK', 'US']).optional(),
-    limit: z.number().int().min(1).max(30).default(10),
+    max_days: z.number().int().min(1).max(90).default(14).describe('Maximum days remaining until deadline (1-90)'),
+    region: z.enum(PHASE1_REGIONS).optional().describe('Phase 1 region filter: UK, EU, AU, or CA'),
+    country_code: z.string().length(2).optional().describe('ISO-3166 alpha-2 country code, e.g. GB, IE, AU, CA'),
+    limit: z.number().int().min(1).max(30).default(10).describe('Maximum results to return (1-30)'),
   },
-  async ({ max_days, region, limit }) => {
-    const tenders = await loadJson('active.json');
+  async ({ max_days, region, country_code, limit }) => {
+    const tenders = await loadTenders(region);
+    const cc = country_code ? country_code.toUpperCase() : '';
     const filtered = tenders
       .filter((t) => {
         if (region && t.region !== region) return false;
+        if (cc && t.country_code?.toUpperCase() !== cc) return false;
         return t.days_remaining != null && t.days_remaining >= 0 && t.days_remaining <= max_days;
       })
       .slice(0, limit);
