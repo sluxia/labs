@@ -24,74 +24,40 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Probe AU & CA unblocked endpoints + parse samples
+      - name: Run full Phase 1 pipeline verification
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
         run: |
           python3 - <<'PY'
-          import json, os, re, sys, urllib.error, urllib.request
-          import xml.etree.ElementTree as ET
+          import json, os, sys, tempfile, time
+          from pathlib import Path
+          import urllib.request
           sys.path.insert(0, "ventures/tender-sniper")
-          from sniper.connectors import _parse_austender_rss, _parse_austender_list_html
+          from cli import run_pipeline
 
-          BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-          lines = ["## AU & CA Deep Probe Report", ""]
+          t0 = time.time()
+          with tempfile.TemporaryDirectory() as tmp:
+              out = Path(tmp) / "out"
+              db = Path(tmp) / "tenders.sqlite3"
+              res = run_pipeline(days_back=60, limit=120, db_path=db, out_dir=out)
+              active = json.loads((out / "data" / "v1" / "active.json").read_text(encoding="utf-8"))
+              ie_count = sum(1 for item in active if item.get("country_code") == "IE")
+              by_country = {}
+              for item in active:
+                  cc = item.get("country_code") or "??"
+                  by_country[cc] = by_country.get(cc, 0) + 1
 
-          def fetch(url, headers=None, data=None, method=None):
-              hdrs = {"User-Agent": BROWSER_UA, "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9"}
-              if headers:
-                  hdrs.update(headers)
-              req = urllib.request.Request(url, data=data, headers=hdrs, method=method or ("POST" if data else "GET"))
-              with urllib.request.urlopen(req, timeout=25) as resp:
-                  return resp.status, resp.headers.get("Content-Type", ""), resp.read()
-
-          # 1. AU RSS & ATM List parse counts with browser UA
-          try:
-              st, ct, raw = fetch("https://www.tenders.gov.au/public_data/rss/rss.xml")
-              items = _parse_austender_rss(raw.decode("utf-8", errors="replace"))
-              lines.append(f"- **AU RSS (Browser UA)**: HTTP `{st}`, parsed `{len(items)}` RSS items. Sample: `{items[0]['title'][:70] if items else 'NONE'}`")
-          except Exception as e:
-              lines.append(f"- **AU RSS**: ERR `{e}`")
-
-          try:
-              st, ct, raw = fetch("https://www.tenders.gov.au/atm?page=1")
-              html_txt = raw.decode("utf-8", errors="replace")
-              items = _parse_austender_list_html(html_txt)
-              atm_links = re.findall(r'/Atm/Show/[0-9a-fA-F-]+', html_txt)
-              lines.append(f"- **AU ATM Page 1 (Browser UA)**: HTTP `{st}`, parsed `{len(items)}` items, raw `/Atm/Show/` links=`{len(set(atm_links))}`")
-              if not items and atm_links:
-                  idx = html_txt.find(atm_links[0])
-                  lines.append(f"  - HTML around first link: `{html_txt[max(0, idx-200):idx+300].replace(chr(10), ' ')[:400]}`")
-          except Exception as e:
-              lines.append(f"- **AU ATM Page 1**: ERR `{e}`")
-
-          # 2. CA CanadaBuys with Browser UA
-          for label, url in [
-              ("CA Open CSV (Browser UA)", "https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv"),
-              ("CA New CSV (Browser UA)", "https://canadabuys.canada.ca/opendata/pub/newTenderNotice-nouvelAvisAppelOffres.csv"),
-              ("Open Canada CKAN API", "https://open.canada.ca/data/api/3/action/package_show?id=6abd20d4-7a1c-4b38-baa2-9525d0bb2fd2"),
-              ("Alberta APC Search API", "https://purchasing.alberta.ca/api/opportunity/search"),
-              ("Alberta APC Public Search", "https://purchasing.alberta.ca/api/opportunity/public/search"),
-              ("Alberta APC Home", "https://purchasing.alberta.ca/search"),
-              ("Quebec SEAO DonneesQuebec CKAN", "https://www.donneesquebec.ca/recherche/api/3/action/package_show?id=systeme-electronique-dappel-doffres-seao"),
-              ("Toronto Open Data CKAN", "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/package_search?q=tender"),
-          ]:
-              try:
-                  if "api/opportunity" in url:
-                      body = json.dumps({"query": "", "queryScope": "All", "filter": {"solicitationNumber": "", "categories": [], "statuses": ["OPEN"], "agreementTypes": [], "solicitationTypes": [], "opportunityTypes": [], "deliveryRegions": [], "deliveryRegion": "", "organizations": [], "unspsc": [], "postDateRange": "$$custom", "onlyBookmarked": False, "onlyInterestExpressed": False}, "offset": 0, "limit": 20, "sortOptions": [{"field": "PostDateTime", "direction": "desc"}]}).encode("utf-8")
-                      st, ct, raw = fetch(url, headers={"Content-Type": "application/json", "Accept": "application/json"}, data=body, method="POST")
-                  else:
-                      st, ct, raw = fetch(url)
-                  snippet = raw[:350].decode("utf-8", errors="replace").replace("\n", " ").replace("\r", "")
-                  lines.append(f"- **{label}**: HTTP `{st}` (`{ct}`, bytes=`{len(raw)}`) — `{snippet[:240]}`")
-              except urllib.error.HTTPError as exc:
-                  err = exc.read(200).decode("utf-8", errors="replace").replace("\n", " ")
-                  lines.append(f"- **{label}**: **HTTP {exc.code}** — `{err[:180]}`")
-              except Exception as exc:
-                  lines.append(f"- **{label}**: **EXC** `{type(exc).__name__}: {exc}`")
-
+          lines = [
+              f"## Live 5-Market Verification Report ({time.time()-t0:.1f}s)",
+              "",
+              f"- **Total active exported:** `{len(active)}`",
+              f"- **Counts by region:** `{json.dumps(res.get('counts_by_region', {}), sort_keys=True)}` (Ireland `IE`: `{ie_count}`)",
+              f"- **Counts by source:** `{json.dumps(res.get('counts_by_source', {}), sort_keys=True)}`",
+              f"- **Errors:** `{res.get('errors') or 'NONE'}`",
+              f"- **Top countries:** `{json.dumps(dict(sorted(by_country.items(), key=lambda kv: -kv[1])[:10]))}`",
+          ]
           report = "\n".join(lines)
           print(report)
 
@@ -109,5 +75,5 @@ jobs:
               method="POST",
           )
           with urllib.request.urlopen(req, timeout=15) as resp:
-              print("Posted diagnostic comment:", resp.status)
+              print("Posted verification comment:", resp.status)
           PY
