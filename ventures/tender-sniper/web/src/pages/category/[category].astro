@@ -23,7 +23,7 @@ export function getStaticPaths() {
 const { category, tenders, totalInCategory } = Astro.props;
 const manifest = loadManifest();
 const categories = Object.entries(manifest.counts_by_category || {});
-const regions = Object.entries(manifest.counts_by_region || {});
+const regions = Object.entries(manifest.counts_by_region || {}).filter(([reg]) => reg !== 'us');
 const label = formatCategoryLabel(category);
 ---
 <Layout
@@ -54,7 +54,7 @@ const label = formatCategoryLabel(category);
           <option value="ALL">All regions</option>
           {regions.map(([reg, count]) => (
             <option value={reg}>
-              {countryFlag(reg === 'uk' ? 'GB' : reg === 'us' ? 'US' : 'EU')} {reg.toUpperCase()} ({count})
+              {countryFlag(reg === 'uk' ? 'GB' : 'EU')} {reg === 'eu' ? 'EU (English)' : reg.toUpperCase()} ({count})
             </option>
           ))}
         </select>

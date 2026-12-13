@@ -41,6 +41,22 @@ export function countryFlag(code) {
   return String.fromCodePoint(...[...clean].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 }
 
+export const PHASE_1_MARKETS = [
+  { slug: 'uk', label: 'UK', fullName: 'United Kingdom', flagCode: 'GB', matchType: 'region', matchValue: 'uk' },
+  { slug: 'eu', label: 'EU (English)', fullName: 'EU (English)', flagCode: 'EU', matchType: 'region', matchValue: 'eu' },
+  { slug: 'ie', label: 'Ireland', fullName: 'Ireland', flagCode: 'IE', matchType: 'country', matchValue: 'IE' },
+  { slug: 'au', label: 'Australia', fullName: 'Australia', flagCode: 'AU', matchType: 'country', matchValue: 'AU' },
+  { slug: 'ca', label: 'Canada', fullName: 'Canada', flagCode: 'CA', matchType: 'country', matchValue: 'CA' },
+];
+
+export function filterTendersByMarket(tenders, market) {
+  if (!market) return [];
+  if (market.matchType === 'region') {
+    return tenders.filter((t) => (t.region || '').toLowerCase() === market.matchValue);
+  }
+  return tenders.filter((t) => (t.country_code || '').toUpperCase() === market.matchValue);
+}
+
 export function withBase(href) {
   const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
   const clean = href.startsWith('/') ? href : `/${href}`;

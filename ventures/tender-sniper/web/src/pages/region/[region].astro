@@ -1,36 +1,51 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
-import { countryFlag, formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
+import {
+  PHASE_1_MARKETS,
+  countryFlag,
+  filterTendersByMarket,
+  formatCategoryLabel,
+  loadActiveTenders,
+  loadManifest,
+  withBase,
+} from '../../lib/tenders.js';
 
 export function getStaticPaths() {
   const tenders = loadActiveTenders();
-  return ['eu', 'uk', 'us'].map((region) => ({
-    params: { region },
-    props: {
-      region,
-      tenders: tenders.filter((t) => t.region.toLowerCase() === region).slice(0, 12),
-      totalInRegion: tenders.filter((t) => t.region.toLowerCase() === region).length,
-    },
-  }));
+  return PHASE_1_MARKETS.map((market) => {
+    const matched = filterTendersByMarket(tenders, market);
+    return {
+      params: { region: market.slug },
+      props: {
+        market,
+        tenders: matched.slice(0, 12),
+        totalInRegion: matched.length,
+      },
+    };
+  });
 }
 
-const { region, tenders, totalInRegion } = Astro.props;
+const { market, tenders, totalInRegion } = Astro.props;
 const manifest = loadManifest();
-const regions = Object.entries(manifest.counts_by_region || {});
+const allActive = loadActiveTenders();
+const marketOptions = PHASE_1_MARKETS.map((m) => ({
+  ...m,
+  count: filterTendersByMarket(allActive, m).length,
+}));
 const categories = Object.entries(manifest.counts_by_category || {});
-const label = region.toUpperCase();
+const label = market.label;
 ---
 <Layout
   title={`${label} Open Public IT Tenders | Tender Sniper`}
   description={`Browse active ${label} public procurement IT, software, and AI contracts with deadlines and budgets.`}
 >
   <section style="margin-bottom: 12px;">
-    <h1>{countryFlag(region === 'uk' ? 'GB' : region === 'us' ? 'US' : 'EU')} {label} open public IT tenders</h1>
+    <h1>{countryFlag(market.flagCode)} {label} open public IT tenders</h1>
     <p class="hero-subtitle">
       {totalInRegion} active contracts tracked in {label}. Subscribe for daily filtered alerts and full Go/No-Go briefs.
     </p>
-    <div class="filter-bar" role="search" aria-label="Filter region tenders">
+    <div class="filter-bar" role="search" aria-label="Filter market tenders">
       <div class="search-field">
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="8"></circle>
@@ -48,13 +63,13 @@ const label = region.toUpperCase();
         <select
           id="regionNav"
           class="filter-select"
-          aria-label="Switch region"
+          aria-label="Switch market"
           onchange="if (this.value) window.location.href = this.value"
         >
-          <option value={withBase('/')}>All regions ({manifest.total_active})</option>
-          {regions.map(([reg, count]) => (
-            <option value={withBase(`/region/${reg}/`)} selected={reg === region}>
-              {countryFlag(reg === 'uk' ? 'GB' : reg === 'us' ? 'US' : 'EU')} {reg.toUpperCase()} ({count})
+          <option value={withBase('/')}>All markets ({manifest.total_active})</option>
+          {marketOptions.map((m) => (
+            <option value={withBase(`/region/${m.slug}/`)} selected={m.slug === market.slug}>
+              {countryFlag(m.flagCode)} {m.label} ({m.count})
             </option>
           ))}
         </select>
@@ -71,7 +86,7 @@ const label = region.toUpperCase();
 
   {tenders.length === 0 ? (
     <div class="sheet">
-      {label} federal coverage is rolling out next. <a href={withBase('/#access')}>Request early access</a> to be notified when {label} alerts go live.
+      {label} public procurement coverage is coming online next. <a href={withBase('/#access')}>Request early access</a> to be notified as soon as {label} daily alerts go live.
     </div>
   ) : (
     <section id="ledgerList" class="ledger">
