@@ -436,7 +436,7 @@ class TestIeETendersConnector(unittest.TestCase):
         sig = inspect.signature(fetch_ie_etenders)
         self.assertEqual(sig.parameters["days_back"].default, 60)
         self.assertEqual(sig.parameters["limit"].default, 120)
-        self.assertEqual(sig.parameters["max_pages"].default, 8)
+        self.assertEqual(sig.parameters["max_pages"].default, 35)
 
         requested_urls: list[str] = []
 

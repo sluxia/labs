@@ -458,19 +458,19 @@ class TestUKFindATenderConnector(unittest.TestCase):
             self.assertEqual(top[0]["source"], "uk_fts")
             self.assertEqual(top[0]["uid"], "uk_fts:ocds-h6vhtk-04f9a1")
 
-    def test_default_parameters_and_25_page_pagination_cap(self) -> None:
+    def test_default_parameters_and_45_page_pagination_cap(self) -> None:
         sig = inspect.signature(fetch_uk_find_a_tender)
         self.assertEqual(sig.parameters["days_back"].default, 60)
         self.assertEqual(sig.parameters["limit"].default, 120)
-        self.assertEqual(sig.parameters["max_pages"].default, 25)
-        self.assertEqual(sig.parameters["page_cooldown"].default, 0.35)
+        self.assertEqual(sig.parameters["max_pages"].default, 45)
+        self.assertEqual(sig.parameters["page_cooldown"].default, 0.25)
 
         calls: list[str] = []
 
         def fake_urlopen(req, timeout=25):
             calls.append(req.full_url)
             page_idx = len(calls)
-            # 6 IT notices per page -> 25 pages * 6 = 150 releases -> capped at default limit=120
+            # 3 IT notices per page -> 45 pages * 3 = 135 releases -> capped at default limit=120
             releases = [
                 _make_ocds_release(
                     ocid=f"ocds-h6vhtk-p{page_idx}-i{i}",
@@ -481,7 +481,7 @@ class TestUKFindATenderConnector(unittest.TestCase):
                     description="Cloud software engineering services.",
                     items=[{"id": "1", "classification": {"scheme": "CPV", "id": "72200000"}}],
                 )
-                for i in range(6)
+                for i in range(3)
             ]
             return _FakeHTTPResponse(
                 _make_package(
@@ -496,13 +496,13 @@ class TestUKFindATenderConnector(unittest.TestCase):
         ):
             notices = fetch_uk_find_a_tender(today=REF_TODAY)
 
-        # Default max_pages=25, default limit=120, default days_back=60, default page_cooldown=0.35
-        self.assertEqual(len(calls), 25)
+        # Default max_pages=45, default limit=120, default days_back=60, default page_cooldown=0.25
+        self.assertEqual(len(calls), 45)
         self.assertEqual(len(notices), 120)
         qs = urllib.parse.parse_qs(urllib.parse.urlparse(calls[0]).query)
         self.assertEqual(qs.get("updatedFrom"), ["2026-10-14T00:00:00"])
         sleep_args = [c.args[0] for c in mock_sleep.call_args_list]
-        self.assertEqual(sleep_args, [0.35] * 24)
+        self.assertEqual(sleep_args, [0.25] * 44)
 
 
 class TestUKContractsFinderConnector(unittest.TestCase):
@@ -510,8 +510,8 @@ class TestUKContractsFinderConnector(unittest.TestCase):
         sig = inspect.signature(fetch_uk_contracts_finder)
         self.assertEqual(sig.parameters["days_back"].default, 60)
         self.assertEqual(sig.parameters["limit"].default, 120)
-        self.assertEqual(sig.parameters["max_pages"].default, 6)
-        self.assertEqual(sig.parameters["page_cooldown"].default, 0.25)
+        self.assertEqual(sig.parameters["max_pages"].default, 15)
+        self.assertEqual(sig.parameters["page_cooldown"].default, 0.20)
 
         requested_urls: list[str] = []
         releases = [
