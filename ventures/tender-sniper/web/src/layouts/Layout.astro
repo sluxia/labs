@@ -94,6 +94,9 @@ const intlCategoryCombos = [
           if (saved === 'light' || saved === 'dark') {
             document.documentElement.setAttribute('data-theme', saved);
           }
+          if (document.cookie.includes('oit_logged_in=1')) {
+            document.documentElement.classList.add('oit-authed');
+          }
         } catch {}
       })();
     </script>
@@ -1267,6 +1270,9 @@ const intlCategoryCombos = [
         }
       }
 
+      html.oit-authed [data-anon-only] { display: none !important; }
+      html:not(.oit-authed) [data-auth-only] { display: none !important; }
+
       @media (prefers-reduced-motion: reduce) {
         html { scroll-behavior: auto; }
         * { transition-duration: 0.01ms !important; }
@@ -1287,10 +1293,11 @@ const intlCategoryCombos = [
         </a>
         <div class="nav-controls">
           <nav class="nav-desktop" aria-label="Primary">
-            <a id="navHowDesktop" href={withBase('/#how-it-works')}>How it works</a>
-            <a id="navBrowseDesktop" href={withBase('/')} style="display: none;">Browse tenders</a>
-            <a id="navAccountDesktop" href={withBase('/signin/')}>Sign in</a>
-            <a id="navCtaDesktop" class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
+            <a data-anon-only href={withBase('/#how-it-works')}>How it works</a>
+            <a data-auth-only href={withBase('/')}>Browse tenders</a>
+            <a data-anon-only href={withBase('/signin/')}>Sign in</a>
+            <a data-auth-only href={withBase('/workspace/')}>Workspace</a>
+            <a data-anon-only class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
           </nav>
           <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme">
             <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1302,6 +1309,7 @@ const intlCategoryCombos = [
             </svg>
             <span id="themeLabel">Light</span>
           </button>
+          <button id="navSignOutDesktop" data-auth-only class="icon-btn" type="button">Sign out</button>
           <button
             id="menuToggle"
             class="icon-btn menu-toggle"
@@ -1322,10 +1330,12 @@ const intlCategoryCombos = [
         </div>
       </div>
       <nav id="mobileDrawer" class="mobile-drawer" aria-label="Mobile navigation">
-        <a id="navHowMobile" href={withBase('/#how-it-works')}>How it works</a>
-        <a id="navBrowseMobile" href={withBase('/')} style="display: none;">Browse tenders</a>
-        <a id="navAccountMobile" href={withBase('/signin/')}>Sign in</a>
-        <a id="navCtaMobile" class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
+        <a data-anon-only href={withBase('/#how-it-works')}>How it works</a>
+        <a data-auth-only href={withBase('/')}>Browse tenders</a>
+        <a data-anon-only href={withBase('/signin/')}>Sign in</a>
+        <a data-auth-only href={withBase('/workspace/')}>Workspace</a>
+        <a data-anon-only class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
+        <button id="navSignOutMobile" data-auth-only class="icon-btn" type="button" style="justify-content: flex-start;">Sign out</button>
       </nav>
     </header>
     <main class="wrap">
@@ -1405,7 +1415,8 @@ const intlCategoryCombos = [
         <div class="footer-base">
           <span>Open IT Tenders · Daily software, cloud, data, and AI tender intelligence for agencies.</span>
           <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
-            <a href={withBase('/#access')}>Get daily alerts</a>
+            <a data-anon-only href={withBase('/#access')}>Get daily alerts</a>
+            <a data-auth-only href={withBase('/workspace/')}>Workspace</a>
           </div>
           <a
             href={withBase('/archive-bulk-export/')}
@@ -1421,20 +1432,20 @@ const intlCategoryCombos = [
     </footer>
     <script is:inline>
       (function () {
-        if (document.cookie.includes('oit_logged_in=1')) {
-          ['navHowDesktop', 'navHowMobile', 'navCtaDesktop', 'navCtaMobile'].forEach((id) => {
-            const el = document.getElementById(id);
-            if (el) el.style.display = 'none';
-          });
-          ['navBrowseDesktop', 'navBrowseMobile'].forEach((id) => {
-            const el = document.getElementById(id);
-            if (el) el.style.display = '';
-          });
-          const d = document.getElementById('navAccountDesktop');
-          const m = document.getElementById('navAccountMobile');
-          if (d) { d.textContent = 'Workspace'; d.setAttribute('href', '/workspace/'); }
-          if (m) { m.textContent = 'Workspace'; m.setAttribute('href', '/workspace/'); }
+        const apiBase =
+          window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
+            ? 'https://openittenders.com'
+            : '';
+        async function handleSignOut() {
+          try {
+            await fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' });
+          } catch {}
+          try { sessionStorage.removeItem('oit_me_cache'); } catch {}
+          document.documentElement.classList.remove('oit-authed');
+          window.location.href = '/';
         }
+        document.getElementById('navSignOutDesktop')?.addEventListener('click', handleSignOut);
+        document.getElementById('navSignOutMobile')?.addEventListener('click', handleSignOut);
         const themeBtn = document.getElementById('themeToggle');
         const themeLabel = document.getElementById('themeLabel');
         const sunIcon = document.getElementById('themeIconSun');

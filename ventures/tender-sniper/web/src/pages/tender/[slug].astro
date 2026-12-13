@@ -85,20 +85,30 @@ const jsonLd = {
     <h2>Public overview</h2>
     <p style="color: var(--ink-muted); margin-bottom: 24px;">{tender.summary}</p>
 
-    <h2>Full qualification brief and compliance checklist</h2>
-    <p style="color: var(--ink-muted); margin-bottom: 20px;">
-      Key eligibility requirements, buyer context, timeline milestones, and structured qualification briefs matched to your agency's criteria are delivered daily to trial and Pro subscribers.
-    </p>
+    <div data-anon-only>
+      <h2>Full qualification brief and compliance checklist</h2>
+      <p style="color: var(--ink-muted); margin-bottom: 20px;">
+        Key eligibility requirements, buyer context, timeline milestones, and structured qualification briefs matched to your agency's criteria are delivered daily to trial and Pro subscribers.
+      </p>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
+        <a class="btn-primary" href={withBase('/#access')}>Start 3-day free matched feed</a>
+        <a class="inline-link" href={tender.portal_url} target="_blank" rel="noopener noreferrer">
+          <span>Official public notice</span>
+          <svg class="arrow-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 7h10v10"></path>
+            <path d="M7 17 17 7"></path>
+          </svg>
+        </a>
+      </div>
+    </div>
 
-    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
-      <a class="btn-primary" href={withBase('/#access')}>Start 3-day free matched feed</a>
-      <a class="inline-link" href={tender.portal_url} target="_blank" rel="noopener noreferrer">
-        <span>Official public notice</span>
-        <svg class="arrow-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M7 7h10v10"></path>
-          <path d="M7 17 17 7"></path>
-        </svg>
-      </a>
+    <div data-auth-only style="padding-top: 16px; border-top: 1px solid var(--border);">
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+        <a class="btn-primary" href={tender.portal_url} target="_blank" rel="noopener noreferrer">
+          Open official public notice &nearr;
+        </a>
+        <a class="icon-btn" href={withBase('/workspace/')}>Manage match preferences</a>
+      </div>
     </div>
   </article>
 
