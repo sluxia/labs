@@ -1,0 +1,19 @@
+name = "open-it-tenders-api"
+account_id = "c2554c5cffe9cb7d1a979cc33bf9f391"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+routes = [
+  { pattern = "api.openittenders.com", custom_domain = true }
+]
+
+[vars]
+APP_ORIGIN = "https://openittenders.com"
+FROM_EMAIL = "Maria at Open IT Tenders <maria@mail.openittenders.com>"
+REPLY_TO_EMAIL = "maria@openittenders.com"
+SUPPORT_EMAIL = "support@openittenders.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "open-it-tenders-db"
+database_id = "aa332334-25d4-4764-9361-0c657abd4430"

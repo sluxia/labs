@@ -4,7 +4,9 @@ import { withBase } from '../lib/tenders.js';
 
 const BRAND_NAME = 'Open IT Tenders';
 const SUPPORT_EMAIL = 'support@openittenders.com';
-const signupEndpoint = import.meta.env.PUBLIC_SIGNUP_ENDPOINT || '';
+const signupEndpoint = import.meta.env.PUBLIC_API_BASE
+  ? `${import.meta.env.PUBLIC_API_BASE.replace(/\/$/, '')}/api/contact`
+  : 'https://api.openittenders.com/api/contact';
 ---
 <Layout
   title={`Contact | ${BRAND_NAME}`}
@@ -196,16 +198,13 @@ const signupEndpoint = import.meta.env.PUBLIC_SIGNUP_ENDPOINT || '';
         try {
           const res = await fetch(endpoint, {
             method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+              name,
               work_email: email,
-              company: company || name,
-              target_markets: ['CONTACT_INQUIRY'],
-              categories: [topic],
-              min_value: 'N/A',
-              min_lead_time: 'N/A',
-              keywords: `[${name}] ${message}`.slice(0, 500),
-              source_page: window.location.pathname || '/contact/',
+              company,
+              topic,
+              message,
               website: hp,
             }),
           });
