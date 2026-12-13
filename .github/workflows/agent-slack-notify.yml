@@ -3,8 +3,10 @@ name: Sluxia Agent Ops Slack Notifications
 on:
   pull_request:
     types: [opened, reopened, closed]
+  pull_request_review:
+    types: [submitted]
   issues:
-    types: [opened, labeled]
+    types: [opened, assigned, labeled, closed]
   workflow_dispatch:
     inputs:
       channel:
@@ -26,83 +28,173 @@ on:
         required: false
         default: "Sluxia Agent Ops"
         type: string
+      thread_ts:
+        description: "Optional Slack thread_ts to reply inside an existing thread"
+        required: false
+        default: ""
+        type: string
+      reply_broadcast:
+        description: "Also broadcast threaded reply to channel"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
+  issues: write
+  pull-requests: write
 
 jobs:
   notify:
     runs-on: ubuntu-latest
     steps:
-      - name: Post notification to Slack
+      - name: Post notification & threaded status updates to Slack
         env:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CH_TASKS: ${{ secrets.SLACK_CH_TASKS }}
           SLACK_CH_REVIEWS: ${{ secrets.SLACK_CH_REVIEWS }}
           SLACK_CH_OPS: ${{ secrets.SLACK_CH_OPS }}
           SLACK_CH_FOUNDER_GATES: ${{ secrets.SLACK_CH_FOUNDER_GATES }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_ACTION: ${{ github.event.action }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
-          PR_MERGED: ${{ github.event.pull_request.merged }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          ISSUE_URL: ${{ github.event.issue.html_url }}
-          ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
-          INPUT_CHANNEL: ${{ github.event.inputs.channel }}
-          INPUT_MESSAGE: ${{ github.event.inputs.message }}
-          INPUT_USERNAME: ${{ github.event.inputs.username }}
         run: |
           python3 - <<'PY'
           import json
           import os
+          import re
           import sys
+          import urllib.error
           import urllib.request
 
-          token = os.environ.get("SLACK_BOT_TOKEN", "").strip()
-          if not token:
+          SLACK_TOKEN = os.environ.get("SLACK_BOT_TOKEN", "").strip()
+          if not SLACK_TOKEN:
               print("SLACK_BOT_TOKEN not set; skipping Slack notification.")
               sys.exit(0)
 
-          channels = {
+          GH_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
+          REPO = os.environ.get("GITHUB_REPOSITORY", "").strip()
+          EVENT_NAME = os.environ.get("EVENT_NAME", "")
+          EVENT_ACTION = os.environ.get("EVENT_ACTION", "")
+          EVENT_PATH = os.environ.get("GITHUB_EVENT_PATH", "")
+          EVENT = json.load(open(EVENT_PATH, encoding="utf-8")) if EVENT_PATH and os.path.exists(EVENT_PATH) else {}
+
+          CHANNELS = {
               "tasks": os.environ.get("SLACK_CH_TASKS", "").strip(),
               "reviews": os.environ.get("SLACK_CH_REVIEWS", "").strip(),
               "ops": os.environ.get("SLACK_CH_OPS", "").strip(),
               "founder-gates": os.environ.get("SLACK_CH_FOUNDER_GATES", "").strip(),
           }
 
-          event = os.environ.get("EVENT_NAME", "")
-          action = os.environ.get("EVENT_ACTION", "")
-          target_key = None
-          text = None
-          username = "Sluxia Agent Ops"
+          MARKER_RE = re.compile(r"<!--\s*slack-thread:([A-Z0-9]+):([0-9.]+)\s*-->")
+          LINKED_ISSUE_RE = re.compile(r"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s+#(\d+)", re.IGNORECASE)
 
-          if event == "workflow_dispatch":
-              target_key = os.environ.get("INPUT_CHANNEL", "ops")
-              text = os.environ.get("INPUT_MESSAGE", "").strip()
-              username = os.environ.get("INPUT_USERNAME", "Sluxia Agent Ops").strip() or "Sluxia Agent Ops"
-          elif event == "pull_request":
-              pr_num = os.environ.get("PR_NUMBER", "")
-              pr_title = os.environ.get("PR_TITLE", "")
-              pr_url = os.environ.get("PR_URL", "")
-              pr_branch = os.environ.get("PR_BRANCH", "")
-              pr_merged = os.environ.get("PR_MERGED", "").lower() == "true"
-              if action in {"opened", "reopened"}:
-                  target_key = "reviews"
-                  username = "agent-pr-submit"
-                  text = f"🔎 *PR #{pr_num}* ready for `@mgr-reviewer`: *{pr_title}*\nBranch: `{pr_branch}`\n{pr_url}"
-              elif action == "closed" and pr_merged:
-                  target_key = "ops"
-                  username = "mgr-reviewer"
-                  text = f"✅ *PR #{pr_num} merged to `main`*: *{pr_title}*\n{pr_url}"
-          elif event == "issues":
-              num = os.environ.get("ISSUE_NUMBER", "")
-              title = os.environ.get("ISSUE_TITLE", "")
-              url = os.environ.get("ISSUE_URL", "")
-              labels = os.environ.get("ISSUE_LABELS", "").lower()
+          def post_slack(channel_id, text, username="Sluxia Agent Ops", thread_ts=None, reply_broadcast=False):
+              if not channel_id or not text:
+                  return None
+              payload = {"channel": channel_id, "text": text, "username": username}
+              if thread_ts:
+                  payload["thread_ts"] = thread_ts
+                  if reply_broadcast:
+                      payload["reply_broadcast"] = True
+              req = urllib.request.Request(
+                  "https://slack.com/api/chat.postMessage",
+                  data=json.dumps(payload).encode("utf-8"),
+                  headers={
+                      "Authorization": f"Bearer {SLACK_TOKEN}",
+                      "Content-Type": "application/json; charset=utf-8",
+                  },
+                  method="POST",
+              )
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  body = json.loads(resp.read().decode("utf-8"))
+                  if not body.get("ok"):
+                      print(f"Slack API error: {body}", file=sys.stderr)
+                      return None
+                  ts = body.get("ts")
+                  mode = f"thread_ts={thread_ts}" if thread_ts else "top-level"
+                  print(f"Posted to {channel_id} ({mode}) ts={ts}")
+                  return ts
+
+          def gh_request(method, path, data=None):
+              if not GH_TOKEN or not REPO:
+                  return None
+              url = f"https://api.github.com/repos/{REPO}/{path.lstrip('/')}"
+              raw = json.dumps(data).encode("utf-8") if data is not None else None
+              req = urllib.request.Request(
+                  url,
+                  data=raw,
+                  headers={
+                      "Authorization": f"Bearer {GH_TOKEN}",
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                  },
+                  method=method,
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      return json.loads(resp.read().decode("utf-8"))
+              except urllib.error.HTTPError as exc:
+                  print(f"GitHub API {method} {path} failed: HTTP {exc.code}", file=sys.stderr)
+                  return None
+
+          def extract_marker(body):
+              m = MARKER_RE.search(body or "")
+              return (m.group(1), m.group(2)) if m else None
+
+          def get_issue_marker(number):
+              item = gh_request("GET", f"issues/{number}")
+              if not item:
+                  return None
+              return extract_marker(item.get("body") or "")
+
+          def save_issue_marker(number, channel_id, ts):
+              if not channel_id or not ts:
+                  return
+              item = gh_request("GET", f"issues/{number}")
+              if not item:
+                  return
+              body = item.get("body") or ""
+              if MARKER_RE.search(body):
+                  return
+              marker = f"<!-- slack-thread:{channel_id}:{ts} -->"
+              new_body = f"{body.rstrip()}\n\n{marker}" if body.strip() else marker
+              gh_request("PATCH", f"issues/{number}", {"body": new_body})
+
+          def find_linked_issues(pr_body):
+              seen = []
+              for m in LINKED_ISSUE_RE.finditer(pr_body or ""):
+                  num = int(m.group(1))
+                  if num not in seen:
+                      seen.append(num)
+              return seen
+
+          def first_line(text, max_len=220):
+              cleaned = " ".join((text or "").strip().splitlines()[:1]).strip()
+              return cleaned[:max_len] + ("…" if len(cleaned) > max_len else "")
+
+          # 1. Manual workflow_dispatch (supports replying into a specific thread_ts)
+          if EVENT_NAME == "workflow_dispatch":
+              inputs = EVENT.get("inputs") or {}
+              ch = CHANNELS.get(inputs.get("channel", "ops"), "")
+              msg = (inputs.get("message") or "").strip()
+              user = (inputs.get("username") or "Sluxia Agent Ops").strip() or "Sluxia Agent Ops"
+              thread_ts = (inputs.get("thread_ts") or "").strip() or None
+              broadcast = str(inputs.get("reply_broadcast", "")).lower() == "true"
+              post_slack(ch, msg, username=user, thread_ts=thread_ts, reply_broadcast=broadcast)
+              sys.exit(0)
+
+          # 2. Issues lifecycle (opened -> top-level + save marker; assigned/closed -> reply in-thread)
+          if EVENT_NAME == "issues":
+              issue = EVENT.get("issue") or {}
+              num = issue.get("number")
+              title = issue.get("title") or ""
+              url = issue.get("html_url") or ""
+              body = issue.get("body") or ""
+              labels = ",".join(lbl.get("name", "").lower() for lbl in (issue.get("labels") or []))
+              assignees = [f"@{a.get('login')}" for a in (issue.get("assignees") or []) if a.get("login")]
+              assignee_str = f" · Assigned to {', '.join(assignees)}" if assignees else ""
               upper_title = title.upper()
               is_gate = (
                   "[PAYMENT]" in upper_title
@@ -111,38 +203,154 @@ jobs:
                   or "recruitment" in labels
                   or "founder-gate" in labels
               )
-              if is_gate:
-                  target_key = "founder-gates"
-                  username = "mgr-reviewer"
-                  text = f"🚨 *FOUNDER GATE — Issue #{num}*: *{title}*\n{url}"
-              elif action == "opened":
-                  target_key = "tasks"
-                  username = "Coordinator"
-                  text = f"📋 *New Task Issue #{num}*: *{title}*\n{url}"
 
-          if not target_key or not text:
-              print(f"No Slack notification needed for event={event} action={action}.")
+              if EVENT_ACTION == "opened":
+                  target_key = "founder-gates" if is_gate else "tasks"
+                  username = "mgr-reviewer" if is_gate else "Coordinator"
+                  prefix = "🚨 *FOUNDER GATE — Issue" if is_gate else "📋 *New Task Issue"
+                  text = f"{prefix} #{num}*: *{title}*{assignee_str}\n{url}"
+                  ch = CHANNELS.get(target_key, "")
+                  ts = post_slack(ch, text, username=username)
+                  save_issue_marker(num, ch, ts)
+              elif EVENT_ACTION == "labeled" and is_gate:
+                  marker = extract_marker(body) or get_issue_marker(num)
+                  if not marker:
+                      ch = CHANNELS.get("founder-gates", "")
+                      ts = post_slack(ch, f"🚨 *FOUNDER GATE — Issue #{num}*: *{title}*\n{url}", username="mgr-reviewer")
+                      save_issue_marker(num, ch, ts)
+              elif EVENT_ACTION == "assigned":
+                  assignee = (EVENT.get("assignee") or {}).get("login")
+                  marker = extract_marker(body) or get_issue_marker(num)
+                  if marker and assignee:
+                      post_slack(
+                          marker[0],
+                          f"👤 *Assigned* to `@{assignee}` — status updates will be posted in this thread.",
+                          username="Coordinator",
+                          thread_ts=marker[1],
+                      )
+              elif EVENT_ACTION == "closed":
+                  marker = extract_marker(body) or get_issue_marker(num)
+                  actor = (EVENT.get("sender") or {}).get("login", "team")
+                  if marker:
+                      post_slack(
+                          marker[0],
+                          f"✅ *Completed & Closed* by `@{actor}` — {url}",
+                          username="mgr-reviewer",
+                          thread_ts=marker[1],
+                      )
               sys.exit(0)
 
-          channel_id = channels.get(target_key, "")
-          if not channel_id:
-              print(f"Channel ID missing for {target_key}; skipping.")
+          # 3. Pull Request lifecycle (opened/reopened/closed -> thread on PR & linked Issues)
+          if EVENT_NAME == "pull_request":
+              pr = EVENT.get("pull_request") or {}
+              pr_num = pr.get("number")
+              pr_title = pr.get("title") or ""
+              pr_url = pr.get("html_url") or ""
+              pr_body = pr.get("body") or ""
+              pr_branch = (pr.get("head") or {}).get("ref") or ""
+              pr_author = (pr.get("user") or {}).get("login") or "agent"
+              pr_merged = bool(pr.get("merged"))
+              linked_issues = find_linked_issues(pr_body)
+
+              if EVENT_ACTION in {"opened", "reopened"}:
+                  marker = extract_marker(pr_body) or get_issue_marker(pr_num)
+                  if marker:
+                      post_slack(
+                          marker[0],
+                          f"🔄 *PR #{pr_num} reopened* by `@{pr_author}` — ready for re-review.\n{pr_url}",
+                          username="agent-pr-submit",
+                          thread_ts=marker[1],
+                      )
+                  else:
+                      ch = CHANNELS.get("reviews", "")
+                      ts = post_slack(
+                          ch,
+                          f"🔎 *PR #{pr_num}* ready for `@mgr-reviewer`: *{pr_title}*\nAuthor: `@{pr_author}` · Branch: `{pr_branch}`\n{pr_url}",
+                          username="agent-pr-submit",
+                      )
+                      save_issue_marker(pr_num, ch, ts)
+                  for issue_num in linked_issues:
+                      imarker = get_issue_marker(issue_num)
+                      if imarker:
+                          post_slack(
+                              imarker[0],
+                              f"🔨 *PR #{pr_num} opened* by `@{pr_author}` and submitted for review: *{pr_title}*\n{pr_url}",
+                              username="agent-pr-submit",
+                              thread_ts=imarker[1],
+                          )
+              elif EVENT_ACTION == "closed":
+                  pr_marker = extract_marker(pr_body) or get_issue_marker(pr_num)
+                  if pr_merged:
+                      post_slack(
+                          CHANNELS.get("ops", ""),
+                          f"✅ *PR #{pr_num} merged to `main`*: *{pr_title}*\n{pr_url}",
+                          username="mgr-reviewer",
+                      )
+                      if pr_marker:
+                          post_slack(
+                              pr_marker[0],
+                              f"🚀 *Merged to `main` & Done* — {pr_url}",
+                              username="mgr-reviewer",
+                              thread_ts=pr_marker[1],
+                          )
+                      for issue_num in linked_issues:
+                          imarker = get_issue_marker(issue_num)
+                          if imarker:
+                              post_slack(
+                                  imarker[0],
+                                  f"🚀 *Done & Merged* via PR #{pr_num} (`{pr_title}`)\n{pr_url}",
+                                  username="mgr-reviewer",
+                                  thread_ts=imarker[1],
+                              )
+                  else:
+                      if pr_marker:
+                          post_slack(
+                              pr_marker[0],
+                              f"🚫 *PR #{pr_num} closed without merge* — {pr_url}",
+                              username="mgr-reviewer",
+                              thread_ts=pr_marker[1],
+                          )
+                      for issue_num in linked_issues:
+                          imarker = get_issue_marker(issue_num)
+                          if imarker:
+                              post_slack(
+                                  imarker[0],
+                                  f"🚫 *PR #{pr_num} closed without merge* — {pr_url}",
+                                  username="mgr-reviewer",
+                                  thread_ts=imarker[1],
+                              )
               sys.exit(0)
 
-          payload = {"channel": channel_id, "text": text, "username": username}
-          req = urllib.request.Request(
-              "https://slack.com/api/chat.postMessage",
-              data=json.dumps(payload).encode("utf-8"),
-              headers={
-                  "Authorization": f"Bearer {token}",
-                  "Content-Type": "application/json; charset=utf-8",
-              },
-              method="POST",
-          )
-          with urllib.request.urlopen(req, timeout=15) as resp:
-              body = json.loads(resp.read().decode("utf-8"))
-              if not body.get("ok"):
-                  print(f"Slack API error: {body}", file=sys.stderr)
-                  sys.exit(1)
-              print(f"Posted to #{target_key} ({channel_id}) ts={body.get('ts')}")
+          # 4. Pull Request Reviews (approved / changes_requested / commented -> reply in-thread)
+          if EVENT_NAME == "pull_request_review" and EVENT_ACTION == "submitted":
+              pr = EVENT.get("pull_request") or {}
+              review = EVENT.get("review") or {}
+              pr_num = pr.get("number")
+              pr_url = pr.get("html_url") or ""
+              pr_body = pr.get("body") or ""
+              reviewer = (review.get("user") or {}).get("login") or "mgr-reviewer"
+              state = (review.get("state") or "").lower()
+              note = first_line(review.get("body") or "")
+              linked_issues = find_linked_issues(pr_body)
+
+              if state == "approved":
+                  badge = "✅ *Approved*"
+              elif state == "changes_requested":
+                  badge = "🔁 *Changes Requested*"
+              else:
+                  badge = "💬 *Review Comment*"
+
+              msg = f"{badge} by `@{reviewer}` on PR #{pr_num}"
+              if note:
+                  msg += f": _{note}_"
+              msg += f"\n{pr_url}"
+
+              pr_marker = extract_marker(pr_body) or get_issue_marker(pr_num)
+              if pr_marker:
+                  post_slack(pr_marker[0], msg, username="mgr-reviewer", thread_ts=pr_marker[1])
+
+              for issue_num in linked_issues:
+                  imarker = get_issue_marker(issue_num)
+                  if imarker:
+                      post_slack(imarker[0], msg, username="mgr-reviewer", thread_ts=imarker[1])
           PY
