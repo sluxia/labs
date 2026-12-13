@@ -1,43 +1,76 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import TenderCard from '../components/TenderCard.astro';
-import { formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../lib/tenders.js';
+import { countryFlag, formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../lib/tenders.js';
 
 const manifest = loadManifest();
 const tenders = loadActiveTenders();
 const publicPreview = tenders.slice(0, 12);
 const categories = Object.entries(manifest.counts_by_category || {});
 const regions = Object.entries(manifest.counts_by_region || {});
+
+const countryMap = new Map();
+for (const t of publicPreview) {
+  const code = (t.country_code || '').toUpperCase();
+  if (!code) continue;
+  const cur = countryMap.get(code) || { code, name: t.country_name || code, count: 0 };
+  cur.count += 1;
+  countryMap.set(code, cur);
+}
+const countries = [...countryMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 ---
 <Layout
   title="Tender Sniper: Open EU & UK Public IT Tenders"
   description="Browse curated open European and UK public-sector software, cloud, and AI tenders, or subscribe for daily matched Go/No-Go briefs and Pro MCP access."
 >
-  <section style="margin-bottom: 24px;">
+  <section style="margin-bottom: 12px;">
     <h1>Open EU &amp; UK public IT tenders, curated daily</h1>
-    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+    <p id="resultSummary" style="color: var(--ink-muted); margin-bottom: 18px;">
       Showing {publicPreview.length} featured contracts out of {manifest.total_active} active software, cloud, and AI opportunities indexed on <span style="white-space: nowrap;">{manifest.generated_at.slice(0, 10)}</span>.
     </p>
 
-    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
-      <div class="segmented" role="navigation" aria-label="Filter by region">
-        <a href={withBase('/')} aria-current="page">All ({manifest.total_active})</a>
-        {regions.map(([reg, count]) => (
-          <a href={withBase(`/region/${reg}/`)}>{reg.toUpperCase()} ({count})</a>
-        ))}
-      </div>
-      <a class="btn-primary" href="#access">Unlock full feed &amp; MCP</a>
-    </div>
+    <div class="filter-bar" role="search" aria-label="Filter open tenders">
+      <input
+        id="searchBox"
+        class="filter-search"
+        type="search"
+        placeholder="Search buyer, country, or keyword..."
+        aria-label="Search tenders"
+      />
+      <div class="filter-selects">
+        <select id="countrySelect" class="filter-select" aria-label="Filter by country or region">
+          <option value="ALL">All countries ({publicPreview.length})</option>
+          <optgroup label="Regions">
+            {regions.map(([reg, count]) => (
+              <option value={`region:${reg}`}>
+                {countryFlag(reg === 'uk' ? 'GB' : reg === 'us' ? 'US' : 'EU')} {reg.toUpperCase()} ({count})
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Countries">
+            {countries.map((c) => (
+              <option value={`country:${c.code}`}>
+                {countryFlag(c.code)} {c.name} ({c.count})
+              </option>
+            ))}
+          </optgroup>
+        </select>
 
-    <div class="tab-strip" role="navigation" aria-label="Filter by category">
-      {categories.map(([cat, count]) => (
-        <a href={withBase(`/category/${cat}/`)}>{formatCategoryLabel(cat)} ({count})</a>
-      ))}
+        <select id="categorySelect" class="filter-select" aria-label="Filter by category">
+          <option value="ALL">All categories</option>
+          {categories.map(([cat, count]) => (
+            <option value={cat}>{formatCategoryLabel(cat)} ({count})</option>
+          ))}
+        </select>
+      </div>
     </div>
   </section>
 
-  <section aria-label="Featured open tenders" class="ledger" style="margin-bottom: 48px;">
+  <section id="ledgerList" aria-label="Featured open tenders" class="ledger" style="margin-bottom: 48px;">
     {publicPreview.map((t) => <TenderCard tender={t} />)}
+    <div id="emptyState" class="sheet" style="display: none; margin-top: 20px; color: var(--ink-muted);">
+      No featured tenders match those filters. Try clearing your search or selecting another country or category.
+    </div>
   </section>
 
   <section id="access" class="sheet">
@@ -52,4 +85,45 @@ const regions = Object.entries(manifest.counts_by_region || {});
       Request Pro access
     </a>
   </section>
+
+  <script is:inline>
+    (function () {
+      const searchBox = document.getElementById('searchBox');
+      const countrySelect = document.getElementById('countrySelect');
+      const categorySelect = document.getElementById('categorySelect');
+      const rows = Array.from(document.querySelectorAll('#ledgerList .ledger-row'));
+      const emptyState = document.getElementById('emptyState');
+
+      function applyFilters() {
+        const q = (searchBox?.value || '').trim().toLowerCase();
+        const loc = countrySelect?.value || 'ALL';
+        const cat = categorySelect?.value || 'ALL';
+        let visible = 0;
+
+        rows.forEach((row) => {
+          const rRegion = row.getAttribute('data-region') || '';
+          const rCountry = row.getAttribute('data-country') || '';
+          const rCats = (row.getAttribute('data-categories') || '').split(',').filter(Boolean);
+          const rSearch = row.getAttribute('data-search') || '';
+
+          let matchLoc = true;
+          if (loc.startsWith('region:')) matchLoc = rRegion === loc.slice(7);
+          else if (loc.startsWith('country:')) matchLoc = rCountry === loc.slice(8);
+
+          const matchCat = cat === 'ALL' || rCats.includes(cat);
+          const matchQ = !q || rSearch.includes(q);
+
+          const show = matchLoc && matchCat && matchQ;
+          row.style.display = show ? '' : 'none';
+          if (show) visible += 1;
+        });
+
+        if (emptyState) emptyState.style.display = visible === 0 ? '' : 'none';
+      }
+
+      searchBox?.addEventListener('input', applyFilters);
+      countrySelect?.addEventListener('change', applyFilters);
+      categorySelect?.addEventListener('change', applyFilters);
+    })();
+  </script>
 </Layout>

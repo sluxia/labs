@@ -1,21 +1,30 @@
 ---
-import { formatBudget, formatCategoryLabel, withBase } from '../lib/tenders.js';
+import { countryFlag, formatBudget, formatCategoryLabel, withBase } from '../lib/tenders.js';
 
 const { tender } = Astro.props;
 const budgetText = formatBudget(tender.budget);
 const isGo = tender.verdict === 'STRONG_GO';
-const catsText = (tender.taxonomy?.categories || []).map(formatCategoryLabel).join(', ');
+const cats = tender.taxonomy?.categories || [];
+const catsText = cats.map(formatCategoryLabel).join(', ');
+const flag = countryFlag(tender.country_code || tender.region);
 const cleanSummary =
   tender.summary.length > 200
     ? `${tender.summary.slice(0, 200).replace(/\s+\S*$/, '')}…`
     : tender.summary;
+const searchBlob = `${tender.title} ${tender.buyer.name} ${tender.country_name} ${tender.country_code} ${tender.region} ${catsText} ${cleanSummary}`.toLowerCase();
 ---
-<article class="ledger-row">
+<article
+  class="ledger-row"
+  data-region={tender.region.toLowerCase()}
+  data-country={(tender.country_code || '').toUpperCase()}
+  data-categories={cats.join(',')}
+  data-search={searchBlob}
+>
   <div>
     <div class={`ledger-score ${isGo ? 'score-go' : 'score-review'}`}>
       {isGo ? 'High fit' : 'Review'}
     </div>
-    <div class="ledger-meta">{tender.region} · {tender.country_code}</div>
+    <div class="ledger-meta">{flag ? `${flag} ` : ''}{tender.region} · {tender.country_code}</div>
   </div>
 
   <div>
@@ -26,7 +35,7 @@ const cleanSummary =
       {tender.buyer.name} · {tender.country_name}
     </p>
     <p class="ledger-summary">{cleanSummary}</p>
-    <div class="ledger-meta">{catsText}</div>
+    <div class="ledger-cats">{catsText}</div>
   </div>
 
   <div class="ledger-right">

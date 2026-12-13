@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
-import { loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
+import { countryFlag, formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
 
 export function getStaticPaths() {
   const tenders = loadActiveTenders();
@@ -18,24 +18,48 @@ export function getStaticPaths() {
 const { region, tenders, totalInRegion } = Astro.props;
 const manifest = loadManifest();
 const regions = Object.entries(manifest.counts_by_region || {});
+const categories = Object.entries(manifest.counts_by_category || {});
 const label = region.toUpperCase();
 ---
 <Layout
   title={`${label} Open Public IT Tenders | Tender Sniper`}
   description={`Browse active ${label} public procurement IT, software, and AI contracts with deadlines and budgets.`}
 >
-  <section style="margin-bottom: 24px;">
-    <h1>{label} open public IT tenders</h1>
+  <section style="margin-bottom: 12px;">
+    <h1>{countryFlag(region === 'uk' ? 'GB' : region === 'us' ? 'US' : 'EU')} {label} open public IT tenders</h1>
     <p style="color: var(--ink-muted); margin-bottom: 18px;">
       {totalInRegion} active contracts tracked in {label}. Subscribe for daily filtered alerts and full Go/No-Go briefs.
     </p>
-    <div class="segmented" role="navigation" aria-label="Filter by region">
-      <a href={withBase('/')}>All ({manifest.total_active})</a>
-      {regions.map(([reg, count]) => (
-        <a href={withBase(`/region/${reg}/`)} aria-current={reg === region ? 'page' : undefined}>
-          {reg.toUpperCase()} ({count})
-        </a>
-      ))}
+    <div class="filter-bar" role="search" aria-label="Filter region tenders">
+      <input
+        id="searchBox"
+        class="filter-search"
+        type="search"
+        placeholder={`Search ${label} buyer, country, or keyword...`}
+        aria-label="Search tenders"
+      />
+      <div class="filter-selects">
+        <select
+          id="regionNav"
+          class="filter-select"
+          aria-label="Switch region"
+          onchange="if (this.value) window.location.href = this.value"
+        >
+          <option value={withBase('/')}>All regions ({manifest.total_active})</option>
+          {regions.map(([reg, count]) => (
+            <option value={withBase(`/region/${reg}/`)} selected={reg === region}>
+              {countryFlag(reg === 'uk' ? 'GB' : reg === 'us' ? 'US' : 'EU')} {reg.toUpperCase()} ({count})
+            </option>
+          ))}
+        </select>
+
+        <select id="categorySelect" class="filter-select" aria-label="Filter by category">
+          <option value="ALL">All categories</option>
+          {categories.map(([cat, count]) => (
+            <option value={cat}>{formatCategoryLabel(cat)} ({count})</option>
+          ))}
+        </select>
+      </div>
     </div>
   </section>
 
@@ -44,8 +68,28 @@ const label = region.toUpperCase();
       {label} federal coverage is rolling out next. <a href={withBase('/#access')}>Request early access</a> to be notified when {label} alerts go live.
     </div>
   ) : (
-    <section class="ledger">
+    <section id="ledgerList" class="ledger">
       {tenders.map((t) => <TenderCard tender={t} />)}
     </section>
   )}
+
+  <script is:inline>
+    (function () {
+      const searchBox = document.getElementById('searchBox');
+      const categorySelect = document.getElementById('categorySelect');
+      const rows = Array.from(document.querySelectorAll('#ledgerList .ledger-row'));
+      function applyFilters() {
+        const q = (searchBox?.value || '').trim().toLowerCase();
+        const cat = categorySelect?.value || 'ALL';
+        rows.forEach((row) => {
+          const rCats = (row.getAttribute('data-categories') || '').split(',').filter(Boolean);
+          const rSearch = row.getAttribute('data-search') || '';
+          const show = (cat === 'ALL' || rCats.includes(cat)) && (!q || rSearch.includes(q));
+          row.style.display = show ? '' : 'none';
+        });
+      }
+      searchBox?.addEventListener('input', applyFilters);
+      categorySelect?.addEventListener('change', applyFilters);
+    })();
+  </script>
 </Layout>
