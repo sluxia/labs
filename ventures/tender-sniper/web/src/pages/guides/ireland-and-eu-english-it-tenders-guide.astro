@@ -1,0 +1,105 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TenderCard from '../../components/TenderCard.astro';
+import { PHASE_1_MARKETS, absUrl, loadActiveTenders } from '../../lib/discovery.js';
+import { filterTendersByMarket, withBase } from '../../lib/tenders.js';
+
+const all = loadActiveTenders();
+const ieMarket = PHASE_1_MARKETS.find((m) => m.slug === 'ie');
+const euMarket = PHASE_1_MARKETS.find((m) => m.slug === 'eu');
+const ieTenders = filterTendersByMarket(all, ieMarket);
+const euTenders = filterTendersByMarket(all, euMarket);
+const sampleTenders = [...ieTenders.slice(0, 2), ...euTenders.filter((t) => t.country_code !== 'IE').slice(0, 2)];
+
+const guideFaqs = [
+  {
+    q: 'Can UK, Irish, or international software agencies bid on English-language European IT tenders?',
+    a: 'Many European institutional bodies, multilateral agencies, Nordic and Benelux utilities, and Irish contracting authorities publish English-language tender documentation open to qualified international or EEA/GPA-eligible suppliers. Always verify the specific WTO GPA or entity-establishment clause in the official tender pack.',
+  },
+  {
+    q: 'What does MEAT mean in Irish and European IT procurement?',
+    a: 'MEAT stands for Most Economically Advantageous Tender, the standard evaluation method across Ireland and the European Union that scores technical quality, architecture, team experience, and delivery methodology alongside total lifecycle cost.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: 'Ireland and English-Language European IT Tenders: Agency Briefing Guide',
+    description:
+      'How software, cloud, data, cybersecurity, and AI consultancies qualify Irish public-sector tenders and English-language European institutional ICT contracts.',
+    author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    publisher: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    mainEntityOfPage: absUrl(Astro.site, '/guides/ireland-and-eu-english-it-tenders-guide/'),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: guideFaqs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  },
+];
+---
+<Layout
+  title="Ireland & English-Language EU IT Tenders Guide | Open IT Tenders"
+  description="Practical briefing guide for software, cloud, cybersecurity, and AI agencies evaluating Irish public tenders and English-language European ICT opportunities."
+  jsonLd={jsonLd}
+>
+  <article class="sheet">
+    <p style="font-size: var(--text-sm); margin: 0 0 14px;">
+      <a href={withBase('/guides/')}>Agency Guides</a> · <a href={withBase('/region/ie/')}>Ireland ({ieTenders.length})</a> · <a href={withBase('/region/eu/')}>EU English ({euTenders.length})</a>
+    </p>
+    <h1>Ireland and English-Language European IT Tenders: Agency Briefing Guide</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 24px;">
+      Ireland and English-language European contracting authorities publish high-value multi-year software, cloud, data platform, and cybersecurity tenders with clear technical scoring matrices and generous statutory submission timelines.
+    </p>
+
+    <h2>1. Irish central government, semi-state, university, and council tenders</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      In <a href={withBase('/region/ie/')}>Ireland</a>, ministries, county councils, universities, healthcare authorities, and commercial semi-state utilities regularly procure single-party and multi-party frameworks for custom application development, cloud hosting, data governance, enterprise AI pilots, and managed detection and response. Prior Information Notices also signal upcoming digital programmes months ahead of formal RFT release.
+    </p>
+
+    <h2>2. English-language European institutional and utility opportunities</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Across <a href={withBase('/region/eu/')}>English-language European listings</a>, EU agencies, multilateral research organizations, aviation and energy utilities, and internationally oriented buyers in the Netherlands, Nordics, Belgium, and Germany publish English notices for specialized SaaS platforms, cybersecurity tooling, data spaces, and enterprise architecture consulting.
+    </p>
+
+    <h2>3. ESPD self-declaration and proportional turnover rules</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      European and Irish above-threshold tenders streamline initial eligibility paperwork using the European Single Procurement Document (ESPD) self-declaration, requiring full documentary evidence primarily from the preferred bidder. Pay close attention to reference-project recency rules (typically three comparable deliveries within the past three to five years) and consortium reliance rules if teaming with a partner to satisfy turnover thresholds.
+    </p>
+
+    <h2>4. Ireland and EU (English) FAQ</h2>
+    <div style="display: flex; flex-direction: column; gap: 18px; margin-bottom: 28px;">
+      {guideFaqs.map((item) => (
+        <div style="padding-top: 14px; border-top: 1px solid var(--border);">
+          <h3 style="font-family: var(--font-serif); font-size: 1.1rem; margin: 0 0 6px;">{item.q}</h3>
+          <p style="margin: 0; color: var(--ink-muted); font-size: var(--text-sm);">{item.a}</p>
+        </div>
+      ))}
+    </div>
+
+    <div style="padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+        <a class="icon-btn" href={withBase('/region/ie/')}>Ireland IT tenders ({ieTenders.length})</a>
+        <a class="icon-btn" href={withBase('/region/eu/')}>EU (English) IT tenders ({euTenders.length})</a>
+      </div>
+      <a class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+    </div>
+  </article>
+
+  {sampleTenders.length > 0 && (
+    <section class="ledger-section" style="margin-top: 36px;">
+      <h2 style="font-family: var(--font-serif); font-size: 1.35rem; margin: 0 0 14px;">
+        Active Ireland &amp; EU (English) IT Tenders Open Today
+      </h2>
+      <div class="ledger">
+        {sampleTenders.map((tender) => <TenderCard tender={tender} />)}
+      </div>
+    </section>
+  )}
+</Layout>

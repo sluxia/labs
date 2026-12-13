@@ -1,0 +1,226 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { withBase } from '../lib/tenders.js';
+
+const BRAND_NAME = 'Open IT Tenders';
+const SUPPORT_EMAIL = 'support@openittenders.com';
+const signupEndpoint = import.meta.env.PUBLIC_SIGNUP_ENDPOINT || '';
+---
+<Layout
+  title={`Contact | ${BRAND_NAME}`}
+  description={`Get in touch with ${BRAND_NAME} for trial questions, custom market coverage requests, billing help, or agency partnerships.`}
+>
+  <article class="sheet">
+    <h1>Contact {BRAND_NAME}</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 24px; max-width: 72ch;">
+      Questions about your 3-day matched trial, custom regional coverage, or team access? Send a note below or email our support desk at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. We reply within one working day.
+    </p>
+
+    <form id="contactForm" class="pref-form" data-endpoint={signupEndpoint} novalidate>
+      <div class="pref-hp" aria-hidden="true">
+        <label for="contactWebsite">Website</label>
+        <input id="contactWebsite" name="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <div class="pref-row-2">
+        <div class="pref-field">
+          <label class="pref-label" for="contactName">Your name <span class="pref-req" aria-hidden="true">*</span></label>
+          <input
+            id="contactName"
+            name="name"
+            type="text"
+            required
+            autocomplete="name"
+            placeholder="Alex Morgan"
+            class="pref-input"
+          />
+        </div>
+        <div class="pref-field">
+          <label class="pref-label" for="contactEmail">Work email <span class="pref-req" aria-hidden="true">*</span></label>
+          <input
+            id="contactEmail"
+            name="work_email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="you@agency.co.uk"
+            class="pref-input"
+          />
+        </div>
+      </div>
+
+      <div class="pref-row-2">
+        <div class="pref-field">
+          <label class="pref-label" for="contactCompany">Company or agency <span class="pref-opt">(optional)</span></label>
+          <input
+            id="contactCompany"
+            name="company"
+            type="text"
+            autocomplete="organization"
+            placeholder="Northstar Digital Ltd"
+            class="pref-input"
+          />
+        </div>
+        <div class="pref-field">
+          <label class="pref-label" for="contactTopic">Topic</label>
+          <select id="contactTopic" name="topic" class="filter-select pref-select">
+            <option value="General question">General question</option>
+            <option value="Trial or Pro subscription">Trial or Pro subscription</option>
+            <option value="Request a new market or portal">Request a new market or portal</option>
+            <option value="Report a notice issue">Report a notice issue</option>
+            <option value="Partnerships">Partnerships</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pref-field">
+        <label class="pref-label" for="contactMessage">Message <span class="pref-req" aria-hidden="true">*</span></label>
+        <textarea
+          id="contactMessage"
+          name="message"
+          rows="5"
+          required
+          maxlength="2000"
+          placeholder="Tell us what markets, capabilities, or questions you have."
+          class="pref-input"
+          style="height: auto; padding: 12px 13px; resize: vertical;"
+        ></textarea>
+      </div>
+
+      <div id="contactError" class="pref-error" role="alert" style="display: none;"></div>
+
+      <div class="pref-actions">
+        <button id="contactSubmit" type="submit" class="btn-primary pref-submit">
+          Send message
+        </button>
+        <span class="pref-footnote">Looking for daily matched alerts instead? <a href={withBase('/#access')}>Start your 3-day free trial</a>.</span>
+      </div>
+    </form>
+
+    <div id="contactSuccess" class="pref-success" role="status" aria-live="polite" style="display: none;">
+      <div class="pref-success-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="m9 12 2 2 4-4"></path>
+        </svg>
+        <h3>Message received</h3>
+      </div>
+      <p>
+        Thanks for reaching out. Someone from {BRAND_NAME} will reply to your work email within one working day.
+      </p>
+    </div>
+
+    <section aria-label="Department email directory" style="margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border);">
+      <h2 style="margin-top: 0;">Direct Department Contacts</h2>
+      <dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 14px 0 0;">
+        <div>
+          <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Support &amp; Trials</dt>
+          <dd style="margin: 4px 0 0; font-size: var(--text-sm); color: var(--ink-muted);"><a href="mailto:support@openittenders.com">support@openittenders.com</a></dd>
+        </div>
+        <div>
+          <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Editorial &amp; Coverage</dt>
+          <dd style="margin: 4px 0 0; font-size: var(--text-sm); color: var(--ink-muted);"><a href="mailto:editorial@openittenders.com">editorial@openittenders.com</a></dd>
+        </div>
+        <div>
+          <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Billing &amp; Subscriptions</dt>
+          <dd style="margin: 4px 0 0; font-size: var(--text-sm); color: var(--ink-muted);"><a href="mailto:billing@openittenders.com">billing@openittenders.com</a></dd>
+        </div>
+        <div>
+          <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Partnerships</dt>
+          <dd style="margin: 4px 0 0; font-size: var(--text-sm); color: var(--ink-muted);"><a href="mailto:peter@openittenders.com">peter@openittenders.com</a></dd>
+        </div>
+        <div>
+          <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Legal &amp; Enterprise DPA</dt>
+          <dd style="margin: 4px 0 0; font-size: var(--text-sm); color: var(--ink-muted);"><a href="mailto:legal@openittenders.com">legal@openittenders.com</a></dd>
+        </div>
+        <div>
+          <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Privacy &amp; Security</dt>
+          <dd style="margin: 4px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+            <a href="mailto:privacy@openittenders.com">privacy@openittenders.com</a> · <a href="mailto:security@openittenders.com">security@openittenders.com</a>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  </article>
+
+  <script is:inline>
+    (function () {
+      const form = document.getElementById('contactForm');
+      if (!form) return;
+
+      const submitBtn = document.getElementById('contactSubmit');
+      const errorBox = document.getElementById('contactError');
+      const successBox = document.getElementById('contactSuccess');
+
+      function showError(msg) {
+        if (!errorBox) return;
+        errorBox.textContent = msg;
+        errorBox.style.display = '';
+      }
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (errorBox) errorBox.style.display = 'none';
+
+        const name = (document.getElementById('contactName')?.value || '').trim();
+        const email = (document.getElementById('contactEmail')?.value || '').trim();
+        const company = (document.getElementById('contactCompany')?.value || '').trim();
+        const topic = (document.getElementById('contactTopic')?.value || 'General question').trim();
+        const message = (document.getElementById('contactMessage')?.value || '').trim();
+        const hp = (document.getElementById('contactWebsite')?.value || '').trim();
+
+        if (!name) {
+          showError('Please enter your name.');
+          return;
+        }
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showError('Please enter a valid work email address.');
+          return;
+        }
+        if (!message) {
+          showError('Please enter a short message.');
+          return;
+        }
+
+        const endpoint = (form.getAttribute('data-endpoint') || '').trim();
+        if (!endpoint) {
+          showError('Direct messaging is temporarily unavailable. Please email support@openittenders.com directly.');
+          return;
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Sending...';
+        }
+
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              work_email: email,
+              company: company || name,
+              target_markets: ['CONTACT_INQUIRY'],
+              categories: [topic],
+              min_value: 'N/A',
+              min_lead_time: 'N/A',
+              keywords: `[${name}] ${message}`.slice(0, 500),
+              source_page: window.location.pathname || '/contact/',
+              website: hp,
+            }),
+          });
+          if (!res.ok) throw new Error('Failed');
+          form.style.display = 'none';
+          if (successBox) successBox.style.display = '';
+        } catch {
+          showError('We could not send your message right now. Please email support@openittenders.com directly.');
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Send message';
+          }
+        }
+      });
+    })();
+  </script>
+</Layout>

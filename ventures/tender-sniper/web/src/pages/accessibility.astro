@@ -1,0 +1,60 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LegalNav from '../components/LegalNav.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="Accessibility Statement | Open IT Tenders"
+  description="WCAG 2.1 Level AA conformance target, keyboard and contrast standards, and accommodation contact for Open IT Tenders."
+>
+  <article class="sheet">
+    <h1>Accessibility Statement</h1>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 24px;">
+      Last updated: 13 December 2026
+    </p>
+
+    <h2>1. Our commitment</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Open IT Tenders is built for software, cloud, data, cybersecurity, and digital delivery teams, including agencies working under public-sector accessibility mandates across the United Kingdom, Ireland, the European Union, Australia, Canada, and the United States. We are committed to keeping openittenders.com clear, readable, and operable for everyone, regardless of assistive technology, input device, or visual preference.
+    </p>
+
+    <h2>2. Conformance standard</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      We design and test openittenders.com against the Web Content Accessibility Guidelines (WCAG) 2.1 Level AA, which underpins EN 301 549 in Europe, the UK public-sector accessibility framework, Section 508 in the United States, and the Accessibility for Ontarians with Disabilities Act (AODA) in Canada.
+    </p>
+
+    <h2>3. Built-in accessibility measures</h2>
+    <dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; padding: 18px 0; margin: 0 0 24px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">High-contrast dark and light themes</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Both our dark slate ground and warm editorial paper theme maintain high foreground-to-background contrast ratios with a persistent one-click theme toggle in the header.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Keyboard and screen-reader structure</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Pages use semantic landmarks, logical heading hierarchy, explicit form labels, live status regions on multi-step forms, and visible focus outlines across interactive controls.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Zoom-friendly responsive controls</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Layouts scale cleanly up to 200 percent browser zoom without horizontal clipping, mobile inputs enforce 16px minimum sizing, and carousels pause on hover or focus with manual step buttons.
+        </dd>
+      </div>
+    </dl>
+
+    <h2>4. Third-party contracting authority portals</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Each tender brief links to official procurement notices and tender packs hosted by external contracting authorities. While we structure and summarize key facts in accessible HTML on openittenders.com, we do not control the accessibility of external government e-tendering portals or downloadable third-party specification documents.
+    </p>
+
+    <h2>5. Feedback and alternative formats</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 0;">
+      If you encounter an accessibility barrier on openittenders.com or need a briefing or policy document provided in an alternative accessible format, email <a href="mailto:accessibility@openittenders.com">accessibility@openittenders.com</a> or write through our <a href={withBase('/contact/')}>Contact page</a>. We review every accessibility report promptly and aim to respond within 2 business days.
+    </p>
+
+    <LegalNav current="accessibility" />
+  </article>
+</Layout>

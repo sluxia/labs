@@ -1,0 +1,54 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LegalNav from '../components/LegalNav.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="Cookie & Storage Policy | Open IT Tenders"
+  description="How Open IT Tenders uses essential browser storage and cookies on openittenders.com."
+>
+  <article class="sheet">
+    <h1>Cookie and Storage Policy</h1>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 24px;">
+      Last updated: 13 December 2026
+    </p>
+
+    <h2>1. Zero advertising trackers</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Open IT Tenders does not load third-party advertising pixels, retargeting cookies, or cross-site behavioral tracking scripts on openittenders.com.
+    </p>
+
+    <h2>2. Essential local browser storage</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      We use standard browser local storage strictly to remember choices you explicitly make on the site:
+    </p>
+
+    <dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; padding: 18px 0; margin: 0 0 24px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Theme preference (ts-theme)</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Remembers whether you selected Dark mode or Light mode so pages render without flashing.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">On-page criteria matcher</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Stores your optional minimum deal size, lead time, and keyword filters in your own browser when filtering tenders without signing in.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Security and session cookies</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Strictly necessary network security cookies may be set at the edge to protect the site against automated abuse, alongside an authenticated session cookie when signed in.
+        </dd>
+      </div>
+    </dl>
+
+    <h2>3. Managing or clearing browser storage</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 0;">
+      You can clear saved criteria anytime using the Reset button inside the criteria bar on the homepage, or clear site data for openittenders.com through your browser's privacy settings. For more details on how we handle subscriber data, read our <a href={withBase('/privacy/')}>Privacy Policy</a> or email <a href="mailto:privacy@openittenders.com">privacy@openittenders.com</a>.
+    </p>
+
+    <LegalNav current="cookies" />
+  </article>
+</Layout>

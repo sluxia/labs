@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="oit-fd-title">
+  <title id="oit-fd-title">Open IT Tenders Favicon Dark</title>
+  <rect id="oit-fd-bg" width="64" height="64" rx="12" fill="#0B0F17"/>
+  <g transform="translate(7.68,13.76) scale(0.126667)">
+    <path id="oit-fd-ot" fill="#F3F4F6" fill-rule="evenodd" d="M 88 0 L 384 0 L 384 50 L 338 50 L 338 288 L 288 288 L 288 50 L 176 50 L 176 200 A 88 88 0 0 1 88 288 A 88 88 0 0 1 0 200 L 0 88 A 88 88 0 0 1 88 0 Z M 88 50 A 38 38 0 0 0 50 88 L 50 200 A 38 38 0 0 0 126 200 L 126 88 A 38 38 0 0 0 88 50 Z"/>
+    <rect id="oit-fd-i" x="212" y="88" width="46" height="200" fill="#2694BC"/>
+  </g>
+</svg>

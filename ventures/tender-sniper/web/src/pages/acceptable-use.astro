@@ -1,0 +1,38 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LegalNav from '../components/LegalNav.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="Acceptable Use Policy | Open IT Tenders"
+  description="Permitted internal bid-team use and prohibited automated scraping or redistribution rules for Open IT Tenders."
+>
+  <article class="sheet">
+    <h1>Acceptable Use Policy</h1>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 24px;">
+      Last updated: 13 December 2026
+    </p>
+
+    <h2>1. Purpose</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      This Acceptable Use Policy forms part of our <a href={withBase('/terms/')}>Terms of Service</a> and governs how visitors, trial participants, and Pro Plan subscribers access openittenders.com and use our daily tender digests.
+    </p>
+
+    <h2>2. Permitted business use</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      You may browse public listings, configure match preferences, forward matched tender summaries internally to colleagues within your own company or bid consortium for evaluating specific contract opportunities, and click through to official contracting authority portals to download tender packs and submit bids.
+    </p>
+
+    <h2>3. Prohibited activities</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      To keep openittenders.com fast, reliable, and sustainable for subscribing agencies, you may not run automated bulk crawlers, scrapers, or harvesting scripts to mirror our curated tender briefs, normalized metadata, or directory pages. You may not resell, sublicense, syndicate, or republish our subscriber email digests or structured qualification briefs in a competing directory, newsletter, lead list, or commercial database. You may not submit false work email addresses, abuse free-trial forms repeatedly for the same organization to bypass subscription billing, probe or disrupt site infrastructure, or interfere with other users' access.
+    </p>
+
+    <h2>4. Enforcement and reporting</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 0;">
+      We reserve the right to throttle abusive automated traffic and suspend or terminate accounts that violate this policy. If you believe an account was restricted in error or need custom enterprise licensing for multi-subsidiary distribution, contact <a href="mailto:legal@openittenders.com">legal@openittenders.com</a>.
+    </p>
+
+    <LegalNav current="acceptable-use" />
+  </article>
+</Layout>

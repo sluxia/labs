@@ -145,7 +145,7 @@ def fetch_readytech_au_portal(
                 continue
 
             haystack = f"{row['title']} {row['category_text']}"
-            is_it_unspsc = any(c.startswith(("43", "81")) for c in row["cpv_codes"])
+            is_it_unspsc = any(c.startswith(("4320", "4321", "4322", "4323", "8111", "8116")) for c in row["cpv_codes"])
             is_it_kw = bool(IT_KEYWORD_RE.search(haystack) or AU_IT_KEYWORD_RE.search(haystack))
             if not (is_it_unspsc or is_it_kw):
                 continue

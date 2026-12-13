@@ -1,0 +1,58 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LegalNav from '../components/LegalNav.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="Privacy Policy | Open IT Tenders"
+  description="How Open IT Tenders collects, uses, stores, and protects subscriber and visitor information across openittenders.com."
+>
+  <article class="sheet">
+    <h1>Privacy Policy</h1>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 24px;">
+      Last updated: 13 December 2026
+    </p>
+
+    <h2>1. Who we are</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Open IT Tenders operates openittenders.com, a daily procurement intelligence directory and matched briefing service for software, cloud, data, cybersecurity, and AI teams. For any privacy inquiry or data request, email <a href="mailto:privacy@openittenders.com">privacy@openittenders.com</a>.
+    </p>
+
+    <h2>2. Information we collect</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      When you request a 3-day free trial, subscribe to the Pro Plan, or contact us, we collect your work email address, company or agency name, your selected tender match preferences (target markets, focus capabilities, minimum deal value, minimum lead time, and keyword filters), and any message you send through our contact form. When you upgrade to a paid plan, our third-party payment processor handles your payment details directly. We never store full payment card numbers on our servers.
+    </p>
+
+    <h2>3. How we use your information</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      We use the information you provide strictly to filter open tenders against your stated preferences, send your daily or trial tender digests, reply to support or coverage requests, process subscription billing, and maintain service security. We do not sell, rent, or trade your personal information or match preferences to third parties or advertisers.
+    </p>
+
+    <h2>4. Local browser storage and cookies</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      When you browse openittenders.com without signing in, your color-theme selection and any temporary filter criteria you enter in the on-page matcher are stored locally in your own browser so your settings persist between page views. We do not run third-party advertising trackers or cross-site behavioral profiling. See our <a href={withBase('/cookies/')}>Cookie and Storage Policy</a> for details.
+    </p>
+
+    <h2>5. Service providers and international transfers</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      We use vetted infrastructure, transactional email, and payment processing providers strictly as data processors acting under our instructions to host the website, deliver daily email briefings, and manage subscriptions. Data may be processed in the United Kingdom, the European Economic Area, Canada, Australia, or the United States under standard contractual data-protection safeguards.
+    </p>
+
+    <h2>6. Data retention</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      We retain your work email and match preferences while your trial or subscription is active so we can deliver your matched feed. If you cancel or unsubscribe, you can request immediate deletion of your account and preference records at any time, subject only to minimal billing records required by tax and accounting law.
+    </p>
+
+    <h2>7. Your privacy rights</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Depending on your location (including under UK GDPR, EU GDPR, the Australian Privacy Act, and Canada's PIPEDA), you have the right to access, correct, export, restrict, or delete the personal data we hold about you, and to opt out of tender digest emails at any time using the unsubscribe link in any email or by contacting <a href="mailto:privacy@openittenders.com">privacy@openittenders.com</a>.
+    </p>
+
+    <h2>8. Public procurement records</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 0;">
+      Tender listings published on openittenders.com summarize official procurement notices released into the public domain by contracting authorities. Institutional buyer names and published notice links are presented strictly for B2B procurement reference. See our <a href={withBase('/gdpr/')}>GDPR and UK Data Protection Notice</a> and <a href={withBase('/california-privacy/')}>California and US State Privacy Notice</a> for regional statutory disclosures.
+    </p>
+
+    <LegalNav current="privacy" />
+  </article>
+</Layout>

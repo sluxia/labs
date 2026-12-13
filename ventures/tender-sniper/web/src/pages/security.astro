@@ -1,0 +1,55 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LegalNav from '../components/LegalNav.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="Security & Subprocessors | Open IT Tenders"
+  description="Transport security, payment protection, infrastructure subprocessor categories, and responsible disclosure for Open IT Tenders."
+>
+  <article class="sheet">
+    <h1>Security and Subprocessors</h1>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 24px;">
+      Last updated: 13 December 2026
+    </p>
+
+    <h2>1. Data minimization by design</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Open IT Tenders collects only the business contact and preference information needed to match and deliver IT procurement notices. We do not ingest your internal bid documents, proprietary pricing spreadsheets, client contracts, or customer databases.
+    </p>
+
+    <h2>2. Technical and organizational safeguards</h2>
+    <dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; padding: 18px 0; margin: 0 0 24px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Encryption in transit and at rest</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          All traffic across openittenders.com is encrypted via HTTPS/TLS, and subscriber preference records are stored on encrypted infrastructure with least-privilege administrative access.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">PCI-compliant payment handling</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Subscription checkout and card storage are handled exclusively by a PCI-DSS Level 1 certified payment processor. Raw payment card numbers never touch our servers.
+        </dd>
+      </div>
+      <div>
+        <dt style="font-size: var(--text-sm); font-weight: 700; color: var(--ink);">Credential and session protection</dt>
+        <dd style="margin: 6px 0 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Account passwords, when used, are salted and hashed using modern cryptographic key derivation, and authenticated sessions use HTTP-only, secure cookies.
+        </dd>
+      </div>
+    </dl>
+
+    <h2>3. Infrastructure subprocessor categories</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      To operate reliably across English-speaking markets, we engage vetted third-party subprocessors strictly across three functional categories: global edge hosting and storage (serving web pages and protecting against distributed denial-of-service traffic), transactional email delivery (sending daily matched tender digests and account verification emails), and subscription payment processing (handling Pro Plan checkout, invoicing, and self-serve cancellations). Each subprocessor is bound by written data-protection obligations consistent with our <a href={withBase('/gdpr/')}>GDPR and UK Data Protection Notice</a>. Enterprise customers conducting vendor security reviews may request our current named subprocessor schedule by emailing <a href="mailto:security@openittenders.com">security@openittenders.com</a>.
+    </p>
+
+    <h2>4. Incident response and vulnerability disclosure</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 0;">
+      In the event of a confirmed personal data breach affecting subscriber records, we notify affected customers and relevant supervisory authorities without undue delay in accordance with applicable law. Security researchers who identify a potential vulnerability on openittenders.com are invited to report it confidentially to <a href="mailto:security@openittenders.com">security@openittenders.com</a> with steps to reproduce so we can investigate and remediate promptly.
+    </p>
+
+    <LegalNav current="security" />
+  </article>
+</Layout>

@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  models: read
   pages: write
   id-token: write
 
@@ -44,6 +45,11 @@ jobs:
         env:
           SAM_API_KEY: ${{ secrets.SAM_API_KEY }}
           TENDER_SNIPER_PROXIES: ${{ secrets.TENDER_SNIPER_PROXIES }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          LLM_API_URL: ${{ secrets.LLM_API_URL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: |
           python3 ventures/tender-sniper/cli.py run \
             --days-back 60 \
@@ -73,9 +79,12 @@ jobs:
           try:
               rep = json.load(open("/tmp/ts_run_report.json"))
               ph = rep.get("portal_health") or {}
+              rf = rep.get("refiner") or {}
               dedup_merged = rep.get("duplicates_merged", 0)
+              vetoed = (rf.get("vetoed_deterministic") or 0) + (rf.get("vetoed_llm") or 0)
+              provider = rf.get("provider_used", "n/a")
               failed = [f["source"] for f in (ph.get("flagged") or []) if f.get("status") == "FAILED"]
-              summary += f" | dedup merged: {dedup_merged} | portals: {ph.get('healthy_portals', 0)}/{ph.get('total_portals', 0)} healthy"
+              summary += f" | dedup: {dedup_merged} | refiner({provider}): -{vetoed} non-IT | portals: {ph.get('healthy_portals', 0)}/{ph.get('total_portals', 0)} healthy"
               if failed:
                   summary += f" | FLAGGED FAILED: {', '.join(failed[:8])}"
           except Exception:
@@ -95,13 +104,31 @@ jobs:
           npm ci
           npm test
 
+      - name: Build & deploy production site to Cloudflare Pages (openittenders.com)
+        working-directory: ventures/tender-sniper/web
+        env:
+          ASTRO_SITE: "https://openittenders.com"
+          ASTRO_BASE: "/"
+          PUBLIC_SIGNUP_ENDPOINT: ${{ secrets.PUBLIC_SIGNUP_ENDPOINT }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            npm ci
+            npm run build
+            npx --yes wrangler@3 pages deploy dist --project-name=open-it-tenders --branch=main --commit-dirty=true
+          else
+            echo "Skipping Cloudflare Pages deploy (CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID not set)"
+          fi
+
       - name: Configure GitHub Pages
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Build Astro static SEO site
+      - name: Build Astro static SEO site (GitHub Pages staging)
         working-directory: ventures/tender-sniper/web
         env:
+          ASTRO_SITE: "https://sluxia.github.io"
           ASTRO_BASE: "/labs"
           PUBLIC_SIGNUP_ENDPOINT: ${{ secrets.PUBLIC_SIGNUP_ENDPOINT }}
         run: |
@@ -149,7 +176,7 @@ jobs:
           payload = {
               "channel": channel,
               "username": "Tender Sniper Sync",
-              "text": f"{emoji} *Daily Tender Sniper Sync ({status})*: {summary}\nLive site: {url}",
+              "text": f"{emoji} *Daily Open IT Tenders Sync ({status})*: {summary}\nProduction: https://openittenders.com | Staging: {url}",
           }
           req = urllib.request.Request(
               "https://slack.com/api/chat.postMessage",

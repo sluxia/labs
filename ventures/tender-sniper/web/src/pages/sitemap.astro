@@ -1,0 +1,104 @@
+---
+import Layout from '../layouts/Layout.astro';
+import {
+  AEO_GUIDES,
+  CATEGORY_SLUGS,
+  CORE_PAGES,
+  LEGAL_PAGES,
+  PHASE_1_MARKETS,
+  formatCategoryLabel,
+  loadActiveTenders,
+} from '../lib/discovery.js';
+import { filterTendersByMarket, withBase } from '../lib/tenders.js';
+
+const tenders = loadActiveTenders();
+---
+<Layout
+  title="HTML Sitemap | Open IT Tenders"
+  description="Complete directory of markets, IT capability categories, agency qualification guides, legal policies, and active open tenders on Open IT Tenders."
+>
+  <article class="sheet">
+    <h1>Sitemap</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 24px;">
+      Complete index of directories, qualification guides, legal policies, and active technology procurement briefs on openittenders.com. Machine-readable XML sitemaps are available at <a href={withBase('/sitemap-index.xml')}>/sitemap-index.xml</a> and <a href={withBase('/sitemap.xml')}>/sitemap.xml</a>.
+    </p>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; margin-bottom: 32px; padding-bottom: 28px; border-bottom: 1px solid var(--border);">
+      <div>
+        <h2 style="margin-top: 0;">Core Pages</h2>
+        <ul class="footer-list">
+          {CORE_PAGES.map((p) => (
+            <li><a href={withBase(p.href)}>{p.label}</a></li>
+          ))}
+        </ul>
+      </div>
+
+      <div>
+        <h2 style="margin-top: 0;">By Market</h2>
+        <ul class="footer-list">
+          {PHASE_1_MARKETS.map((m) => (
+            <li>
+              <a href={withBase(`/region/${m.slug}/`)}>
+                {m.fullName} IT Tenders ({filterTendersByMarket(tenders, m).length})
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div>
+        <h2 style="margin-top: 0;">By Capability</h2>
+        <ul class="footer-list">
+          {CATEGORY_SLUGS.map((cat) => (
+            <li>
+              <a href={withBase(`/category/${cat}/`)}>
+                {formatCategoryLabel(cat)} Tenders ({tenders.filter((t) => (t.taxonomy?.categories || []).includes(cat)).length})
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div>
+        <h2 style="margin-top: 0;">Legal &amp; Compliance</h2>
+        <ul class="footer-list">
+          {LEGAL_PAGES.map((l) => (
+            <li><a href={withBase(l.href)}>{l.label}</a></li>
+          ))}
+        </ul>
+      </div>
+    </div>
+
+    <h2>Agency Qualification Guides</h2>
+    <ul class="footer-list" style="margin-bottom: 32px; padding-bottom: 28px; border-bottom: 1px solid var(--border);">
+      {AEO_GUIDES.map((g) => (
+        <li><a href={withBase(g.href)}>{g.title}</a></li>
+      ))}
+    </ul>
+
+    <h2>Featured Active Open IT Tenders by Market</h2>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 16px;">
+      Showing five recent highlights per market. Use each regional directory above to browse and filter all {tenders.length} active notices.
+    </p>
+    {PHASE_1_MARKETS.map((m) => {
+      const marketTenders = filterTendersByMarket(tenders, m);
+      if (!marketTenders.length) return null;
+      const featured = marketTenders.slice(0, 5);
+      return (
+        <section style="margin-top: 22px;">
+          <h3 style="font-family: var(--font-serif); font-size: 1.15rem; margin: 0 0 10px;">
+            <a href={withBase(`/region/${m.slug}/`)}>{m.fullName} ({marketTenders.length} open)</a>
+          </h3>
+          <ul class="footer-list">
+            {featured.map((t) => (
+              <li>
+                <a href={withBase(`/tender/${t.slug}/`)}>{t.title}</a>
+                <span style="color: var(--ink-muted); font-size: var(--text-xs);"> · {t.buyer?.name}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    })}
+  </article>
+</Layout>

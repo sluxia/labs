@@ -1,0 +1,38 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LegalNav from '../components/LegalNav.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="Procurement Disclaimer | Open IT Tenders"
+  description="Official notice verification, deadline, and bid responsibility disclaimer for Open IT Tenders."
+>
+  <article class="sheet">
+    <h1>Procurement Disclaimer</h1>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 24px;">
+      Last updated: 13 December 2026
+    </p>
+
+    <h2>1. Independent publication</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Open IT Tenders is an independent commercial publisher of procurement intelligence. We are not affiliated with, endorsed by, or acting on behalf of any government department, public body, Crown agency, European institution, or private contracting authority whose notices are referenced on openittenders.com.
+    </p>
+
+    <h2>2. Always verify against the official source notice</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Every tender page and daily digest includes a direct link to the original notice published by the contracting authority. Contracting authorities frequently issue corrigenda, clarification answers, specification updates, budget revisions, and deadline extensions after initial publication. Before investing bid resources or submitting a proposal, your team must verify the complete tender pack, submission portal rules, time zone, and closing timestamp directly on the official source portal.
+    </p>
+
+    <h2>3. Currency conversions and budget estimates</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Where contracting authorities publish estimated contract values in GBP, EUR, CAD, AUD, or USD, any normalized comparison figures shown on openittenders.com use reference exchange rates for filtering convenience only. Many notices omit a published budget ceiling or state multi-supplier framework ceilings that do not guarantee minimum spend to any single supplier.
+    </p>
+
+    <h2>4. No legal or bid-advisory relationship</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 0;">
+      Structured tender briefs, eligibility summaries, and preference-matched rankings are provided as general business information to help software, cloud, data, cybersecurity, and AI teams triage opportunities faster. Nothing on openittenders.com or in our email briefings constitutes legal, procurement-law, tax, or financial advice. Read our full <a href={withBase('/terms/')}>Terms of Service</a> or contact <a href="mailto:editorial@openittenders.com">editorial@openittenders.com</a> if you spot an outdated or inaccurate listing.
+    </p>
+
+    <LegalNav current="disclaimer" />
+  </article>
+</Layout>

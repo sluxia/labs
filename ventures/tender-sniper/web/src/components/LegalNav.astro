@@ -1,0 +1,35 @@
+---
+import { withBase } from '../lib/tenders.js';
+
+const { current = '' } = Astro.props;
+
+const LEGAL_LINKS = [
+  { slug: 'legal', label: 'Legal Overview', href: withBase('/legal/') },
+  { slug: 'privacy', label: 'Privacy Policy', href: withBase('/privacy/') },
+  { slug: 'terms', label: 'Terms of Service', href: withBase('/terms/') },
+  { slug: 'gdpr', label: 'GDPR & UK Data Protection', href: withBase('/gdpr/') },
+  { slug: 'california-privacy', label: 'California & US Privacy', href: withBase('/california-privacy/') },
+  { slug: 'cookies', label: 'Cookies & Storage', href: withBase('/cookies/') },
+  { slug: 'accessibility', label: 'Accessibility', href: withBase('/accessibility/') },
+  { slug: 'acceptable-use', label: 'Acceptable Use', href: withBase('/acceptable-use/') },
+  { slug: 'refunds', label: 'Refunds & Cancellation', href: withBase('/refunds/') },
+  { slug: 'security', label: 'Security & Subprocessors', href: withBase('/security/') },
+  { slug: 'disclaimer', label: 'Procurement Disclaimer', href: withBase('/disclaimer/') },
+];
+---
+<nav aria-label="Legal and compliance pages" style="margin-top: 32px; padding-top: 22px; border-top: 1px solid var(--border);">
+  <div style="font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink); margin-bottom: 12px;">
+    Legal and Compliance Policies
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: var(--text-sm);">
+    {LEGAL_LINKS.map((item) => (
+      <a
+        href={item.href}
+        aria-current={current === item.slug ? 'page' : undefined}
+        style={current === item.slug ? 'font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px;' : 'color: var(--ink-muted);'}
+      >
+        {item.label}
+      </a>
+    ))}
+  </div>
+</nav>

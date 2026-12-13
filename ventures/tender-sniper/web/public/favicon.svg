@@ -1,4 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="6" fill="#0B4F6C"/>
-  <path d="M8 10h16v3h-6.5v11h-3V13H8v-3z" fill="#F6F5F1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="oit-fav-title">
+  <title id="oit-fav-title">Open IT Tenders</title>
+  <style>
+    .oit-ot { fill: #111827; }
+    .oit-i { fill: #0B4F6C; }
+    @media (prefers-color-scheme: dark) {
+      .oit-ot { fill: #F3F4F6; }
+      .oit-i { fill: #2694BC; }
+    }
+  </style>
+  <g transform="translate(4.00,11.00) scale(0.145833)">
+    <path id="oit-fav-ot" class="oit-ot" fill-rule="evenodd" d="M 88 0 L 384 0 L 384 50 L 338 50 L 338 288 L 288 288 L 288 50 L 176 50 L 176 200 A 88 88 0 0 1 88 288 A 88 88 0 0 1 0 200 L 0 88 A 88 88 0 0 1 88 0 Z M 88 50 A 38 38 0 0 0 50 88 L 50 200 A 38 38 0 0 0 126 200 L 126 88 A 38 38 0 0 0 88 50 Z"/>
+    <rect id="oit-fav-i" class="oit-i" x="212" y="88" width="46" height="200"/>
+  </g>
 </svg>

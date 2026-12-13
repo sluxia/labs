@@ -23,6 +23,7 @@ ENABLED = True
 
 SEARCH_URL = "https://www.sasktenders.ca/Search?statusId=-3&pageSize=100"
 PRINT_LINK_RE = re.compile(r'Competitions/Print\?id=([a-f0-9-]{8,})', re.IGNORECASE)
+SCRIPT_STYLE_RE = re.compile(r"<(?:script|style)[^>]*>.*?</(?:script|style)>", re.IGNORECASE | re.DOTALL)
 TAG_RE = re.compile(r"<[^>]+>")
 DATE_RE = re.compile(r"\b([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})\b")
 
@@ -41,7 +42,7 @@ def _parse_sask_date(raw: str | None) -> str | None:
 
 def fetch(*, days_back: int = 60, limit: int = 60) -> list[TenderNotice]:
     ref_today = datetime.date.today()
-    html_text = get_text(SEARCH_URL, referer="https://www.sasktenders.ca/", timeout=25)
+    html_text = SCRIPT_STYLE_RE.sub(" ", get_text(SEARCH_URL, referer="https://www.sasktenders.ca/", timeout=25))
     notices: list[TenderNotice] = []
     seen_ids: set[str] = set()
 
@@ -56,9 +57,6 @@ def fetch(*, days_back: int = 60, limit: int = 60) -> list[TenderNotice]:
         block = html_text[start:end]
         plain = re.sub(r"\s+", " ", html.unescape(TAG_RE.sub(" | ", block))).strip()
 
-        if not (IT_KEYWORD_RE.search(plain) or AU_IT_KEYWORD_RE.search(plain)):
-            continue
-
         # Extract Organization Name, Competition #, Opens/Closes dates, and Synopsis.
         org_m = re.search(r"Organization Name\s*\|\s*([^|]+)", plain, re.I)
         buyer = org_m.group(1).strip() if org_m else "Government of Saskatchewan"
@@ -68,15 +66,17 @@ def fetch(*, days_back: int = 60, limit: int = 60) -> list[TenderNotice]:
         parts = [p.strip() for p in pre_org.split("|") if len(p.strip()) >= 8 and "Print this competition" not in p and "Expand competition" not in p]
         title = parts[-1][:200] if parts else f"SaskTenders {cid[:8]}"
 
+        syn_m = re.search(r"Synopsis:\s*\|\s*([^|]{15,800})", plain, re.I)
+        summary = syn_m.group(1).strip() if syn_m else title
+        if not IT_KEYWORD_RE.search(f"{title} {summary}"):
+            continue
+
         closes_m = re.search(r"Closes\s*\|\s*([^|]+)", plain, re.I)
         opens_m = re.search(r"Opens\s*\|\s*([^|]+)", plain, re.I)
         deadline = _parse_sask_date(closes_m.group(1)) if closes_m else None
         if _is_expired_deadline(deadline, ref_today):
             continue
         pub_date = (_parse_sask_date(opens_m.group(1)) if opens_m else None) or ref_today.isoformat()
-
-        syn_m = re.search(r"Synopsis:\s*\|\s*([^|]{15,800})", plain, re.I)
-        summary = syn_m.group(1).strip() if syn_m else title
 
         seen_ids.add(cid)
         notices.append(

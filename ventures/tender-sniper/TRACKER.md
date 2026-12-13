@@ -1,0 +1,49 @@
+# Open IT Tenders (`openittenders.com`) — Project Tracker & Decision Log
+
+**Last updated:** 2026-12-13  
+**Production Domain:** `https://openittenders.com`  
+**Cloudflare Account:** `Obinnanwachuya@gmail.com` (`c2554c5cffe9cb7d1a979cc33bf9f391`) · Pages Project: `open-it-tenders`  
+**Current Live Snapshot:** `393` verified IT tenders across 5 Phase 1 English markets (`427` static pages built · `55/55` Python unit tests passing)
+
+---
+
+## 1. Completed Milestones
+
+| Status | Area | What Was Built & Verified |
+|---|---|---|
+| ✅ Done | **Multi-Portal Ingestion (26 Sources)** | 5+ independent procurement sources per Phase 1 market (`UK`, `IE`, `AU`, `CA`, `EU_EN`), each domain isolated in `sniper/portals/<market>/<domain>.py`, standardized browser HTTP client (`sniper/http_client.py` + optional `TENDER_SNIPER_PROXIES`), 3-tier cross-portal deduplication (`sniper/dedup.py`), and per-portal health logging (`sniper/health.py`). |
+| ✅ Done | **LLM Precision Refiner (`sniper/llm_refiner.py`)** | 4-stage pipeline: deterministic non-IT precision veto + title/summary cleaning (removes `Country-City:` TED prefixes, ALL-CAPS titles, `Update:` preambles) + SQLite `tender_refinements` cache keyed by `content_hash` + `$0` multi-provider LLM router (GitHub Models via `GITHUB_TOKEN` with `models: read`, falling back to Cloudflare Workers AI, custom `LLM_API_URL`, or deterministic rules). Purged `52` non-IT false positives on live run (`445` → `393` clean IT tenders). |
+| ✅ Done | **Rebrand to `Open IT Tenders`** | Replaced all `Tender Sniper` / placeholder copy with **`Open IT Tenders`** (`openittenders.com`) across all templates, metadata, pages, and daily CI (`wrangler pages deploy` to `open-it-tenders` at `06:00 UTC`). |
+| ✅ Done | **Brand Kit (`ventures/tender-sniper/brand-kit/`)** | Ran 4 genuinely distinct concept routes (`01-open-arch`, `02-oit-ligature`, `03-indexed-folio`, `04-prism-sieve`), selected **Concept 2 (`OIT` Structural Monogram)**, built complete kit: dark/light/signal/mono SVGs, outlined all-caps `Newsreader` wordmarks & baseline-aligned lockups, self-theming `favicon.svg` + `favicon.ico` + `apple-touch-icon.png` + 17 PNG rasters + dark/light animated GIF logos (`gif/oit-mark-dark.gif`, `gif/oit-mark-light.gif`), `README.md`, and `guidelines.html`. Wired inline themed `OIT` mark + all-caps `OPEN IT TENDERS` into responsive desktop/mobile masthead. |
+| ✅ Done | **60 / 30 / 10 Brand Colour System** | **60%** Midnight Ledger (`#0B0F17`) / Editorial Paper (`#F6F5F1`) + Ink (`#F3F4F6` / `#111827`) · **30%** Sovereign Teal (`#0B4F6C` light / `#2694BC` dark tonal twin, removing `#38BDF8`) · **10%** Signal Brass (`#F59E0B` dark) / Burnished Ochre (`#B45309` light) for primary conversion CTAs and active form progress bars. |
+| ✅ Done | **Legal & Compliance Suite (11 Pages)** | Built `/legal/`, `/privacy/`, `/terms/`, `/gdpr/`, `/california-privacy/`, `/cookies/`, `/accessibility/`, `/acceptable-use/`, `/refunds/`, `/security/`, and `/disclaimer/` with shared bottom `LegalNav`, footer links, and Step 3 trial signup consent notice. |
+| ✅ Done | **Department Email Diversification** | Removed email from the global footer and diversified page contacts across `support@`, `editorial@`, `billing@`, `legal@`, `privacy@`, `dpo@`, `security@`, `accessibility@`, and `peter@openittenders.com` (Partnerships only) so all route cleanly via Cloudflare Email Routing without looking like a solo inbox. |
+| ✅ Done | **AEO Pages, Guides & Sitemaps** | Built `/faq/` (`FAQPage` JSON-LD), `/how-matching-works/`, `/guides/` + 4 regional/qualification playbooks with embedded live tenders, `/llms.txt`, `/llms-full.txt`, HTML `/sitemap/`, and XML `/sitemap-index.xml`, `/sitemap.xml` (`427` URLs), `/sitemap-pages.xml` (`34` URLs), `/sitemap-tenders.xml` (`393` tenders), plus global `Organization` + `WebSite` `SearchAction` JSON-LD and canonical/OG tags. |
+| ✅ Done | **Anti-Scraper & OpSec Hardening** | Added Cloudflare Pages `public/_headers` (`X-Frame-Options: DENY`, `frame-ancestors 'none'`, `HSTS`, `nosniff`, `noindex` on trap routes), hardened `robots.txt` blocking bulk site cloners (`HTTrack`, `SiteSucker`, `WebCopier`, `AhrefsBot`, `SemrushBot`, `Bytespider`, `CCBot`) while allowing Google/Bing/verified AI answer bots, trimmed HTML `/sitemap/` to 5 featured tenders per market, added an invisible `/archive-bulk-export/` honeypot link, and renamed build assets folder to `/_assets/` (zero tech-stack leaks in `dist/`). |
+| ✅ Done | **Ops & Funnel Infrastructure** | Slack Ops channels & GitHub Actions secrets configured; 3-step Match Preferences trial form + testimonials carousel wired to `PUBLIC_SIGNUP_ENDPOINT`; `5` related tenders on every `/tender/[slug]/` page. |
+
+---
+
+## 2. Key Locked Decisions
+
+1. **Brand & Domain:** `Open IT Tenders` (`openittenders.com`) chosen for exact-match SEO without government-only lock-in. All-caps `OPEN IT TENDERS` wordmark paired with the `OIT` structural monogram.
+2. **Colour System (60 / 30 / 10):**
+   - Retired `#38BDF8` (too bright/cyan); standardized dark-mode Sovereign Teal to **`#2694BC`** matching light-mode **`#0B4F6C`**.
+   - Added **Signal Brass `#F59E0B` (dark) / Burnished Ochre `#B45309` (light)** as the 10% complementing action colour.
+3. **Preference-Driven Briefs (No Prescriptive Go/No-Go):** Surface objective qualification facts matched to each agency's stated criteria so partners make their own bid decisions.
+4. **Strict OpSec Separation:** Zero disclosure of tech stack, hosting, internal schemas, or protocols in any public web page or outbound copy.
+5. **Phase 1 Market Lock:** Rich English markets only (`UK`, `IE`, `AU`, `CA`, `EU_EN`) until reaching the validation milestone (`30 agency signups / 2 paid trials`).
+6. **Authenticated Subscriber MCP Roadmap:** Expose an authenticated MCP server for paying subscribers once core delivery + hardening is complete (kept strictly behind paid auth and off public marketing copy).
+
+---
+
+## 3. Next Phases (Ordered Queue)
+
+| Phase | Milestone | Scope |
+|---|---|---|
+| **Next (Phase 2A)** | **Cloudflare D1 + Auth Worker** | Provision D1 database (`open-it-tenders-db`) on Cloudflare account `c2554c5cffe9cb7d1a979cc33bf9f391`, apply 4-table schema (`users`, `preferences`, `delivery_log`, `payment_events`), and deploy thin `/api/*` Worker (Google OAuth + email/password + preference sync from browser criteria bar). |
+| **Phase 2B** | **Daily Matched Email Digests (Resend)** | Verify `openittenders.com` DNS in Resend, wire post-`06:00 UTC` digest job matching active trial/pro users against fresh tenders with `delivery_log` deduplication. |
+| **Phase 2C** | **Stripe Billing & Customer Portal** | Wire `$79/mo` Pro Plan Stripe Checkout + Customer Portal webhooks into `payment_events` and `users.plan_status`. |
+| **Phase 3** | **Cloudflare WAF Edge Rules** | Enable Bot Fight Mode + 1-line WAF Managed Challenge rule for `/archive-bulk-export/*` honeypot hits and `>25 req/min` sequential `/tender/*` scraping. |
+| **Phase 4** | **Authenticated Subscriber MCP Server** | Expose token-authenticated MCP endpoints backed by D1 + normalized `UnifiedTenderV1` data so subscribing agencies can query matched tenders and qualification briefs directly inside their agent harnesses. |
+| **Phase 5** | **Phase 2 Market Expansion** | Unlock EU Location + Language clusters (DACH / Benelux / Nordics) after clearing `30 agency signups / 2 paid trials` and founder sign-off. |

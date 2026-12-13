@@ -68,7 +68,7 @@ def fetch(*, days_back: int = 60, limit: int = 100) -> list[TenderNotice]:
             gsin = _split_codes(_csv_first(row, ("gsin-nibs", "gsin")))
             haystack = f"{title} {desc}"
             if not (
-                any(c.startswith(("43", "81")) for c in unspsc)
+                any(c.startswith(("4320", "4321", "4322", "4323", "8111", "8116")) for c in unspsc)
                 or any(c.upper().startswith(("D3", "N70")) for c in gsin)
                 or IT_KEYWORD_RE.search(haystack)
             ):

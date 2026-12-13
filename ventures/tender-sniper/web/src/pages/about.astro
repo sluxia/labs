@@ -1,0 +1,43 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { withBase } from '../lib/tenders.js';
+
+const BRAND_NAME = 'Open IT Tenders';
+---
+<Layout
+  title={`About | ${BRAND_NAME}`}
+  description={`How ${BRAND_NAME} curates open public-sector software, cloud, data, and AI tenders across English-speaking markets so bid teams decide faster.`}
+>
+  <article class="sheet" style="margin-bottom: 32px;">
+    <h1>About {BRAND_NAME}</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 24px; max-width: 72ch;">
+      {BRAND_NAME} tracks open software, cloud, data, cybersecurity, and AI procurement opportunities across the United Kingdom, Ireland, Australia, Canada, and English-language European institutions. We organize scattered official tender notices into one searchable daily index and send structured qualification briefs matched to each team's criteria.
+    </p>
+
+    <h2>Why we built it</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Software consultancies and digital delivery teams lose hours every week checking national, regional, state, and municipal procurement boards. Most alert services forward raw keyword hits full of unrelated hardware, facilities, or expired notices. {BRAND_NAME} filters directly for software and digital delivery contracts, merges duplicate notices published across multiple boards, and presents the buyer, estimated budget, closing date, and direct official notice link in plain English.
+    </p>
+
+    <h2>Your criteria, your decision</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Every agency has different capacity, deal-size floors, certifications, and regional strengths. Rather than making bid decisions for you, {BRAND_NAME} lets you define your target markets, focus capabilities, minimum contract value, minimum lead time before deadline, and must-have or excluded keywords. Each daily briefing highlights how open opportunities align with your stated preferences so your team decides where to invest bid time.
+    </p>
+
+    <h2>Markets currently covered</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 24px;">
+      Coverage focuses on high-value English-language procurement markets across national, devolved, state, and provincial boards in the United Kingdom, Ireland, Australia, Canada, and English-language European institutions. Every listing links directly to the originating official notice so your team can review primary documents immediately.
+    </p>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
+      <a class="btn-primary" href={withBase('/#access')}>Start 3-day free matched feed</a>
+      <a class="inline-link" href={withBase('/contact/')}>
+        <span>Contact our team</span>
+        <svg class="arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"></path>
+          <path d="m12 5 7 7-7 7"></path>
+        </svg>
+      </a>
+    </div>
+  </article>
+</Layout>
