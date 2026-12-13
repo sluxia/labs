@@ -25,6 +25,24 @@
   "ventures": {
     "tender-sniper": {
       "status": "mvp-validation",
+      "phase": "phase-1-rich-english",
+      "allowed_markets": [
+        "GB",
+        "IE",
+        "AU",
+        "CA",
+        "EU_EN"
+      ],
+      "excluded_until_phase_2": [
+        "US_FEDERAL",
+        "EU_NON_ENGLISH"
+      ],
+      "v1_agent_roster": [
+        "scout",
+        "builder",
+        "growth",
+        "ops"
+      ],
       "validation_window_days": 14,
       "kill_rule": {
         "min_agency_signups": 30,

@@ -7,7 +7,11 @@ Persistent project memory for all agents working in `sluxia/labs`. Append new da
 ## Founder Preferences
 
 - **Operating Model (2026-12-13):** Build businesses run end-to-end by AI agents; the founder **only approves payments and recruitments**.
-- **Active Flagship Venture (2026-12-13):** **Tender Sniper** (`ventures/tender-sniper/`) — EU, UK & US public IT/software/AI tender intelligence (chosen from the two end-to-end-viable archetypes: *Niche Intelligence Vaults* & *Boring Change-Monitoring SaaS*).
+- **Active Flagship Venture (2026-12-13):** **Tender Sniper** (`ventures/tender-sniper/`) — Public-sector IT, software, cloud & AI tender intelligence for agencies (chosen from the two end-to-end-viable archetypes: *Niche Intelligence Vaults* & *Boring Change-Monitoring SaaS*).
+- **Phase 1 Market Focus Lock — DO NOT DIVERGE (2026-12-13):** Focus strictly on **Rich English Markets First**: **UK (Find a Tender + Contracts Finder)**, **Ireland (eTenders / TED IE)**, **Australia (AusTender)**, **Canada (CanadaBuys)**, and **English-language EU/TED tenders (`language == "en"`)**.
+  - **Explicitly OUT OF SCOPE for Phase 1:** Do **NOT** build US federal (`SAM.gov` — HigherGov already dominates at $500/yr with API + MCP) and do **NOT** translate/pitch cross-border non-English EU tenders (only 3.8% cross-border EU award rate).
+  - **Phase 2 Unlock Condition:** Only expand to **Location + Language** EU clusters (DACH / Benelux / Nordics, targeting domestic agencies in their own language) *after* clearing the Phase 1 validation gate (`30 agency signups / 2 paid trials`) and receiving explicit founder sign-off.
+- **V1 Agent Workforce Lock (2026-12-13):** Start lean with **4 specialist agents** (`scout`, `builder`, `growth`, `ops`) + Coordinator. Defer `analyst` (deep PDF compliance matrices / multilingual extraction) and `billing-cx` until Phase 2 / post-revenue.
 - **Frontend Stack (2026-12-13):** Use **Astro** (static zero-JS output) for speed and SEO. Use the `gemini-frontend-design` skill for polished editorial UI, with **dark mode as default** plus a light/dark theme toggle.
 - **No User Portal for V1 (2026-12-13):** Avoid building custom auth/dashboards before validating revenue; rely on self-serve Stripe Checkout/Portal, email/webhook alerts, and an **MCP server** for harness-native users.
 - **Temporary Hosting (2026-12-13):** Use **GitHub Pages** temporarily at $0 for MVP deployment (`.github/workflows/tender-sniper-daily.yml`), with clean migration path to Cloudflare Pages + custom domain later.
