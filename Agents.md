@@ -24,6 +24,10 @@ Read this file and [`memory.md`](./memory.md) before starting any task in `sluxi
 4. **Zero-Portal V1 & Harness-Native Distribution:**
    - Default to **Astro** (zero-JS static output) for speed and SEO.
    - Skip custom login/user portals for V1; use Stripe Checkout + Stripe Customer Portal + automated email/webhook alerts + **MCP servers** for users on agent harnesses.
+5. **Phase 1 Market Focus Lock (Anti-Divergence Rule):**
+   - **In Scope (Phase 1):** **Rich English markets only** — **UK** (Find a Tender Service + Contracts Finder), **Ireland** (TED IE / eTenders), **Australia** (AusTender), **Canada** (CanadaBuys), and **English-language EU/TED notices (`language == "en"`)**.
+   - **Out of Scope until Phase 2:** Do **not** invest agent cycles in US federal (`SAM.gov`) or non-English EU translation/cross-border pitching until Phase 1 hits its validation milestone (`30 agency signups / 2 paid trials`) and the founder explicitly unlocks Phase 2.
+   - Keep `UnifiedTenderV1` country (`ISO-3166`) and language (`ISO-639-1`) fields intact so Phase 2 Location + Language EU clusters (DACH / Benelux / Nordics) plug in with zero schema rewrite.
 
 ## 3. Research, Product & QA Standards
 
