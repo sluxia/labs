@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Probe IE eTenders pagination & all Australian State portals
+      - name: Inspect AU VIC/ACT/SA/NSW HTML structure for exact parser
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -33,82 +33,45 @@ jobs:
           python3 - <<'PY'
           import json, os, re, sys, urllib.error, urllib.request
           sys.path.insert(0, "ventures/tender-sniper")
-          from sniper.connectors import _build_browser_headers, _parse_etenders_ie_html
+          from sniper.connectors import _build_browser_headers
 
-          lines = ["## AU State Portals & IE eTenders Deep Probe", ""]
-
-          def probe(label, url):
-              req = urllib.request.Request(url, headers=_build_browser_headers())
+          lines = ["## AU State HTML Structure Probe", ""]
+          for label, url in [
+              ("AU VIC p1", "https://www.tenders.vic.gov.au/tender/search?preset=open"),
+              ("AU VIC p2", "https://www.tenders.vic.gov.au/tender/search?preset=open&page=2"),
+              ("AU ACT p1", "https://www.tenders.act.gov.au/tender/search?preset=open"),
+              ("AU SA p1", "https://www.tenders.sa.gov.au/tender/search?preset=open"),
+              ("AU NSW RFT list", "https://tenders.nsw.gov.au/?event=public.RFT.list"),
+              ("AU NSW buy.nsw search", "https://buy.nsw.gov.au/opportunity/search"),
+              ("AU TAS open", "https://www.tenders.tas.gov.au/OpenForBids/List/Public/OpenTenders"),
+          ]:
               try:
+                  req = urllib.request.Request(url, headers=_build_browser_headers())
                   with urllib.request.urlopen(req, timeout=20) as resp:
-                      raw = resp.read()
-                      txt = raw.decode("utf-8", errors="replace")
-                      ct = resp.headers.get("Content-Type", "")
-                      title_m = re.search(r"<title[^>]*>(.*?)</title>", txt, re.I | re.S)
-                      title = re.sub(r"\s+", " ", title_m.group(1)).strip()[:80] if title_m else ""
-                      rss_items = len(re.findall(r"<item[\s>]", txt, re.I))
-                      links_count = len(re.findall(r'href="[^"]*(?:tender|opportunity|atm|cft|Show|View|detail)[^"]*"', txt, re.I))
-                      lines.append(f"- **{label}**: HTTP `{resp.status}` (`{ct}`, bytes=`{len(raw)}`, title=`{title}`, rss_items=`{rss_items}`, tender_links=`{links_count}`)")
-                      return txt
-              except urllib.error.HTTPError as exc:
-                  lines.append(f"- **{label}**: **HTTP {exc.code}**")
+                      txt = resp.read().decode("utf-8", errors="replace")
+                      # Find first tender/view link
+                      m = re.search(r'<a[^>]+href="([^"]*(?:/tender/view|RFT|OpenForBids|opportunity)[^"]*)"[^>]*>(.*?)</a>', txt, re.I | re.S)
+                      pages = re.findall(r'href="([^"]*page=\d+[^"]*)"', txt, re.I)
+                      lines.append(f"- **{label}**: HTTP `{resp.status}` bytes=`{len(txt)}` page_links=`{len(set(pages))}`")
+                      if m:
+                          idx = max(0, m.start() - 250)
+                          snip = re.sub(r"\s+", " ", txt[idx:m.end()+500])[:480]
+                          lines.append(f"  - First link: `{m.group(1)}` | snippet: `{snip}`")
+                      if pages:
+                          lines.append(f"  - Sample page links: `{list(dict.fromkeys(pages))[:4]}`")
               except Exception as exc:
-                  lines.append(f"- **{label}**: **EXC** `{type(exc).__name__}: {exc}`")
-              return ""
-
-          # 1. Inspect IE eTenders page 1 HTML + pagination + row count
-          ie_html = probe("IE eTenders Page 1", "https://www.etenders.gov.ie/epps/quickSearchAction.do?searchType=cftFTS")
-          if ie_html:
-              parsed = _parse_etenders_ie_html(ie_html)
-              tr_count = len(re.findall(r"<tr[\s>]", ie_html, re.I))
-              page_links = re.findall(r'href="([^"]*d-\d+-p=\d+[^"]*)"', ie_html)
-              lines.append(f"  - IE parsed items=`{len(parsed['items'])}`, next_pages=`{len(parsed['next_pages'])}`, raw `<tr>`=`{tr_count}`, displaytag_page_links=`{len(page_links)}`")
-              if parsed["items"]:
-                  sample_titles = [it["title"][:45] for it in parsed["items"][:5]]
-                  lines.append(f"  - IE sample titles: `{sample_titles}`")
-              if page_links:
-                  lines.append(f"  - IE sample page link: `{page_links[0][:140]}`")
-              # Also check if keyword search works on eTenders IE
-              ie_kw = probe("IE eTenders Keyword=software", "https://www.etenders.gov.ie/epps/quickSearchAction.do?searchType=cftFTS&title=software")
-              if ie_kw:
-                  p_kw = _parse_etenders_ie_html(ie_kw)
-                  lines.append(f"  - IE title=software parsed items=`{len(p_kw['items'])}`, next_pages=`{len(p_kw['next_pages'])}`")
-
-          # 2. Probe all Australian State & Territory Portals (HTML + RSS + APIs)
-          au_targets = [
-              ("AU VIC Current Tenders", "https://www.tenders.vic.gov.au/tender/search?preset=open"),
-              ("AU VIC RSS", "https://www.tenders.vic.gov.au/tender/rss"),
-              ("AU WA Current Tenders", "https://www.tenders.wa.gov.au/watenders/tender/search/tender-search.do?CSRFNONCE=&action=display-advanced-tender-search&searchType=open"),
-              ("AU WA RSS", "https://www.tenders.wa.gov.au/watenders/rss/rss.xml"),
-              ("AU SA Current Tenders", "https://www.tenders.sa.gov.au/tender/search?preset=open"),
-              ("AU ACT Current Tenders", "https://www.tenders.act.gov.au/tender/search?preset=open"),
-              ("AU TAS Current Tenders", "https://www.tenders.tas.gov.au/OpenForBids/List/Public/OpenTenders"),
-              ("AU NT Current Tenders", "https://tendersonline.nt.gov.au/Tender/List/#!/Current"),
-              ("AU QLD QTenders", "https://qtenders.epw.qld.gov.au/qtenders/tender/search/tender-search.do?action=advanced-tender-search-open-tender"),
-              ("AU NSW buy.nsw Opportunities", "https://buy.nsw.gov.au/opportunities"),
-              ("AU NSW API Opportunities", "https://api.buy.nsw.gov.au/opportunities"),
-              ("AU VendorPanel / TenderLink?", "https://www.tenders.gov.au/atm?keyword=software"),
-              ("AU AusTender ICT Keyword", "https://www.tenders.gov.au/atm?keyword=ICT"),
-          ]
-          for label, url in au_targets:
-              probe(label, url)
+                  lines.append(f"- **{label}**: ERR `{exc}`")
 
           report = "\n".join(lines)
           print(report)
-
           repo = os.environ["GITHUB_REPOSITORY"]
           issue_num = os.environ["ISSUE_NUMBER"]
           token = os.environ["GITHUB_TOKEN"]
           req = urllib.request.Request(
               f"https://api.github.com/repos/{repo}/issues/{issue_num}/comments",
               data=json.dumps({"body": report}).encode("utf-8"),
-              headers={
-                  "Authorization": f"Bearer {token}",
-                  "Accept": "application/vnd.github+json",
-                  "Content-Type": "application/json",
-              },
+              headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "Content-Type": "application/json"},
               method="POST",
           )
-          with urllib.request.urlopen(req, timeout=15) as resp:
-              print("Posted probe comment:", resp.status)
+          urllib.request.urlopen(req, timeout=15)
           PY

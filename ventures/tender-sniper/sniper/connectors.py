@@ -707,7 +707,11 @@ class _ETendersIEHTMLParser(HTMLParser):
             self._in_a = True
             self._a_href = href
             self._a_text_parts = []
-            if href and "quicksearchaction.do" in href.lower() and "-p=" in href.lower():
+            if href and "-p=" in href.lower() and (
+                "quicksearchaction.do" in href.lower()
+                or "searchtype=cftfts" in href.lower()
+                or href.startswith("?")
+            ):
                 self.pagination_links.append(href)
 
     def handle_endtag(self, tag: str) -> None:
@@ -853,8 +857,8 @@ def fetch_ie_etenders(
     days_back: int = 60,
     limit: int = 120,
     timeout: int = 25,
-    max_pages: int = 8,
-    page_cooldown: float = 0.35,
+    max_pages: int = 35,
+    page_cooldown: float = 0.20,
     today: datetime.date | None = None,
 ) -> list[TenderNotice]:
     """Fetch open Irish IT/Software tenders from eTenders Ireland public search portal."""
@@ -954,8 +958,8 @@ def fetch_uk_contracts_finder(
     days_back: int = 60,
     limit: int = 120,
     timeout: int = 25,
-    max_pages: int = 6,
-    page_cooldown: float = 0.25,
+    max_pages: int = 15,
+    page_cooldown: float = 0.20,
     today: datetime.date | None = None,
 ) -> list[TenderNotice]:
     """Fetch open UK digital/IT tenders from Contracts Finder OCDS API."""
@@ -1053,8 +1057,8 @@ def fetch_uk_find_a_tender(
     days_back: int = 60,
     limit: int = 120,
     timeout: int = 25,
-    max_pages: int = 25,
-    page_cooldown: float = 0.35,
+    max_pages: int = 45,
+    page_cooldown: float = 0.25,
     today: datetime.date | None = None,
 ) -> list[TenderNotice]:
     """Fetch open UK high-value IT/Software tenders from GOV.UK Find a Tender OCDS API.
