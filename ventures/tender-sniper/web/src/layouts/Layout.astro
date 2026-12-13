@@ -1,42 +1,22 @@
 ---
-import { formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../lib/tenders.js';
+import { PHASE_1_MARKETS, formatCategoryLabel, loadManifest, withBase } from '../lib/tenders.js';
 
 const {
-  title = 'Tender Sniper: Open EU & UK Public IT Tenders',
-  description = 'Curated daily index of open European and UK public-sector software, cloud, and AI tenders for agencies.',
+  title = 'Tender Sniper: Open Public IT Tenders Across English Markets',
+  description = 'Curated daily index of open public-sector software, cloud, and AI tenders across the UK, Ireland, Australia, Canada, and English-language EU.',
   jsonLd = null,
 } = Astro.props;
 
 const manifest = loadManifest();
-const activeTenders = loadActiveTenders();
-const footerRegions = Object.entries(manifest.counts_by_region || {});
-const footerCategories = Object.entries(manifest.counts_by_category || {}).slice(0, 6);
-
-const countryCountMap = new Map();
-const comboCountMap = new Map();
-for (const t of activeTenders) {
-  const code = (t.country_code || '').toUpperCase();
-  const name = t.country_name || code;
-  if (code) {
-    const cur = countryCountMap.get(code) || { code, name, count: 0 };
-    cur.count += 1;
-    countryCountMap.set(code, cur);
-  }
-  const reg = (t.region || '').toLowerCase();
-  for (const cat of t.taxonomy?.categories || []) {
-    if (!reg || !cat) continue;
-    const key = `${reg}::${cat}`;
-    const cur = comboCountMap.get(key) || { reg, cat, count: 0 };
-    cur.count += 1;
-    comboCountMap.set(key, cur);
-  }
-}
-const footerCountries = [...countryCountMap.values()]
-  .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-  .slice(0, 6);
-const footerCombos = [...comboCountMap.values()]
-  .sort((a, b) => b.count - a.count || a.reg.localeCompare(b.reg))
-  .slice(0, 6);
+const footerCategories = Object.entries(manifest.counts_by_category || {}).slice(0, 5);
+const ukCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
+  label: `UK ${formatCategoryLabel(cat)}`,
+  href: withBase(`/?region=uk&category=${encodeURIComponent(cat)}`),
+}));
+const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
+  label: `EU (EN) ${formatCategoryLabel(cat)}`,
+  href: withBase(`/?region=eu&category=${encodeURIComponent(cat)}`),
+}));
 ---
 <!doctype html>
 <html lang="en" data-theme="dark">
@@ -699,11 +679,10 @@ const footerCombos = [...comboCountMap.values()]
       <div class="wrap">
         <div class="footer-grid" aria-label="Tender directory links">
           <div>
-            <h2 class="footer-heading">By region</h2>
+            <h2 class="footer-heading">By market</h2>
             <ul class="footer-list">
-              <li><a href={withBase('/')}>All open tenders</a></li>
-              {footerRegions.map(([reg]) => (
-                <li><a href={withBase(`/region/${reg}/`)}>{reg.toUpperCase()} public IT tenders</a></li>
+              {PHASE_1_MARKETS.map((m) => (
+                <li><a href={withBase(`/region/${m.slug}/`)}>{m.fullName} IT tenders</a></li>
               ))}
             </ul>
           </div>
@@ -718,23 +697,19 @@ const footerCombos = [...comboCountMap.values()]
           </div>
 
           <div>
-            <h2 class="footer-heading">By country</h2>
+            <h2 class="footer-heading">UK by category</h2>
             <ul class="footer-list">
-              {footerCountries.map((c) => (
-                <li><a href={withBase(`/?country=${encodeURIComponent(c.code)}`)}>{c.name} IT tenders</a></li>
+              {ukCategoryCombos.map((item) => (
+                <li><a href={item.href}>{item.label}</a></li>
               ))}
             </ul>
           </div>
 
           <div>
-            <h2 class="footer-heading">Popular combinations</h2>
+            <h2 class="footer-heading">EU (English) by category</h2>
             <ul class="footer-list">
-              {footerCombos.map((combo) => (
-                <li>
-                  <a href={withBase(`/?region=${encodeURIComponent(combo.reg)}&category=${encodeURIComponent(combo.cat)}`)}>
-                    {combo.reg.toUpperCase()} {formatCategoryLabel(combo.cat)}
-                  </a>
-                </li>
+              {euCategoryCombos.map((item) => (
+                <li><a href={item.href}>{item.label}</a></li>
               ))}
             </ul>
           </div>
