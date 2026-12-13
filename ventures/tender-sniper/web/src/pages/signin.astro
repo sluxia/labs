@@ -6,18 +6,18 @@ import { withBase } from '../lib/tenders.js';
   title="Sign in | Open IT Tenders"
   description="Sign in to your Open IT Tenders workspace to manage match criteria, business credentials, outbound delivery, and billing."
 >
-  <article class="sheet">
+  <section style="margin-bottom: 32px;">
     <h1>Sign in to your workspace</h1>
-    <p style="color: var(--ink-muted); margin-bottom: 24px; max-width: 68ch;">
-      Sign in with a one-click email link or your password to update your target markets, business profile, certifications, and billing settings.
+    <p class="hero-subtitle" style="margin-bottom: 28px;">
+      Use a one-click email link or your password to update your target markets, business profile, certifications, and billing settings.
     </p>
 
-    <div id="verifyStatus" class="pref-recap" style="display: none; margin-bottom: 20px;"></div>
+    <div id="verifyStatus" class="pref-recap" style="display: none; margin-bottom: 24px;"></div>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 28px;">
-      <form id="magicForm" class="pref-form" novalidate style="padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
-        <h2 style="margin: 0 0 8px; font-size: 1.2rem;">One-click email sign-in</h2>
-        <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted);">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 36px; padding-top: 28px; border-top: 1px solid var(--border);">
+      <form id="magicForm" class="pref-form" novalidate>
+        <h2 style="margin: 0 0 8px; font-size: 1.25rem;">One-click email sign-in</h2>
+        <p style="margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);">
           Enter your work email and we will send a single-use sign-in link valid for 30 minutes.
         </p>
         <div class="pref-field">
@@ -30,10 +30,10 @@ import { withBase } from '../lib/tenders.js';
         </div>
       </form>
 
-      <form id="passwordForm" class="pref-form" novalidate style="padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
-        <h2 style="margin: 0 0 8px; font-size: 1.2rem;">Password sign-in</h2>
-        <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted);">
-          Use your work email and password, or set a password for an existing trial email.
+      <form id="passwordForm" class="pref-form" novalidate>
+        <h2 style="margin: 0 0 8px; font-size: 1.25rem;">Password sign-in</h2>
+        <p style="margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);">
+          Sign in with your password, or set a password for an existing trial email.
         </p>
         <div class="pref-field">
           <label class="pref-label" for="pwEmail">Work email</label>
@@ -51,13 +51,18 @@ import { withBase } from '../lib/tenders.js';
       </form>
     </div>
 
-    <p style="margin-top: 24px; font-size: var(--text-sm); color: var(--ink-muted);">
+    <p style="margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); font-size: var(--text-sm); color: var(--ink-muted);">
       New to Open IT Tenders? <a href={withBase('/#access')}>Configure your match preferences and start your 3-day free trial</a>.
     </p>
-  </article>
+  </section>
 
   <script is:inline>
     (function () {
+      const API_BASE =
+        window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
+          ? 'https://openittenders.com'
+          : '';
+
       const verifyBox = document.getElementById('verifyStatus');
       const params = new URLSearchParams(window.location.search);
       const token = (params.get('token') || '').trim();
@@ -65,7 +70,7 @@ import { withBase } from '../lib/tenders.js';
       if (token && verifyBox) {
         verifyBox.style.display = '';
         verifyBox.textContent = 'Verifying your sign-in link...';
-        fetch('/api/auth/verify', {
+        fetch(`${API_BASE}/api/auth/verify`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -91,20 +96,28 @@ import { withBase } from '../lib/tenders.js';
       magicForm?.addEventListener('submit', async function (e) {
         e.preventDefault();
         const email = (document.getElementById('magicEmail')?.value || '').trim();
-        if (!email) return;
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          if (magicMsg) {
+            magicMsg.style.display = '';
+            magicMsg.style.color = 'var(--status-exclude)';
+            magicMsg.textContent = 'Please enter a valid email address.';
+          }
+          return;
+        }
         if (magicBtn) magicBtn.disabled = true;
         try {
-          const res = await fetch('/api/auth/magic-link', {
+          const res = await fetch(`${API_BASE}/api/auth/magic-link`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email }),
           });
+          const data = await res.json().catch(() => ({}));
           if (magicMsg) {
             magicMsg.style.display = '';
             magicMsg.style.color = res.ok ? 'var(--status-go)' : 'var(--status-exclude)';
             magicMsg.textContent = res.ok
               ? 'If an account exists for that email, a one-click sign-in link is on its way.'
-              : 'Please enter a valid work email address.';
+              : (data?.error || 'Could not send link right now.');
           }
         } catch {
           if (magicMsg) {
@@ -126,12 +139,12 @@ import { withBase } from '../lib/tenders.js';
           if (pwMsg) {
             pwMsg.style.display = '';
             pwMsg.style.color = 'var(--status-exclude)';
-            pwMsg.textContent = 'Enter a valid work email and a password of at least 8 characters.';
+            pwMsg.textContent = 'Enter a valid email and a password of at least 8 characters.';
           }
           return;
         }
         try {
-          const res = await fetch(endpoint, {
+          const res = await fetch(`${API_BASE}${endpoint}`, {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },

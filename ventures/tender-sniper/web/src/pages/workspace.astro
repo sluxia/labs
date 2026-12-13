@@ -7,8 +7,8 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
   title="Workspace | Open IT Tenders"
   description="Manage your matched tender criteria, business credentials, outbound delivery endpoint, personal workspace key, and subscription."
 >
-  <article class="sheet">
-    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px;">
+  <section style="margin-bottom: 32px;">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 24px;">
       <div>
         <h1 style="margin: 0 0 6px;">Agency Workspace</h1>
         <p id="wsSubtitle" style="margin: 0; color: var(--ink-muted); font-size: var(--text-sm);">
@@ -21,7 +21,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
       </div>
     </div>
 
-    <div id="wsSignedOut" style="display: none; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
+    <div id="wsSignedOut" style="display: none; padding-top: 24px; border-top: 1px solid var(--border);">
       <h2 style="margin: 0 0 8px;">Sign in to access your workspace</h2>
       <p style="margin: 0 0 16px; color: var(--ink-muted);">
         Sign in to manage your saved match preferences, company certifications, automated notifications, and subscription.
@@ -32,9 +32,9 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
       </div>
     </div>
 
-    <div id="wsContent" style="display: none; flex-direction: column; gap: 28px;">
+    <div id="wsContent" style="display: none; flex-direction: column; gap: 36px;">
       <!-- 1. Match Preferences -->
-      <section style="padding: 22px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
+      <section style="padding-top: 24px; border-top: 1px solid var(--border);">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 14px;">
           <h2 style="margin: 0; font-size: 1.25rem;">1. Daily Match Preferences</h2>
           <span id="wsLastEmail" style="font-size: var(--text-xs); color: var(--ink-muted);"></span>
@@ -98,7 +98,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
       </section>
 
       <!-- 2. Business Profile & Searchable Credential Picker -->
-      <section style="padding: 22px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
+      <section style="padding-top: 24px; border-top: 1px solid var(--border);">
         <h2 style="margin: 0 0 8px; font-size: 1.25rem;">2. Business Profile &amp; Credentials</h2>
         <p style="margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);">
           Used to tailor bid-readiness assessments against turnover ratios, entity jurisdiction, clearances, and frameworks.
@@ -166,7 +166,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
       </section>
 
       <!-- 3. Outbound Automation Delivery -->
-      <section style="padding: 22px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
+      <section style="padding-top: 24px; border-top: 1px solid var(--border);">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px;">
           <h2 style="margin: 0; font-size: 1.25rem;">3. Real-Time Automation Push</h2>
           <span id="wsLastWh" style="font-size: var(--text-xs); color: var(--ink-muted);"></span>
@@ -187,7 +187,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
       </section>
 
       <!-- 4. Pro Direct Workspace Access Key -->
-      <section style="padding: 22px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
+      <section style="padding-top: 24px; border-top: 1px solid var(--border);">
         <h2 style="margin: 0 0 8px; font-size: 1.25rem;">4. Direct Workspace Access Key (Pro Plan)</h2>
         <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted);">
           Connect your agency's internal assistant directly to your live matched tender feed and tailored readiness briefs. Unlocks automatically once your Pro subscription is active.
@@ -199,7 +199,7 @@ import { CATEGORY_SLUGS } from '../lib/discovery.js';
         </div>
       </section>
     </div>
-  </article>
+  </section>
 
   <script is:inline>
     (function () {

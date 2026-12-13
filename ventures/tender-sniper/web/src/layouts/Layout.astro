@@ -1,5 +1,6 @@
 ---
 import { PHASE_1_MARKETS, formatCategoryLabel, loadManifest, withBase } from '../lib/tenders.js';
+import { CATEGORY_SLUGS } from '../lib/discovery.js';
 
 const {
   title = 'Open IT Tenders: Daily Software, Cloud & AI Contracts Across English Markets',
@@ -37,15 +38,28 @@ const globalJsonLd = [
 ];
 
 const manifest = loadManifest();
-const footerCategories = Object.entries(manifest.counts_by_category || {}).slice(0, 5);
-const ukCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
+const countMap = manifest.counts_by_category || {};
+const footerCategories = CATEGORY_SLUGS
+  .map((slug) => [slug, countMap[slug] || 0])
+  .sort((a, b) => b[1] - a[1]);
+const ukCategoryCombos = footerCategories.slice(0, 8).map(([cat]) => ({
   label: `UK ${formatCategoryLabel(cat)}`,
   href: withBase(`/?region=uk&category=${encodeURIComponent(cat)}`),
 }));
-const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
-  label: `EU (EN) ${formatCategoryLabel(cat)}`,
-  href: withBase(`/?region=eu&category=${encodeURIComponent(cat)}`),
-}));
+const intlCategoryCombos = [
+  ...footerCategories.slice(0, 4).map(([cat]) => ({
+    label: `EU (EN) ${formatCategoryLabel(cat)}`,
+    href: withBase(`/?region=eu&category=${encodeURIComponent(cat)}`),
+  })),
+  ...footerCategories.slice(0, 2).map(([cat]) => ({
+    label: `Canada ${formatCategoryLabel(cat)}`,
+    href: withBase(`/?region=ca&category=${encodeURIComponent(cat)}`),
+  })),
+  ...footerCategories.slice(0, 2).map(([cat]) => ({
+    label: `Australia ${formatCategoryLabel(cat)}`,
+    href: withBase(`/?region=au&category=${encodeURIComponent(cat)}`),
+  })),
+];
 ---
 <!doctype html>
 <html lang="en" data-theme="dark">
@@ -667,12 +681,23 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
         border-top: 2px solid var(--border-strong);
       }
       .ledger-row {
+        position: relative;
         display: grid;
         grid-template-columns: 112px minmax(0, 1fr) 216px;
         gap: 20px;
-        padding: 22px 0;
+        padding: 22px 12px;
+        margin: 0 -12px;
         border-bottom: 1px solid var(--border);
+        border-radius: 6px;
         align-items: start;
+        cursor: pointer;
+        transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .ledger-row:hover {
+        background: var(--surface);
+      }
+      .ledger-row:hover .ledger-title a {
+        color: var(--accent);
       }
       .ledger-score {
         font-size: var(--text-sm);
@@ -702,6 +727,11 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
         overflow-wrap: anywhere;
       }
       .ledger-title a { color: var(--ink); }
+      .ledger-title a::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
       .ledger-title a:hover { color: var(--accent); }
       .ledger-buyer {
         font-size: var(--text-sm);
@@ -1029,7 +1059,7 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
         display: flex;
         gap: 16px;
         width: max-content;
-        animation: testiScroll 95s linear infinite;
+        animation: testiScroll 160s linear infinite;
         will-change: transform;
       }
       .testi-viewport:hover .testi-track,
@@ -1252,7 +1282,6 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
         </a>
         <div class="nav-controls">
           <nav class="nav-desktop" aria-label="Primary">
-            <a href={withBase('/')}>Open tenders</a>
             <a href={withBase('/#how-it-works')}>How it works</a>
             <a id="navAccountDesktop" href={withBase('/signin/')}>Sign in</a>
             <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
@@ -1287,7 +1316,6 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
         </div>
       </div>
       <nav id="mobileDrawer" class="mobile-drawer" aria-label="Mobile navigation">
-        <a href={withBase('/')}>Open tenders</a>
         <a href={withBase('/#how-it-works')}>How it works</a>
         <a id="navAccountMobile" href={withBase('/signin/')}>Sign in</a>
         <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
@@ -1309,10 +1337,10 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
           </div>
 
           <div>
-            <h2 class="footer-heading">By category</h2>
+            <h2 class="footer-heading">By category (12)</h2>
             <ul class="footer-list">
-              {footerCategories.map(([cat]) => (
-                <li><a href={withBase(`/category/${cat}/`)}>{formatCategoryLabel(cat)} tenders</a></li>
+              {footerCategories.map(([cat, cnt]) => (
+                <li><a href={withBase(`/category/${cat}/`)}>{formatCategoryLabel(cat)}{cnt > 0 ? ` (${cnt})` : ''}</a></li>
               ))}
             </ul>
           </div>
@@ -1327,9 +1355,9 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
           </div>
 
           <div>
-            <h2 class="footer-heading">EU (English) by category</h2>
+            <h2 class="footer-heading">EU, Canada &amp; Australia</h2>
             <ul class="footer-list">
-              {euCategoryCombos.map((item) => (
+              {intlCategoryCombos.map((item) => (
                 <li><a href={item.href}>{item.label}</a></li>
               ))}
             </ul>
