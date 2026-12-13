@@ -1440,7 +1440,12 @@ const intlCategoryCombos = [
           try {
             await fetch(`${apiBase}/api/auth/logout`, { method: 'POST', credentials: 'include' });
           } catch {}
-          try { sessionStorage.removeItem('oit_me_cache'); } catch {}
+          try {
+            sessionStorage.removeItem('oit_me_cache');
+            localStorage.removeItem('oit_ws_me_v1');
+            localStorage.removeItem('oit_ws_matched_v1');
+            localStorage.removeItem('oit_profile_rev');
+          } catch {}
           document.documentElement.classList.remove('oit-authed');
           window.location.href = '/';
         }

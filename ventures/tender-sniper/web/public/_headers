@@ -5,7 +5,13 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-  Cache-Control: public, max-age=0, s-maxage=3600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
+
+/workspace/*
+  Cache-Control: private, no-cache
+
+/signin/*
+  Cache-Control: private, no-cache
 
 /_assets/*
   Cache-Control: public, max-age=31536000, immutable

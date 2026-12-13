@@ -200,11 +200,14 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
 
       <!-- TAB 0: MATCHED FEED (PROCESSED SUBSCRIBER TENDERS) -->
       <div id="panel-matched" class="ws-panel active" role="tabpanel" style="max-width: 100%;">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;">
           <p id="wsMatchedSummary" style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
             Loading your matched tenders and tailored readiness checks...
           </p>
-          <a href={withBase('/')} style="font-size: var(--text-sm);">Browse all open tenders &rarr;</a>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <button id="wsRefreshFeedBtn" type="button" class="icon-btn" style="padding: 6px 12px; font-size: var(--text-xs);">Refresh feed</button>
+            <a href={withBase('/')} style="font-size: var(--text-sm);">Browse all open tenders &rarr;</a>
+          </div>
         </div>
         <div id="wsMatchedList" style="border-top: 1px solid var(--border);"></div>
       </div>
@@ -605,83 +608,153 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
 
         document.getElementById('wsLoading').style.display = 'none';
         document.getElementById('wsApp').style.display = '';
-        loadMatchedFeed();
       }
 
-      async function loadMatchedFeed() {
+      const CACHE_TTL_MS = 1000 * 60 * 15; // 15 minutes
+      const CATALOG_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
+
+      function readCache(key, ttlMs) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed.ts !== 'number') return null;
+          return { data: parsed.data, fresh: Date.now() - parsed.ts < ttlMs };
+        } catch {
+          return null;
+        }
+      }
+
+      function writeCache(key, data) {
+        try {
+          localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data }));
+        } catch {}
+      }
+
+      function bumpProfileRev() {
+        try {
+          localStorage.setItem('oit_profile_rev', String(Date.now()));
+          localStorage.removeItem('oit_ws_me_v1');
+          localStorage.removeItem('oit_ws_matched_v1');
+        } catch {}
+      }
+
+      function renderMatchedFeed(data) {
         const sumEl = document.getElementById('wsMatchedSummary');
         const listEl = document.getElementById('wsMatchedList');
         if (!listEl) return;
+        const items = data.items || [];
+        if (sumEl) {
+          sumEl.textContent = `${data.total_matched || items.length} open tenders currently match your criteria. Click any tender to open its full qualification brief.`;
+        }
+        listEl.innerHTML = '';
+        if (!items.length) {
+          listEl.innerHTML = '<p style="padding:20px 0;color:var(--ink-muted);font-size:var(--text-sm);">No tenders match your current filters. Try widening your markets, categories, or minimum budget in Match Preferences.</p>';
+          return;
+        }
+        items.forEach((t) => {
+          const r = t.readiness || {};
+          const badgeColor =
+            r.verdict === 'GO'
+              ? 'var(--status-go)'
+              : r.verdict === 'NO_GO_BLOCKER'
+              ? 'var(--status-exclude)'
+              : 'var(--signal)';
+          const row = document.createElement('a');
+          row.href = `/tender/${encodeURIComponent(t.slug)}/`;
+          row.style.cssText = 'display:block;padding:18px 0;border-bottom:1px solid var(--border);text-decoration:none;color:inherit;';
+          const flags = [...(r.blockers || []), ...(r.cautions || [])].slice(0, 2).join(' · ');
+          row.innerHTML = `
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;">
+              <span style="font-size:var(--text-xs);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:${badgeColor};">${r.verdict_label || 'Worth review'}</span>
+              <span style="font-size:var(--text-xs);color:var(--ink-muted);">${r.vehicle || 'Open Tender'} · ${t.budget_text}</span>
+            </div>
+            <div style="margin:6px 0 4px;font-family:var(--font-serif);font-size:1.18rem;font-weight:500;color:var(--ink);line-height:1.3;">${t.title}</div>
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;font-size:var(--text-sm);color:var(--ink-muted);">
+              <span>${t.buyer_name} · ${t.country_name}</span>
+              <span>${t.deadline_at ? `Due ${t.deadline_at}${t.days_remaining != null ? ` (${t.days_remaining}d left)` : ''}` : 'See notice'}</span>
+            </div>
+            ${flags ? `<div style="margin-top:6px;font-size:var(--text-xs);color:var(--ink-muted);">Notes: ${flags}</div>` : ''}
+          `;
+          listEl.appendChild(row);
+        });
+      }
+
+      async function loadMatchedFeed(force = false) {
+        const cached = readCache('oit_ws_matched_v1', CACHE_TTL_MS);
+        if (cached?.data && !force) {
+          renderMatchedFeed(cached.data);
+          if (cached.fresh) return;
+        }
+        const sumEl = document.getElementById('wsMatchedSummary');
         try {
           const res = await fetch(`${API_BASE}/api/matched-tenders?limit=25`, { credentials: 'include' });
           const data = await res.json();
           if (!res.ok || !data?.ok) {
-            if (sumEl) sumEl.textContent = 'Could not load matched tenders right now.';
+            if (!cached?.data && sumEl) sumEl.textContent = 'Could not load matched tenders right now.';
             return;
           }
-          const items = data.items || [];
-          if (sumEl) {
-            sumEl.textContent = `${data.total_matched || items.length} open tenders currently match your criteria. Click any tender to open its full qualification brief.`;
-          }
-          listEl.innerHTML = '';
-          if (!items.length) {
-            listEl.innerHTML = '<p style="padding:20px 0;color:var(--ink-muted);font-size:var(--text-sm);">No tenders match your current filters. Try widening your markets, categories, or minimum budget in Match Preferences.</p>';
-            return;
-          }
-          items.forEach((t) => {
-            const r = t.readiness || {};
-            const badgeColor =
-              r.verdict === 'GO'
-                ? 'var(--status-go)'
-                : r.verdict === 'NO_GO_BLOCKER'
-                ? 'var(--status-exclude)'
-                : 'var(--signal)';
-            const row = document.createElement('a');
-            row.href = `/tender/${encodeURIComponent(t.slug)}/`;
-            row.style.cssText = 'display:block;padding:18px 0;border-bottom:1px solid var(--border);text-decoration:none;color:inherit;';
-            const flags = [...(r.blockers || []), ...(r.cautions || [])].slice(0, 2).join(' · ');
-            row.innerHTML = `
-              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;">
-                <span style="font-size:var(--text-xs);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:${badgeColor};">${r.verdict_label || 'Worth review'}</span>
-                <span style="font-size:var(--text-xs);color:var(--ink-muted);">${r.vehicle || 'Open Tender'} · ${t.budget_text}</span>
-              </div>
-              <div style="margin:6px 0 4px;font-family:var(--font-serif);font-size:1.18rem;font-weight:500;color:var(--ink);line-height:1.3;">${t.title}</div>
-              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;font-size:var(--text-sm);color:var(--ink-muted);">
-                <span>${t.buyer_name} · ${t.country_name}</span>
-                <span>${t.deadline_at ? `Due ${t.deadline_at}${t.days_remaining != null ? ` (${t.days_remaining}d left)` : ''}` : 'See notice'}</span>
-              </div>
-              ${flags ? `<div style="margin-top:6px;font-size:var(--text-xs);color:var(--ink-muted);">Notes: ${flags}</div>` : ''}
-            `;
-            listEl.appendChild(row);
-          });
+          writeCache('oit_ws_matched_v1', data);
+          renderMatchedFeed(data);
         } catch {
-          if (sumEl) sumEl.textContent = 'Could not load matched tenders right now.';
+          if (!cached?.data && sumEl) sumEl.textContent = 'Could not load matched tenders right now.';
         }
       }
 
       async function boot() {
-        try {
-          const catRes = await fetch('/catalog.json');
-          if (catRes.ok) {
-            const raw = await catRes.json();
-            catalogOptions = raw.map((x) => ({ id: x.id, label: x.label, meta: x.market_scope }));
-          }
-        } catch {}
+        const catCached = readCache('oit_catalog_v1', CATALOG_TTL_MS);
+        if (catCached?.data) {
+          catalogOptions = catCached.data;
+        } else {
+          fetch('/catalog.json')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((raw) => {
+              if (!raw) return;
+              catalogOptions = raw.map((x) => ({ id: x.id, label: x.label, meta: x.market_scope }));
+              writeCache('oit_catalog_v1', catalogOptions);
+            })
+            .catch(() => {});
+        }
+
+        const isAuthedHint = document.cookie.includes('oit_logged_in=1');
+        const meCached = isAuthedHint ? readCache('oit_ws_me_v1', CACHE_TTL_MS) : null;
+
+        // Instant zero-buffering paint from cache when available!
+        if (meCached?.data?.authenticated) {
+          populate(meCached.data);
+          loadMatchedFeed(false);
+          if (meCached.fresh) return;
+        }
 
         try {
           const res = await fetch(`${API_BASE}/api/me`, { credentials: 'include' });
           const data = await res.json();
           if (!data?.authenticated) {
+            localStorage.removeItem('oit_ws_me_v1');
+            localStorage.removeItem('oit_ws_matched_v1');
             document.getElementById('wsLoading').style.display = 'none';
+            document.getElementById('wsApp').style.display = 'none';
             document.getElementById('wsSignedOut').style.display = '';
             return;
           }
+          writeCache('oit_ws_me_v1', data);
           populate(data);
+          loadMatchedFeed(false);
         } catch {
-          document.getElementById('wsLoading').style.display = 'none';
-          document.getElementById('wsSignedOut').style.display = '';
+          if (!meCached?.data?.authenticated) {
+            document.getElementById('wsLoading').style.display = 'none';
+            document.getElementById('wsSignedOut').style.display = '';
+          }
         }
       }
+
+      document.getElementById('wsRefreshFeedBtn')?.addEventListener('click', () => {
+        const btn = document.getElementById('wsRefreshFeedBtn');
+        if (btn) btn.textContent = 'Refreshing...';
+        loadMatchedFeed(true).finally(() => {
+          if (btn) btn.textContent = 'Refresh feed';
+        });
+      });
 
       document.getElementById('wsSavePrefsBtn')?.addEventListener('click', async () => {
         const msg = document.getElementById('wsPrefsMsg');
@@ -700,7 +773,10 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           }),
         });
         if (msg) msg.textContent = res.ok ? 'Saved.' : 'Could not save preferences.';
-        if (res.ok) loadMatchedFeed();
+        if (res.ok) {
+          bumpProfileRev();
+          loadMatchedFeed(true);
+        }
       });
 
       document.getElementById('wsSaveBpBtn')?.addEventListener('click', async () => {
@@ -724,7 +800,10 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           credPicker.setItems(data.credentials.map((c) => ({ id: c.id, label: c.label })));
         }
         if (msg) msg.textContent = res.ok ? 'Business profile saved.' : 'Could not save profile.';
-        if (res.ok) loadMatchedFeed();
+        if (res.ok) {
+          bumpProfileRev();
+          loadMatchedFeed(true);
+        }
       });
 
       document.getElementById('wsSaveWhBtn')?.addEventListener('click', async () => {
@@ -782,6 +861,11 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
 
       document.getElementById('wsLogoutBtn')?.addEventListener('click', async () => {
         await fetch(`${API_BASE}/api/auth/logout`, { method: 'POST', credentials: 'include' });
+        try {
+          localStorage.removeItem('oit_ws_me_v1');
+          localStorage.removeItem('oit_ws_matched_v1');
+          localStorage.removeItem('oit_profile_rev');
+        } catch {}
         window.location.href = '/';
       });
 
