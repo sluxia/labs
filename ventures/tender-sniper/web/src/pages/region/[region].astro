@@ -1,0 +1,34 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TenderCard from '../../components/TenderCard.astro';
+import { loadActiveTenders, withBase } from '../../lib/tenders.js';
+
+export function getStaticPaths() {
+  const tenders = loadActiveTenders();
+  return ['eu', 'uk', 'us'].map((region) => ({
+    params: { region },
+    props: {
+      region,
+      tenders: tenders.filter((t) => t.region.toLowerCase() === region),
+    },
+  }));
+}
+
+const { region, tenders } = Astro.props;
+const label = region.toUpperCase();
+---
+<Layout
+  title={`${label} Open IT & AI Public Tenders — Tender Sniper`}
+  description={`Browse ${tenders.length} active normalized ${label} public procurement IT, software, and AI contracts with EUR budgets and deadlines.`}
+>
+  <p style="margin:0 0 12px;font-size:0.88rem;"><a href={withBase('/')}>← All Regions</a></p>
+  <h1 style="margin:0 0 8px;">{label} Open IT &amp; Software Tenders ({tenders.length})</h1>
+  <p style="margin:0 0 24px;color:var(--muted);">
+    Static JSON feed for this region: <a href={withBase(`/data/v1/by-region/${region}.json`)}>by-region/{region}.json</a>
+  </p>
+  {tenders.length === 0 ? (
+    <div class="card">No active tenders ingested for {label} yet. Set <code>SAM_API_KEY</code> in GitHub Secrets to enable US federal SAM.gov notices.</div>
+  ) : (
+    tenders.map((t) => <TenderCard tender={t} />)
+  )}
+</Layout>

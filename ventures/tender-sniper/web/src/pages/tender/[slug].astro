@@ -1,0 +1,82 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { formatBudget, formatCategoryLabel, loadActiveTenders, withBase } from '../../lib/tenders.js';
+
+export function getStaticPaths() {
+  const tenders = loadActiveTenders();
+  return tenders.map((tender) => ({
+    params: { slug: tender.slug },
+    props: { tender },
+  }));
+}
+
+const { tender } = Astro.props;
+const budgetText = formatBudget(tender.budget);
+const badgeClass = tender.verdict === 'STRONG_GO' ? 'badge-go' : 'badge-review';
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'GovernmentService',
+  name: tender.title,
+  provider: { '@type': 'Organization', name: tender.buyer.name },
+  areaServed: tender.country_name,
+  url: tender.portal_url,
+};
+---
+<Layout
+  title={`${tender.title} — Go/No-Go Brief | Tender Sniper`}
+  description={`${tender.buyer.name} (${tender.country_name}) · Budget: ${budgetText} · Deadline: ${tender.deadline_at || 'See notice'}`}
+  jsonLd={jsonLd}
+>
+  <p style="margin:0 0 14px;font-size:0.88rem;">
+    <a href={withBase('/')}>← All Tenders</a> · <a href={withBase(`/region/${tender.region.toLowerCase()}/`)}>{tender.region}</a>
+  </p>
+
+  <article class="card">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">
+      <span class={`badge ${badgeClass}`}>{tender.verdict} · Fit {tender.fit_score}/100</span>
+      <span style="color:var(--muted);font-size:0.88rem;">{tender.country_name} ({tender.country_code}) · {tender.source}</span>
+    </div>
+    <h1 style="margin:0 0 12px;font-size:1.75rem;line-height:1.25;">{tender.title}</h1>
+    <p style="margin:0 0 20px;color:#cbd5e1;">Buyer: <strong>{tender.buyer.name}</strong></p>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px;">
+      <div style="background:var(--surface-2);padding:12px;border-radius:8px;">
+        <div style="font-size:0.75rem;color:var(--muted);">ESTIMATED BUDGET</div>
+        <div style="font-weight:700;margin-top:4px;">{budgetText}</div>
+      </div>
+      <div style="background:var(--surface-2);padding:12px;border-radius:8px;">
+        <div style="font-size:0.75rem;color:var(--muted);">DEADLINE</div>
+        <div style="font-weight:700;margin-top:4px;">{tender.deadline_at || 'See portal'} {tender.days_remaining != null ? `(${tender.days_remaining}d left)` : ''}</div>
+      </div>
+      <div style="background:var(--surface-2);padding:12px;border-radius:8px;">
+        <div style="font-size:0.75rem;color:var(--muted);">PUBLISHED</div>
+        <div style="font-weight:700;margin-top:4px;">{tender.published_at}</div>
+      </div>
+      <div style="background:var(--surface-2);padding:12px;border-radius:8px;">
+        <div style="font-size:0.75rem;color:var(--muted);">BUDGET BAND</div>
+        <div style="font-weight:700;margin-top:4px;text-transform:uppercase;">{tender.budget.band}</div>
+      </div>
+    </div>
+
+    <h2 style="font-size:1.05rem;margin:0 0 8px;">Scope Summary</h2>
+    <p style="margin:0 0 18px;color:var(--muted);">{tender.summary}</p>
+
+    <h2 style="font-size:1.05rem;margin:0 0 8px;">Fit Score Breakdown</h2>
+    <ul style="margin:0 0 18px;padding-left:20px;color:#cbd5e1;">
+      {tender.score_reasons.map((r) => <li>{r}</li>)}
+    </ul>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px;">
+      {tender.taxonomy.categories.map((cat) => (
+        <a class="tag" href={withBase(`/category/${cat}/`)}>{formatCategoryLabel(cat)}</a>
+      ))}
+      {(tender.taxonomy.cpv_codes || []).map((c) => <span class="tag">CPV {c}</span>)}
+      {(tender.taxonomy.naics_codes || []).map((c) => <span class="tag">NAICS {c}</span>)}
+    </div>
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+      <a class="btn" href={tender.portal_url} target="_blank" rel="noopener noreferrer">Open Official Tender Portal ↗</a>
+      <a class="btn btn-ghost" href={withBase('/#mcp')}>Query via MCP (uid: {tender.uid})</a>
+    </div>
+  </article>
+</Layout>

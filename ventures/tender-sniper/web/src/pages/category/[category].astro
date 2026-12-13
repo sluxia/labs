@@ -1,0 +1,32 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TenderCard from '../../components/TenderCard.astro';
+import { formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
+
+export function getStaticPaths() {
+  const manifest = loadManifest();
+  const tenders = loadActiveTenders();
+  const cats = Object.keys(manifest.counts_by_category || {});
+  return cats.map((category) => ({
+    params: { category },
+    props: {
+      category,
+      tenders: tenders.filter((t) => (t.taxonomy?.categories || []).includes(category)),
+    },
+  }));
+}
+
+const { category, tenders } = Astro.props;
+const label = formatCategoryLabel(category);
+---
+<Layout
+  title={`${label} Public Tenders (EU & UK) — Tender Sniper`}
+  description={`Explore ${tenders.length} active ${label} government procurement contracts normalized with agency fit scores and direct official links.`}
+>
+  <p style="margin:0 0 12px;font-size:0.88rem;"><a href={withBase('/')}>← All Categories</a></p>
+  <h1 style="margin:0 0 8px;">{label} Public Tenders ({tenders.length})</h1>
+  <p style="margin:0 0 24px;color:var(--muted);">
+    Static JSON feed for this category: <a href={withBase(`/data/v1/by-category/${category}.json`)}>by-category/{category}.json</a>
+  </p>
+  {tenders.map((t) => <TenderCard tender={t} />)}
+</Layout>

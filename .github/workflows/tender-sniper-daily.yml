@@ -1,0 +1,60 @@
+name: Tender Sniper Daily Sync & Astro Build
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  ingest-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Tender Sniper ingestion & v1 JSON DB export
+        env:
+          SAM_API_KEY: ${{ secrets.SAM_API_KEY }}
+        run: |
+          python3 ventures/tender-sniper/cli.py run \
+            --days-back 14 \
+            --limit 30 \
+            --out-dir ventures/tender-sniper/output
+
+      - name: Run governance & normalization unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify MCP server against fresh v1 JSON DB
+        working-directory: ventures/tender-sniper/mcp
+        run: |
+          npm install
+          npm test
+
+      - name: Build Astro static SEO site
+        working-directory: ventures/tender-sniper/web
+        env:
+          ASTRO_BASE: "/labs"
+        run: |
+          npm install
+          npm run build
+
+      - name: Upload Astro dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tender-sniper-web-dist
+          path: ventures/tender-sniper/web/dist
