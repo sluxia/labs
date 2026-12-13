@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
+import CriteriaBar from '../../components/CriteriaBar.astro';
 import {
   PHASE_1_MARKETS,
   countryFlag,
@@ -43,7 +44,7 @@ const label = market.label;
   <section style="margin-bottom: 12px;">
     <h1>{countryFlag(market.flagCode)} {label} open public IT tenders</h1>
     <p class="hero-subtitle">
-      {totalInRegion} active contracts tracked in {label}. Subscribe for daily filtered alerts and full Go/No-Go briefs.
+      {totalInRegion} active contracts tracked in {label}. Subscribe for daily filtered alerts and structured tender briefs matched to your criteria.
     </p>
     <div class="filter-bar" role="search" aria-label="Filter market tenders">
       <div class="search-field">
@@ -82,6 +83,8 @@ const label = market.label;
         </select>
       </div>
     </div>
+
+    <CriteriaBar />
   </section>
 
   {tenders.length === 0 ? (
@@ -106,11 +109,13 @@ const label = market.label;
       function applyFilters() {
         const q = (searchBox?.value || '').trim().toLowerCase();
         const cat = categorySelect?.value || 'ALL';
+        const criteria = window.tsCriteria;
         let visible = 0;
         rows.forEach((row) => {
           const rCats = (row.getAttribute('data-categories') || '').split(',').filter(Boolean);
           const rSearch = row.getAttribute('data-search') || '';
-          const show = (cat === 'ALL' || rCats.includes(cat)) && (!q || rSearch.includes(q));
+          const criteriaResult = criteria ? criteria.evaluateRow(row) : { visible: true };
+          const show = (cat === 'ALL' || rCats.includes(cat)) && (!q || rSearch.includes(q)) && criteriaResult.visible;
           row.style.display = show ? '' : 'none';
           if (show) visible += 1;
         });
@@ -118,6 +123,8 @@ const label = market.label;
       }
       searchBox?.addEventListener('input', applyFilters);
       categorySelect?.addEventListener('change', applyFilters);
+      window.addEventListener('ts-criteria-change', applyFilters);
+      applyFilters();
     })();
   </script>
 </Layout>

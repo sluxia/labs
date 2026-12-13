@@ -1,0 +1,336 @@
+---
+---
+<div class="criteria-wrap" aria-label="My criteria matcher">
+  <div class="criteria-toolbar">
+    <button
+      id="criteriaToggle"
+      class="criteria-toggle"
+      type="button"
+      aria-expanded="false"
+      aria-controls="criteriaPanel"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="4" x2="20" y1="6" y2="6"></line>
+        <circle cx="9" cy="6" r="2" fill="currentColor"></circle>
+        <line x1="4" x2="20" y1="12" y2="12"></line>
+        <circle cx="15" cy="12" r="2" fill="currentColor"></circle>
+        <line x1="4" x2="20" y1="18" y2="18"></line>
+        <circle cx="11" cy="18" r="2" fill="currentColor"></circle>
+      </svg>
+      <span id="criteriaToggleLabel">Set my criteria</span>
+      <svg class="criteria-toggle-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m6 9 6 6 6-6"></path>
+      </svg>
+    </button>
+    <span class="criteria-hint">Match open tenders to your deal size, lead time, and keywords — no sign-in needed.</span>
+  </div>
+
+  <div id="criteriaPanel" class="criteria-panel" hidden>
+    <div class="criteria-grid">
+      <div class="criteria-field">
+        <label class="criteria-label" for="criteriaMinBudget">Min deal size</label>
+        <select id="criteriaMinBudget" class="criteria-select">
+          <option value="">Any</option>
+          <option value="50000">€50k+</option>
+          <option value="100000">€100k+</option>
+          <option value="250000">€250k+</option>
+          <option value="500000">€500k+</option>
+        </select>
+      </div>
+
+      <div class="criteria-field">
+        <label class="criteria-label" for="criteriaMinDays">Min lead time</label>
+        <select id="criteriaMinDays" class="criteria-select">
+          <option value="">Any</option>
+          <option value="7">7+ days</option>
+          <option value="14">14+ days</option>
+          <option value="30">30+ days</option>
+        </select>
+      </div>
+
+      <div class="criteria-field">
+        <label class="criteria-label" for="criteriaMustHave">Must-have keywords</label>
+        <input
+          id="criteriaMustHave"
+          class="criteria-input"
+          type="text"
+          placeholder="e.g. cloud, azure, ai"
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="criteria-field">
+        <label class="criteria-label" for="criteriaExclude">Exclude keywords</label>
+        <input
+          id="criteriaExclude"
+          class="criteria-input"
+          type="text"
+          placeholder="e.g. clearance, hardware"
+          autocomplete="off"
+        />
+      </div>
+    </div>
+
+    <div class="criteria-footer">
+      <label class="criteria-check" for="criteriaHideNonMatches">
+        <input id="criteriaHideNonMatches" type="checkbox" />
+        <span>Hide non-matches</span>
+      </label>
+      <button id="criteriaReset" class="filter-reset" type="button">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (function () {
+    const STORAGE_KEY = 'ts_match_criteria';
+    const toggleBtn = document.getElementById('criteriaToggle');
+    const toggleLabel = document.getElementById('criteriaToggleLabel');
+    const panel = document.getElementById('criteriaPanel');
+    const minBudgetEl = document.getElementById('criteriaMinBudget');
+    const minDaysEl = document.getElementById('criteriaMinDays');
+    const mustHaveEl = document.getElementById('criteriaMustHave');
+    const excludeEl = document.getElementById('criteriaExclude');
+    const hideEl = document.getElementById('criteriaHideNonMatches');
+    const resetBtn = document.getElementById('criteriaReset');
+
+    function parseKeywords(raw) {
+      return String(raw || '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+    }
+
+    function escapeRegExp(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function buildWordRegex(term) {
+      const escaped = escapeRegExp(term);
+      const startBoundary = /^\w/.test(term) ? '\\b' : '';
+      const endBoundary = /\w$/.test(term) ? '\\b' : '';
+      return new RegExp(`${startBoundary}${escaped}${endBoundary}`, 'i');
+    }
+
+    function defaultState() {
+      return {
+        minBudgetEur: null,
+        minDays: null,
+        mustHave: [],
+        exclude: [],
+        hideNonMatches: false,
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return defaultState();
+        return {
+          minBudgetEur: parsed.minBudgetEur ? Number(parsed.minBudgetEur) : null,
+          minDays: parsed.minDays ? Number(parsed.minDays) : null,
+          mustHave: Array.isArray(parsed.mustHave)
+            ? parsed.mustHave.map((s) => String(s).trim().toLowerCase()).filter(Boolean)
+            : parseKeywords(parsed.mustHave),
+          exclude: Array.isArray(parsed.exclude)
+            ? parsed.exclude.map((s) => String(s).trim().toLowerCase()).filter(Boolean)
+            : parseKeywords(parsed.exclude),
+          hideNonMatches: Boolean(parsed.hideNonMatches),
+        };
+      } catch {
+        return defaultState();
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    function activeCriteriaCount(s) {
+      let n = 0;
+      if (s.minBudgetEur && s.minBudgetEur > 0) n += 1;
+      if (s.minDays && s.minDays > 0) n += 1;
+      if (s.mustHave.length > 0) n += 1;
+      if (s.exclude.length > 0) n += 1;
+      return n;
+    }
+
+    function syncInputsFromState() {
+      if (minBudgetEl) minBudgetEl.value = state.minBudgetEur ? String(state.minBudgetEur) : '';
+      if (minDaysEl) minDaysEl.value = state.minDays ? String(state.minDays) : '';
+      if (mustHaveEl) mustHaveEl.value = state.mustHave.join(', ');
+      if (excludeEl) excludeEl.value = state.exclude.join(', ');
+      if (hideEl) hideEl.checked = Boolean(state.hideNonMatches);
+    }
+
+    function syncToggleLabel() {
+      const count = activeCriteriaCount(state);
+      if (toggleLabel) {
+        toggleLabel.textContent = count > 0 ? `My criteria (${count})` : 'Set my criteria';
+      }
+      if (toggleBtn) {
+        toggleBtn.classList.toggle('is-active', count > 0);
+      }
+    }
+
+    function readStateFromInputs() {
+      state = {
+        minBudgetEur: minBudgetEl && minBudgetEl.value ? Number(minBudgetEl.value) : null,
+        minDays: minDaysEl && minDaysEl.value ? Number(minDaysEl.value) : null,
+        mustHave: parseKeywords(mustHaveEl ? mustHaveEl.value : ''),
+        exclude: parseKeywords(excludeEl ? excludeEl.value : ''),
+        hideNonMatches: Boolean(hideEl && hideEl.checked),
+      };
+      saveState();
+      syncToggleLabel();
+      window.dispatchEvent(new CustomEvent('ts-criteria-change', { detail: state }));
+    }
+
+    function evaluateRow(row) {
+      const pill = row.querySelector('.criteria-match-pill');
+      const total = activeCriteriaCount(state);
+
+      if (total === 0) {
+        if (pill) {
+          pill.hidden = true;
+          pill.textContent = '';
+          pill.removeAttribute('title');
+          pill.className = 'criteria-match-pill';
+        }
+        return { visible: true, active: false, isMatch: true };
+      }
+
+      const searchText = row.getAttribute('data-search') || '';
+      const rawBudget = row.getAttribute('data-budget-eur') || '';
+      const rawDays = row.getAttribute('data-days-remaining') || '';
+      const budgetEur = rawBudget !== '' ? Number(rawBudget) : null;
+      const daysRem = rawDays !== '' ? Number(rawDays) : null;
+
+      let matchedExclude = null;
+      if (state.exclude.length > 0) {
+        for (const term of state.exclude) {
+          if (buildWordRegex(term).test(searchText)) {
+            matchedExclude = term;
+            break;
+          }
+        }
+      }
+
+      if (matchedExclude) {
+        if (pill) {
+          pill.hidden = false;
+          pill.textContent = 'Excluded term';
+          pill.setAttribute('title', `Matches excluded keyword: ${matchedExclude}`);
+          pill.className = 'criteria-match-pill match-excluded';
+        }
+        return {
+          visible: !state.hideNonMatches,
+          active: true,
+          isMatch: false,
+        };
+      }
+
+      let passed = 0;
+      let budgetUndisclosed = false;
+      let daysUnknown = false;
+
+      if (state.minBudgetEur && state.minBudgetEur > 0) {
+        if (budgetEur === null || Number.isNaN(budgetEur)) {
+          budgetUndisclosed = true;
+        } else if (budgetEur >= state.minBudgetEur) {
+          passed += 1;
+        }
+      }
+
+      if (state.minDays && state.minDays > 0) {
+        if (daysRem === null || Number.isNaN(daysRem)) {
+          daysUnknown = true;
+        } else if (daysRem >= state.minDays) {
+          passed += 1;
+        }
+      }
+
+      if (state.mustHave.length > 0) {
+        const hit = state.mustHave.some((term) => buildWordRegex(term).test(searchText));
+        if (hit) passed += 1;
+      }
+
+      if (state.exclude.length > 0) {
+        passed += 1;
+      }
+
+      const isFullMatch = passed === total && !budgetUndisclosed && !daysUnknown;
+      const notes = [];
+      if (budgetUndisclosed) notes.push('budget undisclosed');
+      if (daysUnknown) notes.push('deadline unknown');
+
+      if (pill) {
+        pill.hidden = false;
+        pill.removeAttribute('title');
+        if (isFullMatch) {
+          pill.textContent = `✓ ${passed}/${total} criteria`;
+          pill.className = 'criteria-match-pill match-full';
+        } else {
+          const suffix = notes.length > 0 ? ` · ${notes.join(', ')}` : '';
+          pill.textContent = `${passed}/${total} criteria${suffix}`;
+          pill.className =
+            passed > 0 || notes.length > 0
+              ? 'criteria-match-pill match-partial'
+              : 'criteria-match-pill match-excluded';
+        }
+      }
+
+      return {
+        visible: !state.hideNonMatches || isFullMatch,
+        active: true,
+        isMatch: isFullMatch,
+      };
+    }
+
+    function resetCriteria() {
+      state = defaultState();
+      saveState();
+      syncInputsFromState();
+      syncToggleLabel();
+      window.dispatchEvent(new CustomEvent('ts-criteria-change', { detail: state }));
+    }
+
+    if (toggleBtn && panel) {
+      toggleBtn.addEventListener('click', function () {
+        const isOpen = !panel.hidden;
+        panel.hidden = isOpen;
+        toggleBtn.setAttribute('aria-expanded', String(!isOpen));
+      });
+    }
+
+    minBudgetEl?.addEventListener('change', readStateFromInputs);
+    minDaysEl?.addEventListener('change', readStateFromInputs);
+    mustHaveEl?.addEventListener('input', readStateFromInputs);
+    excludeEl?.addEventListener('input', readStateFromInputs);
+    hideEl?.addEventListener('change', readStateFromInputs);
+    resetBtn?.addEventListener('click', resetCriteria);
+
+    syncInputsFromState();
+    syncToggleLabel();
+
+    window.tsCriteria = {
+      evaluateRow,
+      isActive: function () {
+        return activeCriteriaCount(state) > 0;
+      },
+      shouldHideNonMatches: function () {
+        return activeCriteriaCount(state) > 0 && Boolean(state.hideNonMatches);
+      },
+      getState: function () {
+        return state;
+      },
+      reset: resetCriteria,
+    };
+  })();
+</script>
