@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import inspect
 import io
 import json
 import sys
@@ -18,7 +19,7 @@ VENTURE_ROOT = Path(__file__).resolve().parents[1]
 if str(VENTURE_ROOT) not in sys.path:
     sys.path.insert(0, str(VENTURE_ROOT))
 
-from sniper.connectors import UK_FTS_API_BASE, fetch_uk_find_a_tender
+from sniper.connectors import UK_FTS_API_BASE, fetch_uk_contracts_finder, fetch_uk_find_a_tender
 from sniper.engine import fetch_top_tenders, score_tender, upsert_tenders
 from sniper.normalize import FX_TO_EUR, normalize_notice
 
@@ -456,6 +457,192 @@ class TestUKFindATenderConnector(unittest.TestCase):
             self.assertEqual(len(top), 1)
             self.assertEqual(top[0]["source"], "uk_fts")
             self.assertEqual(top[0]["uid"], "uk_fts:ocds-h6vhtk-04f9a1")
+
+    def test_default_parameters_and_12_page_pagination_cap(self) -> None:
+        sig = inspect.signature(fetch_uk_find_a_tender)
+        self.assertEqual(sig.parameters["days_back"].default, 30)
+        self.assertEqual(sig.parameters["limit"].default, 40)
+        self.assertEqual(sig.parameters["max_pages"].default, 12)
+        self.assertEqual(sig.parameters["page_cooldown"].default, 0.6)
+
+        calls: list[str] = []
+
+        def fake_urlopen(req, timeout=25):
+            calls.append(req.full_url)
+            page_idx = len(calls)
+            # 4 IT notices per page -> 12 pages * 4 = 48 releases -> capped at default limit=40
+            releases = [
+                _make_ocds_release(
+                    ocid=f"ocds-h6vhtk-p{page_idx}-i{i}",
+                    release_id=f"{page_idx:03d}{i:03d}-2026",
+                    date="2026-12-12T10:00:00Z",
+                    tag=["tender"],
+                    title=f"Cloud Software Platform P{page_idx}-{i}",
+                    description="Cloud software engineering services.",
+                    items=[{"id": "1", "classification": {"scheme": "CPV", "id": "72200000"}}],
+                )
+                for i in range(4)
+            ]
+            return _FakeHTTPResponse(
+                _make_package(
+                    releases,
+                    next_url=f"{UK_FTS_API_BASE}?cursor=p{page_idx + 1}&limit=100",
+                )
+            )
+
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch("sniper.connectors.time.sleep") as mock_sleep,
+        ):
+            notices = fetch_uk_find_a_tender(today=REF_TODAY)
+
+        # Default max_pages=12, default limit=40, default days_back=30, default page_cooldown=0.6
+        self.assertEqual(len(calls), 12)
+        self.assertEqual(len(notices), 40)
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(calls[0]).query)
+        self.assertEqual(qs.get("updatedFrom"), ["2026-11-13T00:00:00"])
+        sleep_args = [c.args[0] for c in mock_sleep.call_args_list]
+        self.assertEqual(sleep_args, [0.6] * 11)
+
+
+class TestUKContractsFinderConnector(unittest.TestCase):
+    def test_defaults_and_expired_deadline_filtering(self) -> None:
+        sig = inspect.signature(fetch_uk_contracts_finder)
+        self.assertEqual(sig.parameters["days_back"].default, 30)
+        self.assertEqual(sig.parameters["limit"].default, 40)
+        self.assertEqual(sig.parameters["max_pages"].default, 3)
+
+        requested_urls: list[str] = []
+        releases = [
+            _make_ocds_release(
+                ocid="ocds-b5fd17-expired",
+                release_id="cf-001",
+                date="2026-11-20T09:00:00Z",
+                tag=["tender"],
+                title="Expired Cloud Software Portal",
+                description="Cloud software delivery.",
+                end_date="2026-12-12T17:00:00Z",
+                items=[{"id": "1", "classification": {"scheme": "CPV", "id": "72200000"}}],
+            ),
+            _make_ocds_release(
+                ocid="ocds-b5fd17-today",
+                release_id="cf-002",
+                date="2026-12-01T09:00:00Z",
+                tag=["tender"],
+                title="Closing Today SaaS Analytics",
+                description="SaaS data analytics platform.",
+                end_date="2026-12-13T17:00:00Z",
+                items=[{"id": "1", "classification": {"scheme": "CPV", "id": "72212000-4"}}],
+            ),
+            _make_ocds_release(
+                ocid="ocds-b5fd17-open",
+                release_id="cf-003",
+                date="2026-12-10T09:00:00Z",
+                tag=["tender"],
+                title="Future Deadline Cybersecurity Platform",
+                description="Managed cybersecurity monitoring.",
+                end_date="2027-01-25T12:00:00Z",
+                items=[{"id": "1", "classification": {"scheme": "CPV", "id": "48000000"}}],
+            ),
+        ]
+
+        def fake_urlopen(req, timeout=25):
+            requested_urls.append(req.full_url)
+            return _FakeHTTPResponse({"releases": releases})
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            notices = fetch_uk_contracts_finder(page_cooldown=0, today=REF_TODAY)
+
+        self.assertEqual(len(requested_urls), 1)
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(requested_urls[0]).query)
+        self.assertEqual(qs.get("size"), ["100"])
+        self.assertEqual(qs.get("publishedFrom"), ["2026-11-13T00:00:00Z"])
+        self.assertEqual({n.external_id for n in notices}, {"ocds-b5fd17-today", "ocds-b5fd17-open"})
+
+    def test_links_next_pagination_caps_at_max_pages_and_deduplicates(self) -> None:
+        cf_base = "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search"
+        calls: list[str] = []
+
+        def fake_urlopen(req, timeout=25):
+            calls.append(req.full_url)
+            page_idx = len(calls)
+            releases = [
+                _make_ocds_release(
+                    ocid=f"ocds-b5fd17-p{page_idx}",
+                    release_id=f"cf-p{page_idx}",
+                    date="2026-12-10T10:00:00Z",
+                    tag=["tender"],
+                    title=f"UK Cloud Service Page {page_idx}",
+                    description="Cloud software development.",
+                    end_date="2027-01-20T12:00:00Z",
+                    items=[{"id": "1", "classification": {"scheme": "CPV", "id": "72200000"}}],
+                ),
+                # Duplicate OCID repeated across pages should only be kept once
+                _make_ocds_release(
+                    ocid="ocds-b5fd17-shared",
+                    release_id="cf-shared",
+                    date="2026-12-10T10:00:00Z",
+                    tag=["tender"],
+                    title="Shared DevOps Platform",
+                    description="DevOps platform engineering.",
+                    end_date="2027-01-22T12:00:00Z",
+                    items=[{"id": "1", "classification": {"scheme": "CPV", "id": "72000000"}}],
+                ),
+            ]
+            return _FakeHTTPResponse(
+                {
+                    "releases": releases,
+                    "links": {"next": f"{cf_base}?cursor=page{page_idx + 1}&size=100"},
+                }
+            )
+
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch("sniper.connectors.time.sleep") as mock_sleep,
+        ):
+            notices = fetch_uk_contracts_finder(limit=40, max_pages=3, page_cooldown=0.2, today=REF_TODAY)
+
+        self.assertEqual(len(calls), 3)
+        # 3 unique page notices + 1 deduplicated shared notice = 4
+        self.assertEqual(len(notices), 4)
+        self.assertEqual(
+            {n.external_id for n in notices},
+            {"ocds-b5fd17-p1", "ocds-b5fd17-p2", "ocds-b5fd17-p3", "ocds-b5fd17-shared"},
+        )
+        sleep_args = [c.args[0] for c in mock_sleep.call_args_list]
+        self.assertEqual(sleep_args, [0.2, 0.2])
+
+    def test_links_next_stops_early_when_limit_reached(self) -> None:
+        cf_base = "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search"
+        calls: list[str] = []
+
+        def fake_urlopen(req, timeout=25):
+            calls.append(req.full_url)
+            releases = [
+                _make_ocds_release(
+                    ocid=f"ocds-b5fd17-early-{i}",
+                    release_id=f"cf-early-{i}",
+                    date="2026-12-10T10:00:00Z",
+                    tag=["tender"],
+                    title=f"AI Software Tender {i}",
+                    description="Software development services.",
+                    end_date="2027-01-20T12:00:00Z",
+                    items=[{"id": "1", "classification": {"scheme": "CPV", "id": "72200000"}}],
+                )
+                for i in range(3)
+            ]
+            return _FakeHTTPResponse(
+                {
+                    "releases": releases,
+                    "links": {"next": f"{cf_base}?cursor=page2&size=100"},
+                }
+            )
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            notices = fetch_uk_contracts_finder(limit=2, max_pages=3, page_cooldown=0, today=REF_TODAY)
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(notices), 2)
 
 
 if __name__ == "__main__":

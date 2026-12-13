@@ -443,83 +443,111 @@ def fetch_eu_ted(
     return notices
 
 
-def fetch_uk_contracts_finder(days_back: int = 14, limit: int = 25, timeout: int = 25) -> list[TenderNotice]:
+def fetch_uk_contracts_finder(
+    days_back: int = 30,
+    limit: int = 40,
+    timeout: int = 25,
+    max_pages: int = 3,
+    page_cooldown: float = 0.3,
+    today: datetime.date | None = None,
+) -> list[TenderNotice]:
     """Fetch open UK digital/IT tenders from Contracts Finder OCDS API."""
-    today = datetime.date.today()
-    published_from = (today - datetime.timedelta(days=days_back)).isoformat() + "T00:00:00Z"
+    ref_today = today or datetime.date.today()
+    published_from = (ref_today - datetime.timedelta(days=days_back)).isoformat() + "T00:00:00Z"
     params = urllib.parse.urlencode(
         {
             "stages": "tender",
             "publishedFrom": published_from,
-            "size": min(max(limit * 3, 25), 100),
+            "size": 100,
         }
     )
-    url = f"https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?{params}"
-    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-
+    next_url: str | None = f"https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?{params}"
+    visited_urls: set[str] = set()
+    seen_ids: set[str] = set()
     notices: list[TenderNotice] = []
-    for rel in data.get("releases", []):
-        tender = rel.get("tender") or {}
-        ocid = str(rel.get("ocid") or tender.get("id") or "").strip()
-        if not ocid:
-            continue
-        title = str(tender.get("title") or "").strip()
-        desc = str(tender.get("description") or "").strip()
-        cpvs: list[str] = []
-        for item in tender.get("items") or []:
-            cls = item.get("classification") or {}
-            if cls.get("id"):
-                cpvs.append(str(cls["id"]))
-        cls_main = tender.get("classification") or {}
-        if cls_main.get("id"):
-            cpvs.append(str(cls_main["id"]))
-        cpvs = sorted(set(cpvs))
 
-        haystack = f"{title} {desc}"
-        is_it_cpv = any(c.startswith(("72", "48")) for c in cpvs)
-        is_it_kw = bool(IT_KEYWORD_RE.search(haystack))
-        if not (is_it_cpv or is_it_kw):
-            continue
+    for page_num in range(1, max(max_pages, 1) + 1):
+        if not next_url or next_url in visited_urls or len(notices) >= limit:
+            break
+        visited_urls.add(next_url)
+        try:
+            data = _fetch_json_with_retry(next_url, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            if page_num > 1 and exc.code in (429, 503):
+                break
+            raise
 
-        buyer = (rel.get("buyer") or {}).get("name") or "UK Public Buyer"
-        pub_date = _normalize_iso_date(rel.get("date")) or today.isoformat()
-        deadline = _normalize_iso_date((tender.get("tenderPeriod") or {}).get("endDate"))
-        val_obj = tender.get("value") or {}
-        est_val = _parse_float(val_obj.get("amount"))
-        currency = str(val_obj.get("currency") or "GBP") if est_val is not None else None
-        notice_id = str(tender.get("id") or ocid)
-        source_url = f"https://www.contractsfinder.service.gov.uk/Notice/{urllib.parse.quote(notice_id)}"
+        for rel in data.get("releases") or []:
+            if not isinstance(rel, dict):
+                continue
+            tender = rel.get("tender") or {}
+            ocid = str(rel.get("ocid") or tender.get("id") or "").strip()
+            if not ocid or ocid in seen_ids:
+                continue
 
-        notices.append(
-            TenderNotice(
-                source="UK_CF",
-                external_id=ocid,
-                title=title or f"UK Tender {ocid}",
-                buyer_name=str(buyer),
-                country="GBR",
-                published_date=pub_date,
-                deadline_date=deadline,
-                estimated_value=est_val,
-                currency=currency,
-                cpv_codes=cpvs,
-                summary=(desc or title)[:1200],
-                source_url=source_url,
-                raw_language="eng",
+            status = str(tender.get("status") or "").strip().lower()
+            if status in INACTIVE_TENDER_STATUSES:
+                continue
+
+            deadline = _normalize_iso_date((tender.get("tenderPeriod") or {}).get("endDate"))
+            if _is_expired_deadline(deadline, ref_today):
+                continue
+
+            title = str(tender.get("title") or "").strip()
+            desc = str(tender.get("description") or "").strip()
+            cpvs = _extract_ocds_classifications(tender)
+
+            haystack = f"{title} {desc}"
+            is_it_cpv = any(c.startswith(("72", "48")) for c in cpvs)
+            is_it_kw = bool(IT_KEYWORD_RE.search(haystack))
+            if not (is_it_cpv or is_it_kw):
+                continue
+
+            buyer = (rel.get("buyer") or {}).get("name") or "UK Public Buyer"
+            pub_date = _normalize_iso_date(rel.get("date")) or ref_today.isoformat()
+            val_obj = tender.get("value") or {}
+            est_val = _parse_float(val_obj.get("amount"))
+            currency = str(val_obj.get("currency") or "GBP") if est_val is not None else None
+            notice_id = str(tender.get("id") or ocid)
+            source_url = f"https://www.contractsfinder.service.gov.uk/Notice/{urllib.parse.quote(notice_id)}"
+
+            seen_ids.add(ocid)
+            notices.append(
+                TenderNotice(
+                    source="UK_CF",
+                    external_id=ocid,
+                    title=title or f"UK Tender {ocid}",
+                    buyer_name=str(buyer),
+                    country="GBR",
+                    published_date=pub_date,
+                    deadline_date=deadline,
+                    estimated_value=est_val,
+                    currency=currency,
+                    cpv_codes=cpvs,
+                    summary=_truncate_words(desc or title, max_len=1200),
+                    source_url=source_url,
+                    raw_language="eng",
+                )
             )
-        )
+            if len(notices) >= limit:
+                break
+
         if len(notices) >= limit:
             break
+        links = data.get("links") or {}
+        next_url = str(links.get("next") or "").strip() or None
+        if next_url and page_num < max_pages and page_cooldown > 0:
+            time.sleep(page_cooldown)
+
     return notices
 
 
 def fetch_uk_find_a_tender(
-    days_back: int = 14,
-    limit: int = 25,
+    days_back: int = 30,
+    limit: int = 40,
     timeout: int = 25,
-    max_pages: int = 4,
-    page_cooldown: float = 0.5,
+    max_pages: int = 12,
+    page_cooldown: float = 0.6,
     today: datetime.date | None = None,
 ) -> list[TenderNotice]:
     """Fetch open UK high-value IT/Software tenders from GOV.UK Find a Tender OCDS API.
@@ -595,12 +623,8 @@ def fetch_uk_find_a_tender(
             continue
 
         deadline = _normalize_iso_date((tender.get("tenderPeriod") or {}).get("endDate"))
-        if deadline:
-            try:
-                if datetime.date.fromisoformat(deadline) < ref_today:
-                    continue
-            except ValueError:
-                pass
+        if _is_expired_deadline(deadline, ref_today):
+            continue
 
         cpv_set: set[str] = set()
         cls_main = tender.get("classification") or {}
