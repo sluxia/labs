@@ -24,10 +24,15 @@ export function formatCategoryLabel(slug) {
   const labels = {
     'ai-ml': 'AI & ML',
     'software-dev': 'Software Dev',
+    'web-mobile-ux': 'Web, Mobile & UX',
     'cloud-infra': 'Cloud & Infra',
+    'managed-it': 'Managed IT & Licensing',
+    'networking-telecom': 'Networking & Telecom',
     'crm-erp': 'CRM & ERP',
     'data-analytics': 'Data & Analytics',
     cybersecurity: 'Cybersecurity',
+    'gis-iot': 'GIS, IoT & Smart Tech',
+    'hardware-infra': 'IT Hardware & AV',
     'it-consulting': 'IT Consulting',
   };
   return labels[slug] || slug;

@@ -1,0 +1,856 @@
+[
+  {
+    "id": "cat_001",
+    "slug": "iso-27001-information-security",
+    "label": "ISO 27001 (Information Security)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_002",
+    "slug": "iso-27017-cloud-security",
+    "label": "ISO 27017 (Cloud Security)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_003",
+    "slug": "iso-27018-cloud-privacy",
+    "label": "ISO 27018 (Cloud Privacy)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_004",
+    "slug": "iso-27701-privacy-information",
+    "label": "ISO 27701 (Privacy Information)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_005",
+    "slug": "iso-9001-quality-management",
+    "label": "ISO 9001 (Quality Management)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_006",
+    "slug": "iso-20000-1-it-service-management",
+    "label": "ISO 20000-1 (IT Service Management)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_007",
+    "slug": "iso-22301-business-continuity",
+    "label": "ISO 22301 (Business Continuity)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_008",
+    "slug": "iso-14001-environmental-management",
+    "label": "ISO 14001 (Environmental Management)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_009",
+    "slug": "iso-42001-ai-management-system",
+    "label": "ISO 42001 (AI Management System)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_010",
+    "slug": "iso-13485-medical-device-software",
+    "label": "ISO 13485 (Medical Device Software)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_011",
+    "slug": "soc-2-type-i",
+    "label": "SOC 2 Type I",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_012",
+    "slug": "soc-2-type-ii",
+    "label": "SOC 2 Type II",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_013",
+    "slug": "soc-1-isae-3402",
+    "label": "SOC 1 / ISAE 3402",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_014",
+    "slug": "pci-dss-compliant",
+    "label": "PCI-DSS Compliant",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_015",
+    "slug": "hipaa-compliant",
+    "label": "HIPAA Compliant",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_016",
+    "slug": "gdpr-data-protection-ready",
+    "label": "GDPR / Data Protection Ready",
+    "category": "standard",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_017",
+    "slug": "wcag-2-1-aa-accessibility",
+    "label": "WCAG 2.1 AA Accessibility",
+    "category": "standard",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_018",
+    "slug": "wcag-2-2-aa-accessibility",
+    "label": "WCAG 2.2 AA Accessibility",
+    "category": "standard",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_019",
+    "slug": "en-301-549-accessibility",
+    "label": "EN 301 549 Accessibility",
+    "category": "standard",
+    "market_scope": "EU"
+  },
+  {
+    "id": "cat_020",
+    "slug": "owasp-asvs-appsec",
+    "label": "OWASP ASVS / AppSec",
+    "category": "standard",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_021",
+    "slug": "itil-4-certified-team",
+    "label": "ITIL 4 Certified Team",
+    "category": "standard",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_022",
+    "slug": "prince2-agilepm-delivery",
+    "label": "PRINCE2 / AgilePM Delivery",
+    "category": "standard",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_023",
+    "slug": "togaf-enterprise-architecture",
+    "label": "TOGAF Enterprise Architecture",
+    "category": "standard",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_024",
+    "slug": "cmmi-level-3",
+    "label": "CMMI Level 3+",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_025",
+    "slug": "crest-penetration-testing",
+    "label": "CREST Penetration Testing",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_026",
+    "slug": "check-penetration-testing",
+    "label": "CHECK Penetration Testing",
+    "category": "certification",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_027",
+    "slug": "aws-partner-select-advanced-premier",
+    "label": "AWS Partner (Select / Advanced / Premier)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_028",
+    "slug": "microsoft-solutions-partner-azure-m365",
+    "label": "Microsoft Solutions Partner (Azure / M365)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_029",
+    "slug": "google-cloud-partner",
+    "label": "Google Cloud Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_030",
+    "slug": "salesforce-partner",
+    "label": "Salesforce Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_031",
+    "slug": "servicenow-partner",
+    "label": "ServiceNow Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_032",
+    "slug": "sap-partner",
+    "label": "SAP Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_033",
+    "slug": "oracle-partner",
+    "label": "Oracle Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_034",
+    "slug": "cisco-partner",
+    "label": "Cisco Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_035",
+    "slug": "fortinet-palo-alto-partner",
+    "label": "Fortinet / Palo Alto Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_036",
+    "slug": "crowdstrike-darktrace-partner",
+    "label": "CrowdStrike / Darktrace Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_037",
+    "slug": "snowflake-databricks-partner",
+    "label": "Snowflake / Databricks Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_038",
+    "slug": "atlassian-solution-partner",
+    "label": "Atlassian Solution Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_039",
+    "slug": "kubernetes-cncf-certified-kcsp",
+    "label": "Kubernetes / CNCF Certified (KCSP)",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_040",
+    "slug": "drupal-acquia-partner",
+    "label": "Drupal / Acquia Partner",
+    "category": "certification",
+    "market_scope": "GLOBAL"
+  },
+  {
+    "id": "cat_041",
+    "slug": "cyber-essentials",
+    "label": "Cyber Essentials",
+    "category": "certification",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_042",
+    "slug": "cyber-essentials-plus",
+    "label": "Cyber Essentials Plus",
+    "category": "certification",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_043",
+    "slug": "nhs-dspt-data-security-protection-toolkit",
+    "label": "NHS DSPT (Data Security & Protection Toolkit)",
+    "category": "certification",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_044",
+    "slug": "dcb0129-dcb0160-clinical-safety",
+    "label": "DCB0129 / DCB0160 Clinical Safety",
+    "category": "standard",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_045",
+    "slug": "uk-gds-service-standard",
+    "label": "UK GDS Service Standard",
+    "category": "standard",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_046",
+    "slug": "uk-social-value-model-ppn-06-20",
+    "label": "UK Social Value Model (PPN 06/20)",
+    "category": "standard",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_047",
+    "slug": "uk-carbon-reduction-plan-ppn-06-21",
+    "label": "UK Carbon Reduction Plan (PPN 06/21)",
+    "category": "standard",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_048",
+    "slug": "uk-bpss-vetted-staff",
+    "label": "UK BPSS Vetted Staff",
+    "category": "clearance",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_049",
+    "slug": "uk-sc-cleared-staff-security-check",
+    "label": "UK SC Cleared Staff (Security Check)",
+    "category": "clearance",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_050",
+    "slug": "uk-dv-cleared-staff-developed-vetting",
+    "label": "UK DV Cleared Staff (Developed Vetting)",
+    "category": "clearance",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_051",
+    "slug": "uk-nppv-level-2-3-police-vetting",
+    "label": "UK NPPV Level 2 / 3 (Police Vetting)",
+    "category": "clearance",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_052",
+    "slug": "ccs-g-cloud-14-supplier",
+    "label": "CCS G-Cloud 14 Supplier",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_053",
+    "slug": "ccs-digital-outcomes-specialists-dos-6",
+    "label": "CCS Digital Outcomes & Specialists (DOS 6)",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_054",
+    "slug": "ccs-digital-specialists-programmes-dsp",
+    "label": "CCS Digital Specialists & Programmes (DSP)",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_055",
+    "slug": "ccs-technology-services-3-4",
+    "label": "CCS Technology Services 3 / 4",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_056",
+    "slug": "ccs-cloud-compute-2",
+    "label": "CCS Cloud Compute 2",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_057",
+    "slug": "ccs-network-services-3",
+    "label": "CCS Network Services 3",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_058",
+    "slug": "ccs-cyber-security-services-3",
+    "label": "CCS Cyber Security Services 3",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_059",
+    "slug": "ccs-big-data-analytics",
+    "label": "CCS Big Data & Analytics",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_060",
+    "slug": "ccs-automation-marketplace",
+    "label": "CCS Automation Marketplace",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_061",
+    "slug": "ccs-back-office-software-bos",
+    "label": "CCS Back Office Software (BOS)",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_062",
+    "slug": "nhs-sbs-digital-workplace-health-systems",
+    "label": "NHS SBS Digital Workplace / Health Systems",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_063",
+    "slug": "healthtrust-europe-ict-framework",
+    "label": "HealthTrust Europe ICT Framework",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_064",
+    "slug": "jisc-framework-supplier-higher-ed",
+    "label": "Jisc Framework Supplier (Higher Ed)",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_065",
+    "slug": "crown-commercial-service-ccs-registered",
+    "label": "Crown Commercial Service (CCS) Registered",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_066",
+    "slug": "scottish-government-digital-technology-services",
+    "label": "Scottish Government Digital Technology Services",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_067",
+    "slug": "sell2wales-registered-supplier",
+    "label": "Sell2Wales Registered Supplier",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_068",
+    "slug": "etendersni-registered-supplier",
+    "label": "eTendersNI Registered Supplier",
+    "category": "framework",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_069",
+    "slug": "uk-public-liability-pi-insurance-5m",
+    "label": "UK Public Liability & PI Insurance (\u00a35M+)",
+    "category": "standard",
+    "market_scope": "UK"
+  },
+  {
+    "id": "cat_070",
+    "slug": "etenders-ireland-registered-supplier",
+    "label": "eTenders Ireland Registered Supplier",
+    "category": "framework",
+    "market_scope": "IE"
+  },
+  {
+    "id": "cat_071",
+    "slug": "ogp-ireland-ict-services-framework",
+    "label": "OGP Ireland ICT Services Framework",
+    "category": "framework",
+    "market_scope": "IE"
+  },
+  {
+    "id": "cat_072",
+    "slug": "espd-european-single-procurement-document",
+    "label": "ESPD (European Single Procurement Document)",
+    "category": "standard",
+    "market_scope": "EU"
+  },
+  {
+    "id": "cat_073",
+    "slug": "nis2-directive-compliance-ready",
+    "label": "NIS2 Directive Compliance Ready",
+    "category": "standard",
+    "market_scope": "EU"
+  },
+  {
+    "id": "cat_074",
+    "slug": "eu-ai-act-compliance-ready",
+    "label": "EU AI Act Compliance Ready",
+    "category": "standard",
+    "market_scope": "EU"
+  },
+  {
+    "id": "cat_075",
+    "slug": "dora-digital-operational-resilience-ready",
+    "label": "DORA (Digital Operational Resilience) Ready",
+    "category": "standard",
+    "market_scope": "EU"
+  },
+  {
+    "id": "cat_076",
+    "slug": "bsi-c5-cloud-computing-compliance",
+    "label": "BSI C5 (Cloud Computing Compliance)",
+    "category": "certification",
+    "market_scope": "EU"
+  },
+  {
+    "id": "cat_077",
+    "slug": "tisax-automotive-security",
+    "label": "TISAX Automotive Security",
+    "category": "certification",
+    "market_scope": "EU"
+  },
+  {
+    "id": "cat_078",
+    "slug": "secnumcloud-qualified",
+    "label": "SecNumCloud Qualified",
+    "category": "certification",
+    "market_scope": "EU"
+  },
+  {
+    "id": "cat_079",
+    "slug": "eu-nato-security-clearance",
+    "label": "EU / NATO Security Clearance",
+    "category": "clearance",
+    "market_scope": "EU"
+  },
+  {
+    "id": "cat_080",
+    "slug": "irish-tax-clearance-certificate-etc",
+    "label": "Irish Tax Clearance Certificate (eTC)",
+    "category": "standard",
+    "market_scope": "IE"
+  },
+  {
+    "id": "cat_081",
+    "slug": "canadabuys-sap-ariba-registered",
+    "label": "CanadaBuys / SAP Ariba Registered",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_082",
+    "slug": "tbips-task-based-informatics-professional-services",
+    "label": "TBIPS (Task-Based Informatics Professional Services)",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_083",
+    "slug": "sbips-solutions-based-informatics-services",
+    "label": "SBIPS (Solutions-Based Informatics Services)",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_084",
+    "slug": "tsps-task-solutions-professional-services",
+    "label": "TSPS (Task & Solutions Professional Services)",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_085",
+    "slug": "proservices-supply-arrangement",
+    "label": "ProServices Supply Arrangement",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_086",
+    "slug": "cloud-brokering-gc-cloud-framework",
+    "label": "Cloud Brokering / GC Cloud Framework",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_087",
+    "slug": "slsa-software-licensing-supply-arrangement",
+    "label": "SLSA (Software Licensing Supply Arrangement)",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_088",
+    "slug": "canada-reliability-status-clearance",
+    "label": "Canada Reliability Status Clearance",
+    "category": "clearance",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_089",
+    "slug": "canada-secret-security-clearance",
+    "label": "Canada Secret Security Clearance",
+    "category": "clearance",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_090",
+    "slug": "canada-top-secret-clearance",
+    "label": "Canada Top Secret Clearance",
+    "category": "clearance",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_091",
+    "slug": "designated-organization-screening-dos",
+    "label": "Designated Organization Screening (DOS)",
+    "category": "clearance",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_092",
+    "slug": "facility-security-clearance-fsc",
+    "label": "Facility Security Clearance (FSC)",
+    "category": "clearance",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_093",
+    "slug": "canadian-protected-b-cloud-ready",
+    "label": "Canadian Protected B Cloud Ready",
+    "category": "standard",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_094",
+    "slug": "pipeda-canadian-privacy-compliant",
+    "label": "PIPEDA / Canadian Privacy Compliant",
+    "category": "standard",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_095",
+    "slug": "indigenous-business-directory-psib",
+    "label": "Indigenous Business Directory (PSIB)",
+    "category": "certification",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_096",
+    "slug": "ontario-vor-vendor-of-record-it",
+    "label": "Ontario VOR (Vendor of Record) IT",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_097",
+    "slug": "bc-bid-registered-supplier",
+    "label": "BC Bid Registered Supplier",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_098",
+    "slug": "seao-quebec-registered-supplier",
+    "label": "SEAO Quebec Registered Supplier",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_099",
+    "slug": "sasktenders-registered-supplier",
+    "label": "SaskTenders Registered Supplier",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_100",
+    "slug": "alberta-purchasing-connection-registered",
+    "label": "Alberta Purchasing Connection Registered",
+    "category": "framework",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_101",
+    "slug": "bilingual-english-french-delivery-canada",
+    "label": "Bilingual English / French Delivery (Canada)",
+    "category": "standard",
+    "market_scope": "CA"
+  },
+  {
+    "id": "cat_102",
+    "slug": "austender-registered-supplier",
+    "label": "AusTender Registered Supplier",
+    "category": "framework",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_103",
+    "slug": "dta-buyict-digital-marketplace-panel",
+    "label": "DTA BuyICT / Digital Marketplace Panel",
+    "category": "framework",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_104",
+    "slug": "dta-cloud-marketplace-panel",
+    "label": "DTA Cloud Marketplace Panel",
+    "category": "framework",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_105",
+    "slug": "dta-hardware-software-marketplace",
+    "label": "DTA Hardware / Software Marketplace",
+    "category": "framework",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_106",
+    "slug": "irap-assessed-information-security",
+    "label": "IRAP Assessed (Information Security)",
+    "category": "certification",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_107",
+    "slug": "australian-ism-aligned",
+    "label": "Australian ISM Aligned",
+    "category": "standard",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_108",
+    "slug": "acsc-essential-eight-maturity-level-2",
+    "label": "ACSC Essential Eight Maturity Level 2+",
+    "category": "standard",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_109",
+    "slug": "disp-membership-defence-industry-security",
+    "label": "DISP Membership (Defence Industry Security)",
+    "category": "clearance",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_110",
+    "slug": "australian-baseline-security-clearance",
+    "label": "Australian Baseline Security Clearance",
+    "category": "clearance",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_111",
+    "slug": "australian-nv1-clearance-negative-vetting-1",
+    "label": "Australian NV1 Clearance (Negative Vetting 1)",
+    "category": "clearance",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_112",
+    "slug": "australian-nv2-clearance-negative-vetting-2",
+    "label": "Australian NV2 Clearance (Negative Vetting 2)",
+    "category": "clearance",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_113",
+    "slug": "australian-pv-clearance-positive-vetting",
+    "label": "Australian PV Clearance (Positive Vetting)",
+    "category": "clearance",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_114",
+    "slug": "australian-sovereign-data-residency",
+    "label": "Australian Sovereign Data Residency",
+    "category": "standard",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_115",
+    "slug": "abn-australian-local-entity",
+    "label": "ABN / Australian Local Entity",
+    "category": "standard",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_116",
+    "slug": "nsw-buy-nsw-ict-services-scheme-scm0020",
+    "label": "NSW buy.nsw ICT Services Scheme (SCM0020)",
+    "category": "framework",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_117",
+    "slug": "victoria-eservices-register-buying-for-victoria",
+    "label": "Victoria eServices Register (Buying for Victoria)",
+    "category": "framework",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_118",
+    "slug": "queensland-ictss-qtenders-panel",
+    "label": "Queensland ICTSS / QTenders Panel",
+    "category": "framework",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_119",
+    "slug": "act-tenders-whole-of-gov-ict",
+    "label": "ACT Tenders / Whole of Gov ICT",
+    "category": "framework",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_120",
+    "slug": "tasmania-technology-services-multi-use-list-tsl",
+    "label": "Tasmania Technology Services Multi-Use List (TSL)",
+    "category": "framework",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_121",
+    "slug": "wa-tenders-cua-ict-services",
+    "label": "WA Tenders / CUA ICT Services",
+    "category": "framework",
+    "market_scope": "AU"
+  },
+  {
+    "id": "cat_122",
+    "slug": "sa-tenders-contracts-registered",
+    "label": "SA Tenders & Contracts Registered",
+    "category": "framework",
+    "market_scope": "AU"
+  }
+]

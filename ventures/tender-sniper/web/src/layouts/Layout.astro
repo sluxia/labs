@@ -1254,6 +1254,7 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
           <nav class="nav-desktop" aria-label="Primary">
             <a href={withBase('/')}>Open tenders</a>
             <a href={withBase('/#how-it-works')}>How it works</a>
+            <a id="navAccountDesktop" href={withBase('/signin/')}>Sign in</a>
             <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
           </nav>
           <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme">
@@ -1288,6 +1289,7 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
       <nav id="mobileDrawer" class="mobile-drawer" aria-label="Mobile navigation">
         <a href={withBase('/')}>Open tenders</a>
         <a href={withBase('/#how-it-works')}>How it works</a>
+        <a id="navAccountMobile" href={withBase('/signin/')}>Sign in</a>
         <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
       </nav>
     </header>
@@ -1384,6 +1386,12 @@ const euCategoryCombos = footerCategories.slice(0, 5).map(([cat]) => ({
     </footer>
     <script is:inline>
       (function () {
+        if (document.cookie.includes('oit_logged_in=1')) {
+          const d = document.getElementById('navAccountDesktop');
+          const m = document.getElementById('navAccountMobile');
+          if (d) { d.textContent = 'Workspace'; d.setAttribute('href', '/workspace/'); }
+          if (m) { m.textContent = 'Workspace'; m.setAttribute('href', '/workspace/'); }
+        }
         const themeBtn = document.getElementById('themeToggle');
         const themeLabel = document.getElementById('themeLabel');
         const sunIcon = document.getElementById('themeIconSun');

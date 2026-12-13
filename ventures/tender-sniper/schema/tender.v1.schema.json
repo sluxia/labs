@@ -113,10 +113,15 @@
             "enum": [
               "ai-ml",
               "software-dev",
+              "web-mobile-ux",
               "cloud-infra",
+              "managed-it",
+              "networking-telecom",
               "crm-erp",
               "data-analytics",
               "cybersecurity",
+              "gis-iot",
+              "hardware-infra",
               "it-consulting"
             ]
           }

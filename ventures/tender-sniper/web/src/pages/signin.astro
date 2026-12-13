@@ -1,0 +1,169 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="Sign in | Open IT Tenders"
+  description="Sign in to your Open IT Tenders workspace to manage match criteria, business credentials, outbound delivery, and billing."
+>
+  <article class="sheet">
+    <h1>Sign in to your workspace</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 24px; max-width: 68ch;">
+      Sign in with a one-click email link or your password to update your target markets, business profile, certifications, and billing settings.
+    </p>
+
+    <div id="verifyStatus" class="pref-recap" style="display: none; margin-bottom: 20px;"></div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 28px;">
+      <form id="magicForm" class="pref-form" novalidate style="padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
+        <h2 style="margin: 0 0 8px; font-size: 1.2rem;">One-click email sign-in</h2>
+        <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted);">
+          Enter your work email and we will send a single-use sign-in link valid for 30 minutes.
+        </p>
+        <div class="pref-field">
+          <label class="pref-label" for="magicEmail">Work email</label>
+          <input id="magicEmail" type="email" required autocomplete="email" placeholder="you@agency.co.uk" class="pref-input" />
+        </div>
+        <div id="magicMsg" style="display: none; font-size: var(--text-sm); margin-top: 8px;"></div>
+        <div style="margin-top: 12px;">
+          <button id="magicBtn" type="submit" class="btn-primary">Send sign-in link</button>
+        </div>
+      </form>
+
+      <form id="passwordForm" class="pref-form" novalidate style="padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);">
+        <h2 style="margin: 0 0 8px; font-size: 1.2rem;">Password sign-in</h2>
+        <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted);">
+          Use your work email and password, or set a password for an existing trial email.
+        </p>
+        <div class="pref-field">
+          <label class="pref-label" for="pwEmail">Work email</label>
+          <input id="pwEmail" type="email" required autocomplete="email" placeholder="you@agency.co.uk" class="pref-input" />
+        </div>
+        <div class="pref-field">
+          <label class="pref-label" for="pwPass">Password</label>
+          <input id="pwPass" type="password" required minlength="8" autocomplete="current-password" placeholder="Minimum 8 characters" class="pref-input" />
+        </div>
+        <div id="pwMsg" style="display: none; font-size: var(--text-sm); margin-top: 8px;"></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px;">
+          <button id="pwLoginBtn" type="submit" class="btn-primary">Sign in</button>
+          <button id="pwRegisterBtn" type="button" class="icon-btn">Create / set password</button>
+        </div>
+      </form>
+    </div>
+
+    <p style="margin-top: 24px; font-size: var(--text-sm); color: var(--ink-muted);">
+      New to Open IT Tenders? <a href={withBase('/#access')}>Configure your match preferences and start your 3-day free trial</a>.
+    </p>
+  </article>
+
+  <script is:inline>
+    (function () {
+      const verifyBox = document.getElementById('verifyStatus');
+      const params = new URLSearchParams(window.location.search);
+      const token = (params.get('token') || '').trim();
+
+      if (token && verifyBox) {
+        verifyBox.style.display = '';
+        verifyBox.textContent = 'Verifying your sign-in link...';
+        fetch('/api/auth/verify', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token }),
+        })
+          .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+          .then(({ ok, d }) => {
+            if (ok && d?.ok) {
+              sessionStorage.removeItem('oit_me_cache');
+              window.location.replace('/workspace/');
+            } else {
+              verifyBox.textContent = d?.error || 'This sign-in link has expired. Request a new link below.';
+            }
+          })
+          .catch(() => {
+            verifyBox.textContent = 'Could not verify the sign-in link right now. Please try again.';
+          });
+      }
+
+      const magicForm = document.getElementById('magicForm');
+      const magicMsg = document.getElementById('magicMsg');
+      const magicBtn = document.getElementById('magicBtn');
+      magicForm?.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const email = (document.getElementById('magicEmail')?.value || '').trim();
+        if (!email) return;
+        if (magicBtn) magicBtn.disabled = true;
+        try {
+          const res = await fetch('/api/auth/magic-link', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email }),
+          });
+          if (magicMsg) {
+            magicMsg.style.display = '';
+            magicMsg.style.color = res.ok ? 'var(--status-go)' : 'var(--status-exclude)';
+            magicMsg.textContent = res.ok
+              ? 'If an account exists for that email, a one-click sign-in link is on its way.'
+              : 'Please enter a valid work email address.';
+          }
+        } catch {
+          if (magicMsg) {
+            magicMsg.style.display = '';
+            magicMsg.style.color = 'var(--status-exclude)';
+            magicMsg.textContent = 'Could not send link right now. Please try again.';
+          }
+        } finally {
+          if (magicBtn) magicBtn.disabled = false;
+        }
+      });
+
+      const pwForm = document.getElementById('passwordForm');
+      const pwMsg = document.getElementById('pwMsg');
+      async function submitPassword(endpoint) {
+        const email = (document.getElementById('pwEmail')?.value || '').trim();
+        const password = document.getElementById('pwPass')?.value || '';
+        if (!email || password.length < 8) {
+          if (pwMsg) {
+            pwMsg.style.display = '';
+            pwMsg.style.color = 'var(--status-exclude)';
+            pwMsg.textContent = 'Enter a valid work email and a password of at least 8 characters.';
+          }
+          return;
+        }
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.ok) {
+            sessionStorage.removeItem('oit_me_cache');
+            window.location.href = '/workspace/';
+            return;
+          }
+          if (pwMsg) {
+            pwMsg.style.display = '';
+            pwMsg.style.color = 'var(--status-exclude)';
+            pwMsg.textContent = data?.error || 'Could not sign in.';
+          }
+        } catch {
+          if (pwMsg) {
+            pwMsg.style.display = '';
+            pwMsg.style.color = 'var(--status-exclude)';
+            pwMsg.textContent = 'Network error. Please try again.';
+          }
+        }
+      }
+
+      pwForm?.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitPassword('/api/auth/login');
+      });
+      document.getElementById('pwRegisterBtn')?.addEventListener('click', function () {
+        submitPassword('/api/auth/register');
+      });
+    })();
+  </script>
+</Layout>

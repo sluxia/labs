@@ -8,11 +8,16 @@ import {
 
 export const CATEGORY_SLUGS = [
   'software-dev',
+  'web-mobile-ux',
   'cloud-infra',
+  'managed-it',
+  'networking-telecom',
   'data-analytics',
   'ai-ml',
   'cybersecurity',
   'crm-erp',
+  'gis-iot',
+  'hardware-infra',
   'it-consulting',
 ];
 

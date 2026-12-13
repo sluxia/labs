@@ -4,9 +4,7 @@ import { withBase } from '../lib/tenders.js';
 
 const BRAND_NAME = 'Open IT Tenders';
 const SUPPORT_EMAIL = 'support@openittenders.com';
-const signupEndpoint = import.meta.env.PUBLIC_API_BASE
-  ? `${import.meta.env.PUBLIC_API_BASE.replace(/\/$/, '')}/api/contact`
-  : 'https://api.openittenders.com/api/contact';
+const signupEndpoint = '/api/contact';
 ---
 <Layout
   title={`Contact | ${BRAND_NAME}`}

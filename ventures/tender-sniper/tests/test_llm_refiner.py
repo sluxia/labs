@@ -169,6 +169,65 @@ class TestLLMRefinerCacheAndFailover(unittest.TestCase):
         self.assertEqual(provider, "cloudflare_ai:llama")
         self.assertIn("abc", verdicts)
 
+    def test_deliverable_vs_buyer_and_expanded_categories(self) -> None:
+        it_for_waste = TenderNotice(
+            source="UK_FTS",
+            external_id="deliv-1",
+            title="Fleet Software and Telemetry Platform for Waste Services",
+            buyer_name="County Waste Authority",
+            country="GBR",
+            published_date="2026-12-10",
+            deadline_date="2027-01-20",
+            estimated_value=180000.0,
+            currency="GBP",
+            cpv_codes=["90500000"],
+            summary="Cloud fleet software and route telemetry platform for municipal waste vehicles.",
+            source_url="https://www.find-tender.service.gov.uk/Notice/deliv-1",
+            raw_language="eng",
+        )
+        cleaning_for_it = TenderNotice(
+            source="UK_FTS",
+            external_id="deliv-2",
+            title="Janitorial Services for Ministry of Digital Office",
+            buyer_name="Ministry of Digital and IT",
+            country="GBR",
+            published_date="2026-12-10",
+            deadline_date="2027-01-20",
+            estimated_value=90000.0,
+            currency="GBP",
+            cpv_codes=["90910000"],
+            summary="Daily office cleaning. Submit bids via our cloud portal.",
+            source_url="https://www.find-tender.service.gov.uk/Notice/deliv-2",
+            raw_language="eng",
+        )
+        tablets_for_clinic = TenderNotice(
+            source="AU_AUSTENDER",
+            external_id="deliv-3",
+            title="Tablets and Wi-Fi Upgrade for Regional Medical Clinic",
+            buyer_name="State Health Service",
+            country="AUS",
+            published_date="2026-12-10",
+            deadline_date="2027-01-20",
+            estimated_value=120000.0,
+            currency="AUD",
+            cpv_codes=["30213200"],
+            summary="Supply of rugged tablets and enterprise Wi-Fi access points.",
+            source_url="https://www.tenders.gov.au/Atm/Show/deliv-3",
+            raw_language="eng",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            kept, _stats = refine_notices(
+                [it_for_waste, cleaning_for_it, tablets_for_clinic],
+                db_path=Path(tmp) / "ref.sqlite3",
+                llm_caller=lambda _batch: ({}, "deterministic_only"),
+            )
+        self.assertEqual([n.external_id for n in kept], ["deliv-1", "deliv-3"])
+        rec1 = normalize_notice(kept[0], fit_score=80, score_reasons=["English notice"])
+        rec3 = normalize_notice(kept[1], fit_score=80, score_reasons=["English notice"])
+        self.assertIn("gis-iot", rec1["taxonomy"]["categories"])
+        self.assertIn("hardware-infra", rec3["taxonomy"]["categories"])
+        self.assertIn("networking-telecom", rec3["taxonomy"]["categories"])
+
 
 if __name__ == "__main__":
     unittest.main()

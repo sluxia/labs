@@ -144,12 +144,17 @@ SOURCE_MAP: dict[str, str] = {
 }
 
 CATEGORY_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("ai-ml", re.compile(r"\b(?:ai|artificial intelligence|machine learning|llm|generative ai|nlp|automation)\b", re.I)),
-    ("cloud-infra", re.compile(r"\b(?:cloud|aws|azure|gcp|kubernetes|vmware|devops|hosting|saas|infrastructure)\b", re.I)),
-    ("crm-erp", re.compile(r"\b(?:crm|erp|sap|servicenow|salesforce|dynamics|curriculum management|hris)\b", re.I)),
-    ("data-analytics", re.compile(r"\b(?:data|analytics|bi|warehouse|reporting|survey data|etl|database)\b", re.I)),
-    ("cybersecurity", re.compile(r"\b(?:cybersecurity|cyber security|cyber|infosec|soc|siem|penetration test|zero trust)\b", re.I)),
-    ("software-dev", re.compile(r"\b(?:software|application|web|portal|platform|api|development|custom|mobile app)\b", re.I)),
+    ("ai-ml", re.compile(r"\b(?:ai|artificial intelligence|machine learning|llm|large language model|generative ai|nlp|computer vision|rpa|intelligent automation)\b", re.I)),
+    ("cybersecurity", re.compile(r"\b(?:cybersecurity|cyber security|cyber|infosec|information security|soc|siem|mdr|mxdr|penetration test\w*|vulnerability|zero trust|identity access|iam|ransomware|firewall)\b", re.I)),
+    ("cloud-infra", re.compile(r"\b(?:cloud|aws|azure|gcp|google cloud|kubernetes|vmware|devops|hosting|data cent(?:re|er)|colocation|disaster recovery|backup and recovery)\b", re.I)),
+    ("web-mobile-ux", re.compile(r"\b(?:website|web design|web development|web presence|cms|content management|drupal|wordpress|mobile app\w*|ux|ui/ux|user research|accessibility audit|digital experience)\b", re.I)),
+    ("managed-it", re.compile(r"\b(?:managed it|it managed|service desk|help ?desk|it support|end[- ]user compute|microsoft 365|office 365|m365|software licen[cs]\w*|enterprise licen[cs]\w*|servicenow)\b", re.I)),
+    ("networking-telecom", re.compile(r"\b(?:sd-wan|network(?:ing)?\s+(?:infrastructure|upgrade|services)|wi-?fi|wireless network|voip|unified communications|contact cent(?:re|er)|telephony|sip trunk\w*|telecom\w*|dark ?fibre)\b", re.I)),
+    ("crm-erp", re.compile(r"\b(?:crm|erp|sap|salesforce|dynamics|workday|hris|hcm|case management|edrms|document management|records management|curriculum management|financial management system|electronic health record|ehr|lms|learning management)\b", re.I)),
+    ("data-analytics", re.compile(r"\b(?:data platform|data analytics|data warehouse|data lake|data governance|data management|business intelligence|analytics|reporting|survey data|etl|database|systems integration)\b", re.I)),
+    ("gis-iot", re.compile(r"\b(?:gis|geospatial|digital twin|scada|telemetry|iot|internet of things|smart cit\w*|anpr|rfid|spatial data|mapping platform)\b", re.I)),
+    ("hardware-infra", re.compile(r"\b(?:server(?:s|\s+infrastructure)|storage server\w*|laptops?|workstations?|tablets?|chromebooks?|macbook|mac ?studio|ict hardware|computer hardware|audio[- ]?visual|control room)\b", re.I)),
+    ("software-dev", re.compile(r"\b(?:software|application|web|portal|platform|api|development|custom|saas|microservices)\b", re.I)),
 )
 
 HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -218,7 +223,11 @@ def classify_categories(title: str, summary: str, cpv_codes: list[str], naics_co
     haystack = f"{title} {summary}"
     cats = [slug for slug, pat in CATEGORY_RULES if pat.search(haystack)]
     if not cats:
-        if any(c.startswith("722") for c in cpv_codes) or "541511" in naics_codes:
+        if any(c.startswith("302") for c in cpv_codes):
+            cats.append("hardware-infra")
+        elif any(c.startswith(("324", "325", "642")) for c in cpv_codes):
+            cats.append("networking-telecom")
+        elif any(c.startswith("722") for c in cpv_codes) or "541511" in naics_codes:
             cats.append("software-dev")
         elif any(c.startswith(("72", "48")) for c in cpv_codes) or any(n.startswith("5415") for n in naics_codes):
             cats.append("it-consulting")

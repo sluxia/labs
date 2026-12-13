@@ -2,19 +2,23 @@
 import { PHASE_1_MARKETS, countryFlag, withBase } from '../lib/tenders.js';
 
 const CAPABILITIES = [
-  'Cloud & Infra',
   'Software Dev',
-  'Data & Analytics',
-  'CRM & ERP',
+  'Web, Mobile & UX',
+  'Cloud & Infra',
+  'Managed IT & Licensing',
+  'Networking & Telecom',
   'Cybersecurity',
-  'AI & Automation',
+  'Data & Analytics',
+  'AI & ML',
+  'CRM & ERP',
+  'GIS, IoT & Smart Tech',
+  'IT Hardware & AV',
+  'IT Consulting',
 ];
 
 const BUDGET_OPTIONS = ['Any', '$50k+', '$100k+', '$250k+', '$500k+'];
 const LEAD_TIME_OPTIONS = ['Any', '7+ days', '14+ days', '30+ days'];
-const signupEndpoint = import.meta.env.PUBLIC_API_BASE
-  ? `${import.meta.env.PUBLIC_API_BASE.replace(/\/$/, '')}/api/trial-signup`
-  : 'https://api.openittenders.com/api/trial-signup';
+const signupEndpoint = '/api/trial-signup';
 ---
 <div id="subscribe" class="pref-wrap">
   <form
@@ -342,15 +346,25 @@ const signupEndpoint = import.meta.env.PUBLIC_API_BASE
         });
 
         let ok = res.ok;
+        let body = null;
         try {
-          const body = await res.json();
+          body = await res.json();
           if (typeof body?.ok === 'boolean') ok = body.ok;
         } catch {
           // Opaque or redirect response still succeeded when res.ok is true
         }
 
         if (!ok) {
-          throw new Error('Request failed');
+          throw new Error(body?.error || 'Request failed');
+        }
+
+        if (body?.checkout_url) {
+          window.location.href = body.checkout_url;
+          return;
+        }
+        if (body?.workspace_url) {
+          window.location.href = body.workspace_url;
+          return;
         }
 
         form.style.display = 'none';
