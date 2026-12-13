@@ -185,7 +185,7 @@ def fetch_eu_ted(days_back: int = 14, limit: int = 25, timeout: int = 25) -> lis
                 estimated_value=est_val,
                 currency=currency or ("EUR" if est_val is not None else None),
                 cpv_codes=cpvs,
-                summary=(desc or title)[:600],
+                summary=(desc or title)[:1200],
                 source_url=f"https://ted.europa.eu/en/notice/-/detail/{pub_num}",
                 raw_language=title_lang,
             )
@@ -254,7 +254,7 @@ def fetch_uk_contracts_finder(days_back: int = 14, limit: int = 25, timeout: int
                 estimated_value=est_val,
                 currency=currency,
                 cpv_codes=cpvs,
-                summary=(desc or title)[:600],
+                summary=(desc or title)[:1200],
                 source_url=source_url,
                 raw_language="eng",
             )

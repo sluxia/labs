@@ -1,0 +1,17 @@
+{
+  "name": "@sluxia/tender-sniper-mcp",
+  "version": "0.1.0",
+  "description": "Free-tier MCP server for Tender Sniper — search normalized EU, UK & US public IT/AI tenders directly from AI agent harnesses.",
+  "type": "module",
+  "bin": {
+    "tender-sniper-mcp": "./server.mjs"
+  },
+  "scripts": {
+    "start": "node ./server.mjs",
+    "test": "node ./test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.24.2"
+  }
+}

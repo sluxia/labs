@@ -3,3 +3,7 @@ __pycache__/
 *.sqlite3
 .env
 .DS_Store
+node_modules/
+dist/
+.astro/
+ventures/tender-sniper/web/public/data/

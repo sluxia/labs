@@ -1,0 +1,1765 @@
+[
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-b7092576-b6a0-417d-9601-c8bb7a73bc36",
+    "slug": "uk-cf-gb-ca18812-customer-relationship-management-platform-crm-e6b63b88",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-b7092576-b6a0-417d-9601-c8bb7a73bc36",
+    "status": "open",
+    "content_hash": "0c20ccb364dc58b6321a7636",
+    "title": "CA18812 - Customer Relationship Management Platform (CRM)",
+    "summary": "This further competition is being carried out to appoint a suitably experienced supplier to design, implement and support a Customer Relationship Management Platform (CRM) for The Bedford College Group. The solution must provide a secure, governed and scalable foundation for improved relationship management and engagement of external customers, our prospective learners, current learners, employers, stakeholders and partners. The Group currently operates several disconnected processes and systems across marketing, customer contact, admissions, employer engagement, apprenticeship, work…",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "Bedford College",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/eb4fa316-60b9-47d8-948c-88c155c40a59",
+    "published_at": "2026-12-10",
+    "deadline_at": "2027-01-11",
+    "days_remaining": 29,
+    "budget": {
+      "amount": 800000.0,
+      "currency": "GBP",
+      "amount_eur": 944000.0,
+      "band": "mid"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "crm-erp",
+        "software-dev"
+      ]
+    },
+    "fit_score": 100,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (29 days left)",
+      "SME-sweet-spot budget (GBP 800,000)",
+      "Keywords: automation, platform, data, software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-d6c1e2d7-3c40-46df-a74d-c8894fafe219",
+    "slug": "uk-cf-gb-gb-middlesbrough-curriculum-management-system-f0c3b5a7",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-d6c1e2d7-3c40-46df-a74d-c8894fafe219",
+    "status": "open",
+    "content_hash": "1ed0185acfa0102d812361ad",
+    "title": "GB-Middlesbrough: Curriculum Management System",
+    "summary": "NOTE: This notice was updated on 07 December 2026 for the following reason: ACCESS CODE - A6944YXN62(Teesside University requires a CMS cloud-based system to manage its academic courses. A system must support the design, development, modification, management, quality assurance, governance and delivery of taught courses and modules. The system must be configurable and structured to provide guidance to staff, direction of processes, help to increase efficiency and will improve institutional data quality. A CMS should support the lifecycle of a course, delivering a transparent workflow…",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "Teesside University",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/BIP1092431475",
+    "published_at": "2026-12-07",
+    "deadline_at": "2027-01-22",
+    "days_remaining": 40,
+    "budget": {
+      "amount": 1000000.0,
+      "currency": "GBP",
+      "amount_eur": 1180000.0,
+      "band": "mid"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "cloud-infra",
+        "crm-erp",
+        "data-analytics",
+        "software-dev"
+      ]
+    },
+    "fit_score": 100,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (40 days left)",
+      "SME-sweet-spot budget (GBP 1,000,000)",
+      "Keywords: cloud, data, analytics, software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-37bf07e8-baee-4859-a645-531ee61b17e7",
+    "slug": "uk-cf-gb-gb-middlesbrough-curriculum-management-system-a06afe0f",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-37bf07e8-baee-4859-a645-531ee61b17e7",
+    "status": "open",
+    "content_hash": "e6369389a3812470f08deef6",
+    "title": "GB-Middlesbrough: Curriculum Management System",
+    "summary": "Teesside University requires a CMS cloud-based system to manage its academic courses. A system must support the design, development, modification, management, quality assurance, governance and delivery of taught courses and modules. The system must be configurable and structured to provide guidance to staff, direction of processes, help to increase efficiency and will improve institutional data quality. A CMS should support the lifecycle of a course, delivering a transparent workflow, recording and managing accurate data as a central repository of all taught provision and be able to support…",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "Teesside University",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/BIP1092009759",
+    "published_at": "2026-12-03",
+    "deadline_at": "2027-01-15",
+    "days_remaining": 33,
+    "budget": {
+      "amount": 1000000.0,
+      "currency": "GBP",
+      "amount_eur": 1180000.0,
+      "band": "mid"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "cloud-infra",
+        "crm-erp",
+        "data-analytics",
+        "software-dev"
+      ]
+    },
+    "fit_score": 100,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (33 days left)",
+      "SME-sweet-spot budget (GBP 1,000,000)",
+      "Keywords: cloud, data, analytics, software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-e0c028a0-17a9-4dc3-8da7-b8f095b56aca",
+    "slug": "uk-cf-gb-reprocurement-servicenow-licenses-9d939c26",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-e0c028a0-17a9-4dc3-8da7-b8f095b56aca",
+    "status": "closing_soon",
+    "content_hash": "041c2662c125b09ac199a393",
+    "title": "Reprocurement - ServiceNow Licenses",
+    "summary": "provision of ServiceNow reseller services, comprising ServiceNow software subscription licences and associated licence management services Additional information: To express interest and participate in the tender, please register and apply via Atamis e-sourcing portal https://health-family.force.com/s/Welcome. Should Tenderers have any queries, or having problems using the portal, they should contact Helpdesk at: Phone: 0800 9956035 E-mail: support-health@atamis.co.uk",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "Food Standards Agency",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/CF-3791500D0O000000rwimUAA",
+    "published_at": "2026-12-09",
+    "deadline_at": "2026-12-21",
+    "days_remaining": 8,
+    "budget": {
+      "amount": 250000.0,
+      "currency": "GBP",
+      "amount_eur": 295000.0,
+      "band": "mid"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "crm-erp",
+        "software-dev"
+      ]
+    },
+    "fit_score": 90,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (8 days left)",
+      "SME-sweet-spot budget (GBP 250,000)",
+      "Keywords: portal, software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-e27262d2-55c7-47cb-acb2-8296955a3ec7",
+    "slug": "uk-cf-gb-survey-data-processing-7fe0d382",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-e27262d2-55c7-47cb-acb2-8296955a3ec7",
+    "status": "closing_soon",
+    "content_hash": "4a2dd7472f129ee7fbc7b428",
+    "title": "Survey Data Processing",
+    "summary": "FBRS JV is seeking a survey data processing software solution to support the establishment and management of Survey Control Networks (SCN), processing of survey data, and production of Topographic and Engineering Survey Baseline (TESB) and as-built deliverables. The software should support the import, management, analysis, and processing of HS2-provided drawings and survey datasets, enabling the efficient production of survey outputs throughout the design and construction phases. Suppliers should be able to demonstrate relevant experience in the provision, implementation, support, and…",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "Ferrovial BAM Rail Systems",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/C4N124968917",
+    "published_at": "2026-12-09",
+    "deadline_at": "2026-12-23",
+    "days_remaining": 10,
+    "budget": {
+      "amount": 25000.0,
+      "currency": "GBP",
+      "amount_eur": 29500.0,
+      "band": "sme"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "71355000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "data-analytics",
+        "software-dev"
+      ]
+    },
+    "fit_score": 90,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (10 days left)",
+      "SME-sweet-spot budget (GBP 25,000)",
+      "Keywords: data, software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-67d0e483-ee77-42a8-972d-06c6c195198c",
+    "slug": "uk-cf-gb-castle-dene-play-area-refurbishment-project-8d48848d",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-67d0e483-ee77-42a8-972d-06c6c195198c",
+    "status": "open",
+    "content_hash": "5df98504ec209ad6930a0aa9",
+    "title": "Castle Dene Play Area Refurbishment Project",
+    "summary": "1.1 Prudhoe Town Council seeks design and build proposals from experienced play area installers to provide a fit-for-purpose play area, including a range of play equipment and a surfacing scheme appropriate to Castle Dene and its users. 1.2 The proposed user age range is toddlers to mid-teens. Tenderers must demonstrate how their designs meet the needs of children across this range. 1.3 It is anticipated that construction work will be carried out in spring/summer 2027. Tenderers must submit an indicative programme of works and an anticipated start date, both to be agreed between the Town…",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "Northumberland County Council",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/Castle%20Dene%20Play%20Area",
+    "published_at": "2026-12-10",
+    "deadline_at": "2027-01-14",
+    "days_remaining": 32,
+    "budget": {
+      "amount": 100000.0,
+      "currency": "GBP",
+      "amount_eur": 118000.0,
+      "band": "sme"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "37535200"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 85,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (32 days left)",
+      "SME-sweet-spot budget (GBP 100,000)",
+      "Keywords: api",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-938bb03e-62d6-4a1d-bfc8-51c175394c75",
+    "slug": "uk-cf-gb-neet-model-design-and-build-a-model-58bdab69",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-938bb03e-62d6-4a1d-bfc8-51c175394c75",
+    "status": "open",
+    "content_hash": "e86893303039c42824c61edb",
+    "title": "NEET Model Design and Build: a model of young people not in education, employment or training, to project NEET rates and test the impact of policies, including effects at different geographies.",
+    "summary": "Youth Futures Foundation, the national What Works Centre for youth employment, is seeking an experienced partner to design and build a model of the number of young people aged 16-24 in England who are not in education, employment or training (NEET). The model will be used mainly to compare policy scenarios; its baseline is a projection based on stated assumptions. It will project the number and proportion of young people who are NEET (stocks), and movements into and out of NEET (flows), by region and (where practical) local authority and mayoral strategic authority, and for groups of young…",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "YOUTH FUTURES FOUNDATION LIMITED",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/YFFIE00125",
+    "published_at": "2026-12-08",
+    "deadline_at": "2027-01-18",
+    "days_remaining": 36,
+    "budget": {
+      "amount": 241000.0,
+      "currency": "GBP",
+      "amount_eur": 284380.0,
+      "band": "mid"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 85,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (36 days left)",
+      "SME-sweet-spot budget (GBP 241,000)",
+      "Keywords: data",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-d8811ecc-c10f-4d7d-a431-9329694f9653",
+    "slug": "uk-cf-gb-specialist-engineering-surveying-equipment-80f544ea",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-d8811ecc-c10f-4d7d-a431-9329694f9653",
+    "status": "closing_soon",
+    "content_hash": "ef7d96eda5f878a13b3cf0f5",
+    "title": "Specialist Engineering Surveying Equipment",
+    "summary": "FBJV is seeking survey equipment companies to provide high specification engineering surveying equipment and software to support a major UK high-speed rail infrastructure project. Required equipment includes: GNSS equipment Total Stations Mobile Mapping Solutions Rail Surveying Systems Surveying Monumentation equipment CDE solutions for Surveying Surveying Software for the computation of survey control networks Surveying Software for the processing of surveying detail Surveying Software for the modelling of as-built surveying detail. GIS solution for the management of survey interface data.…",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "Ferrovial BAM Rail Systems",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/C4N124672639",
+    "published_at": "2026-12-04",
+    "deadline_at": "2026-12-18",
+    "days_remaining": 5,
+    "budget": {
+      "amount": 2500000.0,
+      "currency": "GBP",
+      "amount_eur": 2950000.0,
+      "band": "enterprise"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "71355000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "cloud-infra",
+        "data-analytics",
+        "software-dev"
+      ]
+    },
+    "fit_score": 70,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Urgent deadline (5 days left)",
+      "Large contract (GBP 2,500,000)",
+      "Keywords: cloud, data, software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-833e37c9-87d5-44e9-be49-e58125f39d4d",
+    "slug": "uk-cf-gb-p87-project-fusion-assessment-platforms-2c66a06a",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-833e37c9-87d5-44e9-be49-e58125f39d4d",
+    "status": "open",
+    "content_hash": "e75b603ba52264a158aebc55",
+    "title": "P87- Project Fusion: Assessment Platforms",
+    "summary": "NCFE is a leading educational charity and awarding organisation, providing vocational and technical qualifications and assessment services across the UK. We are undertaking Project Fusion, a major business and technology transformation programme to support the delivery of our future awarding and assessment services, particularly in response to ongoing qualification reform. As part of this programme, we are seeking potential suppliers of specialist technology solutions and associated services to support our core awarding and assessment activities. Our areas of interest include, but are not…",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "NCFE",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/P87",
+    "published_at": "2026-12-09",
+    "deadline_at": "2027-01-08",
+    "days_remaining": 26,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 65,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (26 days left)",
+      "Keywords: data",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828306-2026",
+    "slug": "eu-ted-ro-romania-software-configuration-services-implementarea-unei-solutii-ddafd0ad",
+    "source": "eu_ted",
+    "external_id": "828306-2026",
+    "status": "open",
+    "content_hash": "952739bf53e35befb9b6cb10",
+    "title": "Romania – Software configuration services – “Implementarea unei solutii de digitalizare activitati HR & Payroll“",
+    "summary": "Romania – Software configuration services – “Implementarea unei solutii de digitalizare activitati HR & Payroll“",
+    "language": "en",
+    "country_code": "RO",
+    "country_name": "Romania",
+    "region": "EU",
+    "buyer": {
+      "name": "DISTRIBUȚIE ENERGIE ELECTRICĂ ROMANIA S.A.",
+      "country_code": "RO"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828306-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-28",
+    "days_remaining": 15,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000",
+        "72261000",
+        "72265000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 65,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (15 days left)",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828323-2026",
+    "slug": "eu-ted-gr-greece-it-services-consulting-software-development-internet-1fb666f7",
+    "source": "eu_ted",
+    "external_id": "828323-2026",
+    "status": "open",
+    "content_hash": "eb1fc257800497cf2faab8d5",
+    "title": "Greece – IT services: consulting, software development, Internet and support – ΠΑΡΟΧΗ ΤΕΧΝΙΚΗΣ ΚΑΙ ΣΥΜΒΟΥΛΕΥΤΙΚΗΣ ΥΠΟΣΤΗΡΙΞΗΣ ΚΑΤΑ ΤΗΝ ΑΝΑΠΤΥΞΗ ΚΑΙ ΛΕΙΤΟΥΡΓΙΑ ΜΗΧΑΝΙΣΜΟΥ ΠΑΡΑΚΟΛΟΥΘΗΣΗΣ ΚΛΙΜΑΤΙΚΗΣ ΑΛΛΑΓΗΣ",
+    "summary": "Greece – IT services: consulting, software development, Internet and support – ΠΑΡΟΧΗ ΤΕΧΝΙΚΗΣ ΚΑΙ ΣΥΜΒΟΥΛΕΥΤΙΚΗΣ ΥΠΟΣΤΗΡΙΞΗΣ ΚΑΤΑ ΤΗΝ ΑΝΑΠΤΥΞΗ ΚΑΙ ΛΕΙΤΟΥΡΓΙΑ ΜΗΧΑΝΙΣΜΟΥ ΠΑΡΑΚΟΛΟΥΘΗΣΗΣ ΚΛΙΜΑΤΙΚΗΣ ΑΛΛΑΓΗΣ",
+    "language": "en",
+    "country_code": "GR",
+    "country_name": "Greece",
+    "region": "EU",
+    "buyer": {
+      "name": "ΑΝΑΠΤΥΞΙΑΚΟΣ ΟΡΓΑΝΙΣΜΟΣ ΠΕΛΟΠΟΝΝΗΣΟΥ Α.Ε. Α.Ο.Τ.Α.",
+      "country_code": "GR"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828323-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-30",
+    "days_remaining": 17,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000",
+        "72000000",
+        "80533100",
+        "90700000",
+        "90711000",
+        "90713000",
+        "90714100"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 65,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (17 days left)",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828355-2026",
+    "slug": "eu-ted-fi-finland-software-package-and-information-systems-topsky-943d7ad3",
+    "source": "eu_ted",
+    "external_id": "828355-2026",
+    "status": "open",
+    "content_hash": "621823950d9ece4ccbcd62e9",
+    "title": "Finland – Software package and information systems – TopSky ATC One lennonvarmistusjärjestelmän laitehankinnat",
+    "summary": "Finland – Software package and information systems – TopSky ATC One lennonvarmistusjärjestelmän laitehankinnat",
+    "language": "en",
+    "country_code": "FI",
+    "country_name": "Finland",
+    "region": "EU",
+    "buyer": {
+      "name": "Fintraffic Lennonvarmistus Oy",
+      "country_code": "FI"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828355-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-12",
+    "days_remaining": 30,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "30200000",
+        "32000000",
+        "48000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 65,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (30 days left)",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828489-2026",
+    "slug": "eu-ted-fr-france-it-services-consulting-software-development-internet-1ec2c3ec",
+    "source": "eu_ted",
+    "external_id": "828489-2026",
+    "status": "closing_soon",
+    "content_hash": "cadcd0bf1edaab5c9b3d8db0",
+    "title": "France – IT services: consulting, software development, Internet and support – Réalisation de la tierce maintenance applicative des applications GDE, HYPERSFIN, Extranet et l’application de gestion des temps et des activités CANTICO",
+    "summary": "France – IT services: consulting, software development, Internet and support – Réalisation de la tierce maintenance applicative des applications GDE, HYPERSFIN, Extranet et l’application de gestion des temps et des activités CANTICO",
+    "language": "en",
+    "country_code": "FR",
+    "country_name": "France",
+    "region": "EU",
+    "buyer": {
+      "name": "Agence nationale de contrôle du logement social",
+      "country_code": "FR"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828489-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-22",
+    "days_remaining": 9,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 65,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (9 days left)",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828516-2026",
+    "slug": "eu-ted-it-italy-software-related-services-procedura-aperta-per-4c396518",
+    "source": "eu_ted",
+    "external_id": "828516-2026",
+    "status": "open",
+    "content_hash": "b7425d4c8fecbd734bb43d0c",
+    "title": "Italy – Software-related services – PROCEDURA APERTA PER L’AFFIDAMENTO DELLA PROGETTAZIONE, REALIZZAZIONE FORNITURA, MANUTENZIONE E GESTIONE DI UNA PIATTAFORMA INFORMATICA ADIBITA ALLA BIGLIETTAZIONE DEI SERVIZI TURISTICI DEL PARCO…",
+    "summary": "Italy – Software-related services – PROCEDURA APERTA PER L’AFFIDAMENTO DELLA PROGETTAZIONE, REALIZZAZIONE FORNITURA, MANUTENZIONE E GESTIONE DI UNA PIATTAFORMA INFORMATICA ADIBITA ALLA BIGLIETTAZIONE DEI SERVIZI TURISTICI DEL PARCO NAZIONALE DEL VESUVIO.",
+    "language": "en",
+    "country_code": "IT",
+    "country_name": "Italy",
+    "region": "EU",
+    "buyer": {
+      "name": "Ente Parco Nazionale del Vesuvio",
+      "country_code": "IT"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828516-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-11",
+    "days_remaining": 29,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72260000",
+        "72268000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 65,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (29 days left)",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828646-2026",
+    "slug": "eu-ted-ee-estonia-software-support-services-sap-s-4hana-ebc9d7fa",
+    "source": "eu_ted",
+    "external_id": "828646-2026",
+    "status": "open",
+    "content_hash": "9cd9c52195670b1080d58575",
+    "title": "Estonia – Software support services – SAP S/4HANA kasutusõiguste ning nendega seotud hoolduse ja tootetoe hange",
+    "summary": "Estonia – Software support services – SAP S/4HANA kasutusõiguste ning nendega seotud hoolduse ja tootetoe hange",
+    "language": "en",
+    "country_code": "EE",
+    "country_name": "Estonia",
+    "region": "EU",
+    "buyer": {
+      "name": "Eesti Pank",
+      "country_code": "EE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828646-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-28",
+    "days_remaining": 15,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72261000",
+        "72267000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "crm-erp",
+        "software-dev"
+      ]
+    },
+    "fit_score": 65,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (15 days left)",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828649-2026",
+    "slug": "eu-ted-de-germany-it-software-package-vmware-vsphere-foundation-132eaa9c",
+    "source": "eu_ted",
+    "external_id": "828649-2026",
+    "status": "open",
+    "content_hash": "f6ef806ed66f4d6780e46a8c",
+    "title": "Germany – IT software package – VMware vSphere Foundation 8 Lizenzen",
+    "summary": "Germany – IT software package – VMware vSphere Foundation 8 Lizenzen",
+    "language": "en",
+    "country_code": "DE",
+    "country_name": "Germany",
+    "region": "EU",
+    "buyer": {
+      "name": "Städtisches Klinikum Karlsruhe gGmbH",
+      "country_code": "DE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828649-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-28",
+    "days_remaining": 15,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48517000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "cloud-infra",
+        "software-dev"
+      ]
+    },
+    "fit_score": 65,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (15 days left)",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828139-2026",
+    "slug": "eu-ted-de-germany-switching-station-installation-work-erweiterung-der-30c1fc40",
+    "source": "eu_ted",
+    "external_id": "828139-2026",
+    "status": "open",
+    "content_hash": "2038c7da2208526b3f6772dc",
+    "title": "Germany – Switching station installation work – Erweiterung der Berufsschule München Land mit Neubau einer Sporthalle und Wohnungen VE405 Gebäudeautomation",
+    "summary": "Germany – Switching station installation work – Erweiterung der Berufsschule München Land mit Neubau einer Sporthalle und Wohnungen VE405 Gebäudeautomation",
+    "language": "en",
+    "country_code": "DE",
+    "country_name": "Germany",
+    "region": "EU",
+    "buyer": {
+      "name": "Landratsamt München - Zentrale Vergabestelle und Einkauf",
+      "country_code": "DE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828139-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-14",
+    "days_remaining": 32,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "42961000",
+        "45315700",
+        "48921000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (32 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828158-2026",
+    "slug": "eu-ted-fr-france-computer-support-and-consultancy-services-services-863a4f9d",
+    "source": "eu_ted",
+    "external_id": "828158-2026",
+    "status": "open",
+    "content_hash": "52af0442bf0fdf78dddd99bc",
+    "title": "France – Computer support and consultancy services – Services de management, de support et d’ingénierie des environnements poste de travail numérique",
+    "summary": "France – Computer support and consultancy services – Services de management, de support et d’ingénierie des environnements poste de travail numérique",
+    "language": "en",
+    "country_code": "FR",
+    "country_name": "France",
+    "region": "EU",
+    "buyer": {
+      "name": "CAIH",
+      "country_code": "FR"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828158-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-11",
+    "days_remaining": 29,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "50312000",
+        "72600000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (29 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828191-2026",
+    "slug": "eu-ted-gr-greece-business-and-management-consultancy-services-7b08f0f2",
+    "source": "eu_ted",
+    "external_id": "828191-2026",
+    "status": "open",
+    "content_hash": "7e0179aeb333e6b9a20bcf4b",
+    "title": "Greece – Business and management consultancy services – Παροχή υπηρεσιών τεχνικού, χρηματοοικονομικού και νομικού συμβούλου για την ωρίμανση του έργου “Υποστήριξη των υπηρεσιών της Γενικής Γραμματείας Αποκατάστασης Φυσικών Καταστροφών και…",
+    "summary": "Greece – Business and management consultancy services – Παροχή υπηρεσιών τεχνικού, χρηματοοικονομικού και νομικού συμβούλου για την ωρίμανση του έργου “Υποστήριξη των υπηρεσιών της Γενικής Γραμματείας Αποκατάστασης Φυσικών Καταστροφών και Κρατικής Αρωγής’’ (Γ΄ ΦΑΣΗ)",
+    "language": "en",
+    "country_code": "GR",
+    "country_name": "Greece",
+    "region": "EU",
+    "buyer": {
+      "name": "Ελληνική Εταιρεία Συμμετοχών και Περιουσίας Α.Ε. (Ε.Ε.ΣΥ.Π. A.E.) – Μονάδα Συμβάσεων Στρατηγικής Σημασίας",
+      "country_code": "GR"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828191-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-08",
+    "days_remaining": 26,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72224000",
+        "79111000",
+        "79410000",
+        "79411000",
+        "79412000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (26 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828308-2026",
+    "slug": "eu-ted-de-germany-sound-technician-beschallung-und-beleuchtung-fur-fc95d88a",
+    "source": "eu_ted",
+    "external_id": "828308-2026",
+    "status": "open",
+    "content_hash": "21844f9901c91a4cfef70ae6",
+    "title": "Germany – Sound technician – Beschallung und Beleuchtung für das Bardentreffen in Nürnberg für Jahre 2027 bis 2030",
+    "summary": "Germany – Sound technician – Beschallung und Beleuchtung für das Bardentreffen in Nürnberg für Jahre 2027 bis 2030",
+    "language": "en",
+    "country_code": "DE",
+    "country_name": "Germany",
+    "region": "EU",
+    "buyer": {
+      "name": "Stadt Nürnberg - Zentrale Dienste",
+      "country_code": "DE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828308-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-28",
+    "days_remaining": 15,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "32340000",
+        "48952000",
+        "71318100",
+        "92370000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (15 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828313-2026",
+    "slug": "eu-ted-pl-poland-construction-work-zk-dzp-48-2026-4ffef092",
+    "source": "eu_ted",
+    "external_id": "828313-2026",
+    "status": "closing_soon",
+    "content_hash": "7173e4c61cde9679731e2874",
+    "title": "Poland – Construction work – ZK-DZP.48.2026 - Budowa budynku dydaktycznego Wydziału Informatyki Politechniki Białostockiej (Podlaskie Centrum Technologii Cyfrowych) na działce o nr ew. gr. 995 przy ul. Wiejskiej/Świerkowej w Białymstoku w…",
+    "summary": "Poland – Construction work – ZK-DZP.48.2026 - Budowa budynku dydaktycznego Wydziału Informatyki Politechniki Białostockiej (Podlaskie Centrum Technologii Cyfrowych) na działce o nr ew. gr. 995 przy ul. Wiejskiej/Świerkowej w Białymstoku w formule „zaprojektuj i wybuduj",
+    "language": "en",
+    "country_code": "PL",
+    "country_name": "Poland",
+    "region": "EU",
+    "buyer": {
+      "name": "Politechnika Białostocka",
+      "country_code": "PL"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828313-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-21",
+    "days_remaining": 8,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "09331200",
+        "31682520",
+        "32410000",
+        "32420000",
+        "39150000",
+        "42511110",
+        "45000000",
+        "45111200",
+        "45112710",
+        "45210000",
+        "45214400",
+        "45214410",
+        "45223210",
+        "45223300",
+        "45233253",
+        "45233293",
+        "45261000",
+        "45262210",
+        "45262310",
+        "45262311",
+        "45300000",
+        "45311100",
+        "45312000",
+        "45312310",
+        "45313100",
+        "45314000",
+        "45315700",
+        "45317000",
+        "45320000",
+        "45330000",
+        "45331000",
+        "45331100",
+        "45331210",
+        "45340000",
+        "45343000",
+        "45350000",
+        "45400000",
+        "45420000",
+        "45421000",
+        "45421152",
+        "45430000",
+        "45431000",
+        "45432110",
+        "45442100",
+        "45450000",
+        "71220000",
+        "71221000",
+        "71240000",
+        "71244000",
+        "71400000",
+        "72710000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (8 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828345-2026",
+    "slug": "eu-ted-es-spain-simulators-acuerdo-marco-para-el-suministro-a54a9bb5",
+    "source": "eu_ted",
+    "external_id": "828345-2026",
+    "status": "open",
+    "content_hash": "2891970d3fdcb306dc04fc90",
+    "title": "Spain – Simulators – Acuerdo Marco para el suministro de sistemas de simulación para la instrucción y el adiestramiento táctico de la UME",
+    "summary": "Spain – Simulators – Acuerdo Marco para el suministro de sistemas de simulación para la instrucción y el adiestramiento táctico de la UME",
+    "language": "en",
+    "country_code": "ES",
+    "country_name": "Spain",
+    "region": "EU",
+    "buyer": {
+      "name": "Jefatura de la Sección de Asuntos Económicos de la Unidad Militar de Emergencias",
+      "country_code": "ES"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828345-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-28",
+    "days_remaining": 15,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "34150000",
+        "34740000",
+        "34741400",
+        "34741500",
+        "38970000",
+        "72212500",
+        "72212510",
+        "72212514",
+        "72212517",
+        "72212520",
+        "72212700"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (15 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828423-2026",
+    "slug": "eu-ted-ro-romania-laboratory-optical-and-precision-equipments-excl-71876901",
+    "source": "eu_ted",
+    "external_id": "828423-2026",
+    "status": "open",
+    "content_hash": "5284f62cadf4aa9d92cf0dfa",
+    "title": "Romania – Laboratory, optical and precision equipments (excl. glasses) – Furnizare ECHIPAMENTE CI (cercetare industrială) – Lot 1 – Lot 9",
+    "summary": "Romania – Laboratory, optical and precision equipments (excl. glasses) – Furnizare ECHIPAMENTE CI (cercetare industrială) – Lot 1 – Lot 9",
+    "language": "en",
+    "country_code": "RO",
+    "country_name": "Romania",
+    "region": "EU",
+    "buyer": {
+      "name": "Institutul National de Cercetare-Dezvoltare Chimico Farmaceutica-I.C.C.F. Bucuresti",
+      "country_code": "RO"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828423-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-15",
+    "days_remaining": 33,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "30213100",
+        "30232110",
+        "38000000",
+        "38311100",
+        "38416000",
+        "38432000",
+        "38433000",
+        "38436200",
+        "38437100",
+        "39180000",
+        "39711130",
+        "42215100",
+        "42520000",
+        "42923200",
+        "42942200",
+        "42943200",
+        "48000000",
+        "50313000",
+        "50320000",
+        "50430000",
+        "50730000",
+        "51430000",
+        "51611100",
+        "80511000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (33 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828473-2026",
+    "slug": "eu-ted-de-germany-recreational-cultural-and-sporting-services-ticketing-0c8c27c0",
+    "source": "eu_ted",
+    "external_id": "828473-2026",
+    "status": "open",
+    "content_hash": "d3fccbc7ae24ba737e4aae61",
+    "title": "Germany – Recreational, cultural and sporting services – Ticketing-Service und Kassenmanagement für die Landesgartenschau 2028 in Rottweil",
+    "summary": "Germany – Recreational, cultural and sporting services – Ticketing-Service und Kassenmanagement für die Landesgartenschau 2028 in Rottweil",
+    "language": "en",
+    "country_code": "DE",
+    "country_name": "Germany",
+    "region": "EU",
+    "buyer": {
+      "name": "Landesgartenschau Rottweil 2028 gGmbH",
+      "country_code": "DE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828473-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-28",
+    "days_remaining": 46,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000",
+        "79950000",
+        "92000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (46 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828613-2026",
+    "slug": "eu-ted-hu-hungary-systems-support-services-kepzesinformatikai-rendszer-termektamogatasa-509480b8",
+    "source": "eu_ted",
+    "external_id": "828613-2026",
+    "status": "open",
+    "content_hash": "7ace5603853b3997fbee6111",
+    "title": "Hungary – Systems support services – Képzésinformatikai rendszer terméktámogatása 24 hó",
+    "summary": "Hungary – Systems support services – Képzésinformatikai rendszer terméktámogatása 24 hó",
+    "language": "en",
+    "country_code": "HU",
+    "country_name": "Hungary",
+    "region": "EU",
+    "buyer": {
+      "name": "Országos Bírósági Hivatal",
+      "country_code": "HU"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828613-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-11",
+    "days_remaining": 29,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72253200"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (29 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828635-2026",
+    "slug": "eu-ted-cz-czechia-machine-tools-stredni-prumyslova-skola-prerov-f91cc133",
+    "source": "eu_ted",
+    "external_id": "828635-2026",
+    "status": "open",
+    "content_hash": "30634c776f631cf994294702",
+    "title": "Czechia – Machine tools – „Střední průmyslová škola, Přerov, Havlíčkova 2 – Rekonstrukce dílen praktického vyučování“ Strojní vybavení dílen",
+    "summary": "Czechia – Machine tools – „Střední průmyslová škola, Přerov, Havlíčkova 2 – Rekonstrukce dílen praktického vyučování“ Strojní vybavení dílen",
+    "language": "en",
+    "country_code": "CZ",
+    "country_name": "Czechia",
+    "region": "EU",
+    "buyer": {
+      "name": "Olomoucký kraj",
+      "country_code": "CZ"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828635-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2027-01-04",
+    "days_remaining": 22,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "42600000",
+        "42610000",
+        "42620000",
+        "42621000",
+        "42621100",
+        "42623000",
+        "42634000",
+        "42662000",
+        "43811000",
+        "48931000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "it-consulting"
+      ]
+    },
+    "fit_score": 60,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Actionable window (22 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828478-2026",
+    "slug": "eu-ted-ee-estonia-software-programming-and-consultancy-services-riigiportaali-81ca9488",
+    "source": "eu_ted",
+    "external_id": "828478-2026",
+    "status": "closing_soon",
+    "content_hash": "83a2f8ea51c06500c89deb1e",
+    "title": "Estonia – Software programming and consultancy services – Riigiportaali eesti.ee ja kesksete teenuste arendus- ja hooldustööd",
+    "summary": "Estonia – Software programming and consultancy services – Riigiportaali eesti.ee ja kesksete teenuste arendus- ja hooldustööd",
+    "language": "en",
+    "country_code": "EE",
+    "country_name": "Estonia",
+    "region": "EU",
+    "buyer": {
+      "name": "Riigi Infosüsteemi Amet",
+      "country_code": "EE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828478-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-14",
+    "days_remaining": 1,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72200000",
+        "72250000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 50,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Urgent deadline (1 days left)",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828480-2026",
+    "slug": "eu-ted-hr-croatia-software-related-services-usluga-koristenja-platforme-d044cf44",
+    "source": "eu_ted",
+    "external_id": "828480-2026",
+    "status": "closing_soon",
+    "content_hash": "826fece99f44dd4050ec9b6f",
+    "title": "Croatia – Software-related services – USLUGA KORIŠTENJA PLATFORME ZA POSLOVNU KOMUNIKACIJU I E-UČENJE ZAPOSLENIKA S IMPLEMENTACIJOM, STRUČNOM PODRŠKOM I KOMUNIKACIJSKIM SAVJETOVANJEM",
+    "summary": "Croatia – Software-related services – USLUGA KORIŠTENJA PLATFORME ZA POSLOVNU KOMUNIKACIJU I E-UČENJE ZAPOSLENIKA S IMPLEMENTACIJOM, STRUČNOM PODRŠKOM I KOMUNIKACIJSKIM SAVJETOVANJEM",
+    "language": "en",
+    "country_code": "HR",
+    "country_name": "Croatia",
+    "region": "EU",
+    "buyer": {
+      "name": "ZAGREBAČKI HOLDING d.o.o.",
+      "country_code": "HR"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828480-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-18",
+    "days_remaining": 5,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72260000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 50,
+    "verdict": "REVIEW",
+    "score_reasons": [
+      "Urgent deadline (5 days left)",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828585-2026",
+    "slug": "eu-ted-se-sweden-training-services-digitala-och-lararledda-brandskyddsutbildningar-fdd4ad40",
+    "source": "eu_ted",
+    "external_id": "828585-2026",
+    "status": "closing_soon",
+    "content_hash": "4b171b58850e9c3829075df6",
+    "title": "Sweden – Training services – Digitala- och lärarledda brandskyddsutbildningar",
+    "summary": "Sweden – Training services – Digitala- och lärarledda brandskyddsutbildningar",
+    "language": "en",
+    "country_code": "SE",
+    "country_name": "Sweden",
+    "region": "EU",
+    "buyer": {
+      "name": "Region Skåne, Koncernstab inköp och ekonomistyrning",
+      "country_code": "SE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828585-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": "2026-12-17",
+    "days_remaining": 4,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "71317000",
+        "71317200",
+        "71317210",
+        "72250000",
+        "75251110",
+        "80330000",
+        "80420000",
+        "80500000",
+        "80510000",
+        "80511000",
+        "80550000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 45,
+    "verdict": "SKIP",
+    "score_reasons": [
+      "Urgent deadline (4 days left)",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828311-2026",
+    "slug": "eu-ted-lt-lithuania-software-programming-and-consultancy-services-automatizavimo-24ec02f5",
+    "source": "eu_ted",
+    "external_id": "828311-2026",
+    "status": "open",
+    "content_hash": "2d52a183fdd244f34279b0e1",
+    "title": "Lithuania – Software programming and consultancy services – AUTOMATIZAVIMO PLATFORMOS, FINANSŲ IR PINIGŲ POLITIKOS SISTEMŲ KŪRIMO, PLĖTROS IR PRIEŽIŪROS PASLAUGOS",
+    "summary": "Lithuania – Software programming and consultancy services – AUTOMATIZAVIMO PLATFORMOS, FINANSŲ IR PINIGŲ POLITIKOS SISTEMŲ KŪRIMO, PLĖTROS IR PRIEŽIŪROS PASLAUGOS",
+    "language": "en",
+    "country_code": "LT",
+    "country_name": "Lithuania",
+    "region": "EU",
+    "buyer": {
+      "name": "Lietuvos bankas",
+      "country_code": "LT"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828311-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": null,
+    "days_remaining": null,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72200000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 40,
+    "verdict": "SKIP",
+    "score_reasons": [
+      "Deadline not structured in API",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828407-2026",
+    "slug": "eu-ted-ie-ireland-subscription-services-dcu-pqq-for-the-e3677f76",
+    "source": "eu_ted",
+    "external_id": "828407-2026",
+    "status": "open",
+    "content_hash": "6c7ad9ddead26638e8633b3d",
+    "title": "Ireland – Subscription services – DCU PQQ For the Provision of Subscriptions to a Service Providing Financial Real-time Data and News and Financial Datasets",
+    "summary": "Ireland – Subscription services – DCU PQQ For the Provision of Subscriptions to a Service Providing Financial Real-time Data and News and Financial Datasets",
+    "language": "en",
+    "country_code": "IE",
+    "country_name": "Ireland",
+    "region": "EU",
+    "buyer": {
+      "name": "Education Procurement Service (EPS)",
+      "country_code": "IE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828407-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": null,
+    "days_remaining": null,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "72300000",
+        "79980000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "data-analytics"
+      ]
+    },
+    "fit_score": 40,
+    "verdict": "SKIP",
+    "score_reasons": [
+      "Deadline not structured in API",
+      "Keywords: data",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828468-2026",
+    "slug": "eu-ted-be-belgium-czechia-communication-software-development-services-aggregation-10ab56f6",
+    "source": "eu_ted",
+    "external_id": "828468-2026",
+    "status": "open",
+    "content_hash": "73be4531fcd052705c12575e",
+    "title": "Belgium, Czechia – Communication software development services – Aggregation and provision of commercial resources for the GOVSATCOM Common Union pool",
+    "summary": "Belgium, Czechia – Communication software development services – Aggregation and provision of commercial resources for the GOVSATCOM Common Union pool",
+    "language": "en",
+    "country_code": "BE",
+    "country_name": "Belgium",
+    "region": "EU",
+    "buyer": {
+      "name": "European Commission, DG DEFIS - Defence Industry and Space European Union Agency for the Space Programme",
+      "country_code": "BE"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828468-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": null,
+    "days_remaining": null,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "32531000",
+        "34712200",
+        "72212510"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 40,
+    "verdict": "SKIP",
+    "score_reasons": [
+      "Deadline not structured in API",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828559-2026",
+    "slug": "eu-ted-at-austria-it-services-consulting-software-development-internet-e4c50451",
+    "source": "eu_ted",
+    "external_id": "828559-2026",
+    "status": "open",
+    "content_hash": "3148fe669348bc041cb7f8c8",
+    "title": "Austria – IT services: consulting, software development, Internet and support – Land OÖ: Software zur Einsatzführungsunterstützung",
+    "summary": "Austria – IT services: consulting, software development, Internet and support – Land OÖ: Software zur Einsatzführungsunterstützung",
+    "language": "en",
+    "country_code": "AT",
+    "country_name": "Austria",
+    "region": "EU",
+    "buyer": {
+      "name": "Land Oberösterreich, Amt der Oberösterreichischen Landesregierung",
+      "country_code": "AT"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828559-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": null,
+    "days_remaining": null,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000",
+        "72000000",
+        "72200000",
+        "72250000",
+        "72260000",
+        "72267000",
+        "72267100"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 40,
+    "verdict": "SKIP",
+    "score_reasons": [
+      "Deadline not structured in API",
+      "Keywords: software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "eu_ted:828174-2026",
+    "slug": "eu-ted-sk-slovakia-toner-cartridges-dns-pre-ikt-vybavenie-94cd62db",
+    "source": "eu_ted",
+    "external_id": "828174-2026",
+    "status": "open",
+    "content_hash": "7320581ac8ae6c8d44dfa688",
+    "title": "Slovakia – Toner cartridges – DNS pre IKT vybavenie a súvisiace služby",
+    "summary": "Slovakia – Toner cartridges – DNS pre IKT vybavenie a súvisiace služby",
+    "language": "en",
+    "country_code": "SK",
+    "country_name": "Slovakia",
+    "region": "EU",
+    "buyer": {
+      "name": "Národné centrum zdravotníckych informácií",
+      "country_code": "SK"
+    },
+    "portal_url": "https://ted.europa.eu/en/notice/-/detail/828174-2026",
+    "published_at": "2026-11-30",
+    "deadline_at": null,
+    "days_remaining": null,
+    "budget": {
+      "amount": null,
+      "currency": null,
+      "amount_eur": null,
+      "band": "undisclosed"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "30125100",
+        "30200000",
+        "32400000",
+        "32500000",
+        "32522000",
+        "32570000",
+        "48000000",
+        "50310000",
+        "50312600",
+        "51000000",
+        "51600000",
+        "60000000",
+        "66114000",
+        "72000000",
+        "72100000",
+        "72200000",
+        "72227000",
+        "72400000",
+        "72500000",
+        "72600000",
+        "80510000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "software-dev"
+      ]
+    },
+    "fit_score": 35,
+    "verdict": "SKIP",
+    "score_reasons": [
+      "Deadline not structured in API",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  }
+]

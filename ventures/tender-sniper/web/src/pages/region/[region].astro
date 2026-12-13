@@ -1,0 +1,51 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TenderCard from '../../components/TenderCard.astro';
+import { loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
+
+export function getStaticPaths() {
+  const tenders = loadActiveTenders();
+  return ['eu', 'uk', 'us'].map((region) => ({
+    params: { region },
+    props: {
+      region,
+      tenders: tenders.filter((t) => t.region.toLowerCase() === region).slice(0, 12),
+      totalInRegion: tenders.filter((t) => t.region.toLowerCase() === region).length,
+    },
+  }));
+}
+
+const { region, tenders, totalInRegion } = Astro.props;
+const manifest = loadManifest();
+const regions = Object.entries(manifest.counts_by_region || {});
+const label = region.toUpperCase();
+---
+<Layout
+  title={`${label} Open Public IT Tenders | Tender Sniper`}
+  description={`Browse active ${label} public procurement IT, software, and AI contracts with deadlines and budgets.`}
+>
+  <section style="margin-bottom: 24px;">
+    <h1>{label} open public IT tenders</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 18px;">
+      {totalInRegion} active contracts tracked in {label}. Subscribe for daily filtered alerts and full Go/No-Go briefs.
+    </p>
+    <div class="segmented" role="navigation" aria-label="Filter by region">
+      <a href={withBase('/')}>All ({manifest.total_active})</a>
+      {regions.map(([reg, count]) => (
+        <a href={withBase(`/region/${reg}/`)} aria-current={reg === region ? 'page' : undefined}>
+          {reg.toUpperCase()} ({count})
+        </a>
+      ))}
+    </div>
+  </section>
+
+  {tenders.length === 0 ? (
+    <div class="sheet">
+      {label} federal coverage is rolling out next. <a href={withBase('/#access')}>Request early access</a> to be notified when {label} alerts go live.
+    </div>
+  ) : (
+    <section class="ledger">
+      {tenders.map((t) => <TenderCard tender={t} />)}
+    </section>
+  )}
+</Layout>

@@ -1,0 +1,55 @@
+---
+import Layout from '../layouts/Layout.astro';
+import TenderCard from '../components/TenderCard.astro';
+import { formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../lib/tenders.js';
+
+const manifest = loadManifest();
+const tenders = loadActiveTenders();
+const publicPreview = tenders.slice(0, 12);
+const categories = Object.entries(manifest.counts_by_category || {});
+const regions = Object.entries(manifest.counts_by_region || {});
+---
+<Layout
+  title="Tender Sniper: Open EU & UK Public IT Tenders"
+  description="Browse curated open European and UK public-sector software, cloud, and AI tenders, or subscribe for daily matched Go/No-Go briefs and Pro MCP access."
+>
+  <section style="margin-bottom: 24px;">
+    <h1>Open EU &amp; UK public IT tenders, curated daily</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Showing {publicPreview.length} featured contracts out of {manifest.total_active} active software, cloud, and AI opportunities indexed on <span style="white-space: nowrap;">{manifest.generated_at.slice(0, 10)}</span>.
+    </p>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <div class="segmented" role="navigation" aria-label="Filter by region">
+        <a href={withBase('/')} aria-current="page">All ({manifest.total_active})</a>
+        {regions.map(([reg, count]) => (
+          <a href={withBase(`/region/${reg}/`)}>{reg.toUpperCase()} ({count})</a>
+        ))}
+      </div>
+      <a class="btn-primary" href="#access">Unlock full feed &amp; MCP</a>
+    </div>
+
+    <div class="tab-strip" role="navigation" aria-label="Filter by category">
+      {categories.map(([cat, count]) => (
+        <a href={withBase(`/category/${cat}/`)}>{formatCategoryLabel(cat)} ({count})</a>
+      ))}
+    </div>
+  </section>
+
+  <section aria-label="Featured open tenders" class="ledger" style="margin-bottom: 48px;">
+    {publicPreview.map((t) => <TenderCard tender={t} />)}
+  </section>
+
+  <section id="access" class="sheet">
+    <h2>Get full daily alerts and private MCP access</h2>
+    <p style="color: var(--ink-muted);">
+      Subscribers receive every matched EU, UK, and US tender filtered by country, budget band, and capability, along with 1-page Go/No-Go briefs, eligibility checklists, and authenticated MCP access for Claude Code, Cursor, Codex, and Antigravity.
+    </p>
+    <p style="font-weight: 600; margin-bottom: 18px;">
+      Pro Plan: $79/month (daily filtered alerts + private MCP) · Agency Plan: $249/month (automated RFP compliance matrices).
+    </p>
+    <a class="btn-primary" href="mailto:hello@tendersniper.io?subject=Tender%20Sniper%20Pro%20Access">
+      Request Pro access
+    </a>
+  </section>
+</Layout>

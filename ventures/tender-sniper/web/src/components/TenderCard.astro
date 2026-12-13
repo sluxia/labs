@@ -1,0 +1,40 @@
+---
+import { formatBudget, formatCategoryLabel, withBase } from '../lib/tenders.js';
+
+const { tender } = Astro.props;
+const budgetText = formatBudget(tender.budget);
+const isGo = tender.verdict === 'STRONG_GO';
+const catsText = (tender.taxonomy?.categories || []).map(formatCategoryLabel).join(', ');
+const cleanSummary =
+  tender.summary.length > 200
+    ? `${tender.summary.slice(0, 200).replace(/\s+\S*$/, '')}…`
+    : tender.summary;
+---
+<article class="ledger-row">
+  <div>
+    <div class={`ledger-score ${isGo ? 'score-go' : 'score-review'}`}>
+      {isGo ? 'High fit' : 'Review'}
+    </div>
+    <div class="ledger-meta">{tender.region} · {tender.country_code}</div>
+  </div>
+
+  <div>
+    <h3 class="ledger-title">
+      <a href={withBase(`/tender/${tender.slug}/`)}>{tender.title}</a>
+    </h3>
+    <p class="ledger-buyer">
+      {tender.buyer.name} · {tender.country_name}
+    </p>
+    <p class="ledger-summary">{cleanSummary}</p>
+    <div class="ledger-meta">{catsText}</div>
+  </div>
+
+  <div class="ledger-right">
+    <div class="ledger-budget">{budgetText}</div>
+    <div class="ledger-deadline">
+      Due {tender.deadline_at || 'See notice'}
+      {tender.days_remaining != null ? ` (${tender.days_remaining}d)` : ''}
+    </div>
+    <a href={withBase(`/tender/${tender.slug}/`)}>View brief →</a>
+  </div>
+</article>

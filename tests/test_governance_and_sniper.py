@@ -1,8 +1,9 @@
-"""Unit tests for company-core governance gates and tender-sniper scoring/rendering."""
+"""Unit tests for company-core governance gates and tender-sniper v1 normalization/export."""
 
 from __future__ import annotations
 
 import datetime
+import json
 import sys
 import tempfile
 import unittest
@@ -14,7 +15,14 @@ sys.path.insert(0, str(REPO_ROOT / "ventures" / "tender-sniper"))
 
 import ledger  # noqa: E402
 from sniper.connectors import TenderNotice  # noqa: E402
-from sniper.engine import fetch_top_tenders, render_html_digest, render_markdown_digest, score_tender, upsert_tenders  # noqa: E402
+from sniper.engine import (  # noqa: E402
+    export_json_db,
+    fetch_top_tenders,
+    render_html_digest,
+    render_markdown_digest,
+    score_tender,
+    upsert_tenders,
+)
 
 
 class GovernanceGateTests(unittest.TestCase):
@@ -46,7 +54,6 @@ class GovernanceGateTests(unittest.TestCase):
             self.assertEqual(req["status"], "PENDING")
             ledger.decide_request(req["id"], "APPROVED", db_path=db)
 
-            # Over approved cap must still block
             with self.assertRaises(PermissionError):
                 ledger.record_expense(
                     venture="tender-sniper",
@@ -56,7 +63,6 @@ class GovernanceGateTests(unittest.TestCase):
                     db_path=db,
                 )
 
-            # Within approved cap succeeds
             entry = ledger.record_expense(
                 venture="tender-sniper",
                 amount_usd=12.0,
@@ -70,13 +76,13 @@ class GovernanceGateTests(unittest.TestCase):
             self.assertEqual(status["net_pnl_usd"], -12.0)
 
 
-class TenderSniperTests(unittest.TestCase):
-    def test_scoring_and_digest_generation(self) -> None:
+class TenderSniperV1Tests(unittest.TestCase):
+    def test_cross_source_normalization_and_json_db_export(self) -> None:
         today = datetime.date(2026, 12, 13)
-        good_notice = TenderNotice(
+        eu_notice = TenderNotice(
             source="EU_TED",
             external_id="999999-2026",
-            title="AI Cloud Data Platform Modernization",
+            title="Italy &#8211; AI Cloud Data Platform &amp; Portal",
             buyer_name="City Digital Office",
             country="CZE",
             published_date="2026-12-10",
@@ -84,8 +90,38 @@ class TenderSniperTests(unittest.TestCase):
             estimated_value=180_000.0,
             currency="EUR",
             cpv_codes=["72000000"],
-            summary="Build an API-driven cloud analytics and automation portal.",
+            summary="Build an API-driven cloud analytics\r\nand automation portal.",
             source_url="https://ted.europa.eu/en/notice/-/detail/999999-2026",
+            raw_language="eng",
+        )
+        uk_notice = TenderNotice(
+            source="UK_CF",
+            external_id="ocds-uk-1",
+            title="CRM Platform Modernization",
+            buyer_name="Bedford College",
+            country="GBR",
+            published_date="2026-12-11",
+            deadline_date="2027-01-15",
+            estimated_value=500_000.0,
+            currency="GBP",
+            cpv_codes=["48000000"],
+            summary="Replace legacy CRM with cloud SaaS platform.",
+            source_url="https://www.contractsfinder.service.gov.uk/Notice/ocds-uk-1",
+            raw_language="eng",
+        )
+        us_notice = TenderNotice(
+            source="US_SAM",
+            external_id="sam-abc-123",
+            title="Federal Cybersecurity Analytics Platform",
+            buyer_name="General Services Administration",
+            country="USA",
+            published_date="2026-12-12",
+            deadline_date="2027-01-20",
+            estimated_value=300_000.0,
+            currency="USD",
+            cpv_codes=["541511"],
+            summary="Cloud cybersecurity analytics and API integration.",
+            source_url="https://sam.gov/opp/sam-abc-123/view",
             raw_language="eng",
         )
         expired_notice = TenderNotice(
@@ -104,23 +140,60 @@ class TenderSniperTests(unittest.TestCase):
             raw_language="eng",
         )
 
-        score, _ = score_tender(good_notice, today=today)
-        self.assertGreaterEqual(score, 85)
-        exp_score, _ = score_tender(expired_notice, today=today)
-        self.assertEqual(exp_score, 0)
+        self.assertGreaterEqual(score_tender(eu_notice, today=today)[0], 85)
+        self.assertEqual(score_tender(expired_notice, today=today)[0], 0)
 
         with tempfile.TemporaryDirectory() as tmp:
             db = Path(tmp) / "tenders.sqlite3"
-            stats = upsert_tenders([good_notice, expired_notice], db_path=db, today=today)
-            self.assertEqual(stats["stored"], 1)
+            data_dir = Path(tmp) / "data"
+            stats = upsert_tenders([eu_notice, uk_notice, us_notice, expired_notice], db_path=db, today=today)
+            self.assertEqual(stats["stored"], 3)
             self.assertEqual(stats["skipped_expired"], 1)
 
+            # Verify amendment tracking when title changes on re-ingest
+            eu_notice.title = "Italy - AI Cloud Data Platform & Portal (Amended)"
+            stats2 = upsert_tenders([eu_notice], db_path=db, today=today)
+            self.assertEqual(stats2["amended"], 1)
+
+            manifest = export_json_db(db_path=db, data_dir=data_dir)
+            self.assertEqual(manifest["schema_version"], "1.0")
+            self.assertEqual(manifest["total_active"], 3)
+            self.assertEqual(manifest["counts_by_region"], {"eu": 1, "uk": 1, "us": 1})
+
+            active = json.loads((data_dir / "v1" / "active.json").read_text(encoding="utf-8"))
+            by_uid = {r["uid"]: r for r in active}
+
+            # EU TED normalization assertions
+            eu = by_uid["eu_ted:999999-2026"]
+            self.assertEqual(eu["country_code"], "CZ")
+            self.assertEqual(eu["country_name"], "Czechia")
+            self.assertEqual(eu["language"], "en")
+            self.assertNotIn("&#8211;", eu["title"])
+            self.assertNotIn("\r\n", eu["summary"])
+            self.assertEqual(eu["taxonomy"]["cpv_codes"], ["72000000"])
+            self.assertIn("ai-ml", eu["taxonomy"]["categories"])
+
+            # UK CF GBP -> EUR normalization assertions
+            uk = by_uid["uk_cf:ocds-uk-1"]
+            self.assertEqual(uk["country_code"], "GB")
+            self.assertEqual(uk["region"], "UK")
+            self.assertEqual(uk["budget"]["currency"], "GBP")
+            self.assertEqual(uk["budget"]["amount_eur"], 590_000.0)
+            self.assertEqual(uk["budget"]["band"], "mid")
+            self.assertIn("crm-erp", uk["taxonomy"]["categories"])
+
+            # US SAM NAICS + USD -> EUR normalization assertions
+            us = by_uid["us_sam:sam-abc-123"]
+            self.assertEqual(us["country_code"], "US")
+            self.assertEqual(us["region"], "US")
+            self.assertEqual(us["taxonomy"]["naics_codes"], ["541511"])
+            self.assertEqual(us["taxonomy"]["cpv_codes"], [])
+            self.assertIn("cybersecurity", us["taxonomy"]["categories"])
+
             top = fetch_top_tenders(db_path=db, limit=10)
-            self.assertEqual(len(top), 1)
             md = render_markdown_digest(top, generated_date="2026-12-13")
             html_out = render_html_digest(top, generated_date="2026-12-13")
-            self.assertIn("AI Cloud Data Platform Modernization", md)
-            self.assertIn("https://ted.europa.eu/en/notice/-/detail/999999-2026", md)
+            self.assertIn("Bedford College", md)
             self.assertIn("Tender Sniper", html_out)
 
 

@@ -1,4 +1,4 @@
-"""Deterministic tender storage, opportunity scoring, and Go/No-Go brief/digest renderer."""
+"""Deterministic normalized tender storage, scoring, JSON DB export, and digest renderer."""
 
 from __future__ import annotations
 
@@ -7,10 +7,12 @@ import html
 import json
 import re
 import sqlite3
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
 from sniper.connectors import TenderNotice
+from sniper.normalize import FX_TO_EUR, SCHEMA_VERSION, normalize_notice
 
 HIGH_VALUE_KEYWORDS = (
     "ai",
@@ -40,28 +42,28 @@ def init_store(db_path: Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute(
         """
-        CREATE TABLE IF NOT EXISTS tenders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            uid TEXT NOT NULL UNIQUE,
+        CREATE TABLE IF NOT EXISTS tenders_v1 (
+            uid TEXT PRIMARY KEY,
+            slug TEXT NOT NULL UNIQUE,
             source TEXT NOT NULL,
             external_id TEXT NOT NULL,
-            title TEXT NOT NULL,
-            buyer_name TEXT NOT NULL,
-            country TEXT NOT NULL,
-            published_date TEXT NOT NULL,
-            deadline_date TEXT,
-            estimated_value REAL,
-            currency TEXT,
-            cpv_codes_json TEXT NOT NULL,
-            summary TEXT NOT NULL,
-            source_url TEXT NOT NULL,
-            raw_language TEXT NOT NULL,
+            region TEXT NOT NULL,
+            country_code TEXT NOT NULL,
+            status TEXT NOT NULL,
+            published_at TEXT NOT NULL,
+            deadline_at TEXT,
+            budget_eur REAL,
             fit_score INTEGER NOT NULL,
-            score_reasons_json TEXT NOT NULL,
-            ingested_at TEXT NOT NULL
+            verdict TEXT NOT NULL,
+            content_hash TEXT NOT NULL,
+            first_seen_at TEXT NOT NULL,
+            last_seen_at TEXT NOT NULL,
+            record_json TEXT NOT NULL
         )
         """
     )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tenders_v1_region ON tenders_v1(region, fit_score DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tenders_v1_status ON tenders_v1(status, fit_score DESC)")
     conn.commit()
     return conn
 
@@ -75,7 +77,6 @@ def score_tender(notice: TenderNotice, today: datetime.date | None = None) -> tu
     if not notice.source_url:
         return 0, ["Blocked: missing verified source URL"]
 
-    # Deadline window check (ideal: 7 to 60 days out)
     if notice.deadline_date:
         try:
             dl = datetime.date.fromisoformat(notice.deadline_date)
@@ -96,19 +97,19 @@ def score_tender(notice: TenderNotice, today: datetime.date | None = None) -> tu
     else:
         reasons.append("Deadline not structured in API")
 
-    # Disclosed budget bonus (sweet spot for small-to-mid agencies: 25k - 2M)
-    if notice.estimated_value is not None:
-        if 25_000 <= notice.estimated_value <= 2_000_000:
+    if notice.estimated_value is not None and notice.estimated_value > 1.0:
+        cur = (notice.currency or "EUR").upper()
+        eur_val = notice.estimated_value * FX_TO_EUR.get(cur, 1.0)
+        if 25_000 <= eur_val <= 2_000_000:
             score += 20
-            reasons.append(f"SME-sweet-spot budget ({notice.currency or ''} {notice.estimated_value:,.0f})")
-        elif notice.estimated_value > 2_000_000:
+            reasons.append(f"SME-sweet-spot budget ({cur} {notice.estimated_value:,.0f})")
+        elif eur_val > 2_000_000:
             score += 10
-            reasons.append(f"Large contract ({notice.currency or ''} {notice.estimated_value:,.0f})")
+            reasons.append(f"Large contract ({cur} {notice.estimated_value:,.0f})")
         else:
             score += 5
-            reasons.append(f"Micro budget ({notice.currency or ''} {notice.estimated_value:,.0f})")
+            reasons.append(f"Micro budget ({cur} {notice.estimated_value:,.0f})")
 
-    # Keyword & CPV relevance
     haystack = f"{notice.title} {notice.summary}"
     matched = [kw for kw, pat in HIGH_VALUE_PATTERNS if pat.search(haystack)]
     if matched:
@@ -123,10 +124,11 @@ def score_tender(notice: TenderNotice, today: datetime.date | None = None) -> tu
 
 
 def upsert_tenders(notices: list[TenderNotice], db_path: Path, today: datetime.date | None = None) -> dict[str, int]:
-    """Idempotently store scored tenders in SQLite."""
+    """Normalize and idempotently store tenders in SQLite, preserving first_seen_at and tracking amendments."""
     conn = init_store(db_path)
-    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
     inserted = 0
+    updated_content = 0
     skipped_expired = 0
     try:
         for n in notices:
@@ -134,122 +136,175 @@ def upsert_tenders(notices: list[TenderNotice], db_path: Path, today: datetime.d
             if fit_score == 0:
                 skipped_expired += 1
                 continue
-            uid = f"{n.source}:{n.external_id}"
+            record = normalize_notice(n, fit_score=fit_score, score_reasons=reasons, today=today, now_iso=now_iso)
+            existing = conn.execute(
+                "SELECT first_seen_at, content_hash FROM tenders_v1 WHERE uid = ?",
+                (record["uid"],),
+            ).fetchone()
+            if existing:
+                record["first_seen_at"] = existing["first_seen_at"]
+                if existing["content_hash"] != record["content_hash"]:
+                    updated_content += 1
+
             conn.execute(
                 """
-                INSERT INTO tenders (
-                    uid, source, external_id, title, buyer_name, country,
-                    published_date, deadline_date, estimated_value, currency,
-                    cpv_codes_json, summary, source_url, raw_language,
-                    fit_score, score_reasons_json, ingested_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO tenders_v1 (
+                    uid, slug, source, external_id, region, country_code, status,
+                    published_at, deadline_at, budget_eur, fit_score, verdict,
+                    content_hash, first_seen_at, last_seen_at, record_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(uid) DO UPDATE SET
-                    title=excluded.title,
-                    deadline_date=excluded.deadline_date,
-                    estimated_value=excluded.estimated_value,
-                    currency=excluded.currency,
-                    summary=excluded.summary,
+                    status=excluded.status,
+                    deadline_at=excluded.deadline_at,
+                    budget_eur=excluded.budget_eur,
                     fit_score=excluded.fit_score,
-                    score_reasons_json=excluded.score_reasons_json,
-                    ingested_at=excluded.ingested_at
+                    verdict=excluded.verdict,
+                    content_hash=excluded.content_hash,
+                    last_seen_at=excluded.last_seen_at,
+                    record_json=excluded.record_json
                 """,
                 (
-                    uid,
-                    n.source,
-                    n.external_id,
-                    n.title,
-                    n.buyer_name,
-                    n.country,
-                    n.published_date,
-                    n.deadline_date,
-                    n.estimated_value,
-                    n.currency,
-                    json.dumps(n.cpv_codes),
-                    n.summary,
-                    n.source_url,
-                    n.raw_language,
-                    fit_score,
-                    json.dumps(reasons),
-                    now,
+                    record["uid"],
+                    record["slug"],
+                    record["source"],
+                    record["external_id"],
+                    record["region"],
+                    record["country_code"],
+                    record["status"],
+                    record["published_at"],
+                    record["deadline_at"],
+                    record["budget"]["amount_eur"],
+                    record["fit_score"],
+                    record["verdict"],
+                    record["content_hash"],
+                    record["first_seen_at"],
+                    record["last_seen_at"],
+                    json.dumps(record, ensure_ascii=False),
                 ),
             )
             inserted += 1
         conn.commit()
     finally:
         conn.close()
-    return {"stored": inserted, "skipped_expired": skipped_expired}
+    return {"stored": inserted, "amended": updated_content, "skipped_expired": skipped_expired}
 
 
-def fetch_top_tenders(db_path: Path, limit: int = 15, min_score: int = 40) -> list[dict[str, Any]]:
+def fetch_top_tenders(db_path: Path, limit: int = 100, min_score: int = 35) -> list[dict[str, Any]]:
     conn = init_store(db_path)
     try:
         rows = conn.execute(
             """
-            SELECT * FROM tenders
-            WHERE fit_score >= ?
-            ORDER BY fit_score DESC, published_date DESC
+            SELECT record_json FROM tenders_v1
+            WHERE status != 'expired' AND fit_score >= ?
+            ORDER BY fit_score DESC, published_at DESC
             LIMIT ?
             """,
             (min_score, limit),
         ).fetchall()
-        results: list[dict[str, Any]] = []
-        for r in rows:
-            d = dict(r)
-            d["cpv_codes"] = json.loads(d.pop("cpv_codes_json"))
-            d["score_reasons"] = json.loads(d.pop("score_reasons_json"))
-            results.append(d)
-        return results
+        return [json.loads(r["record_json"]) for r in rows]
     finally:
         conn.close()
 
 
-def _format_budget(val: float | None, cur: str | None) -> str:
-    if val is None:
+def export_json_db(db_path: Path, data_dir: Path, min_score: int = 35) -> dict[str, Any]:
+    """Export partitioned static JSON DB (manifest + active + by-region + by-category) for GitHub/Astro/MCP."""
+    records = fetch_top_tenders(db_path=db_path, limit=5000, min_score=min_score)
+    by_region: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    by_category: dict[str, list[dict[str, Any]]] = defaultdict(list)
+
+    for rec in records:
+        by_region[rec["region"].lower()].append(rec)
+        for cat in rec["taxonomy"]["categories"]:
+            by_category[cat].append(rec)
+
+    v1_dir = data_dir / "v1"
+    reg_dir = v1_dir / "by-region"
+    cat_dir = v1_dir / "by-category"
+    reg_dir.mkdir(parents=True, exist_ok=True)
+    cat_dir.mkdir(parents=True, exist_ok=True)
+
+    (v1_dir / "active.json").write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    region_counts: dict[str, int] = {}
+    for region_key in ("eu", "uk", "us", "other"):
+        items = by_region.get(region_key, [])
+        if items or region_key in ("eu", "uk", "us"):
+            (reg_dir / f"{region_key}.json").write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+            region_counts[region_key] = len(items)
+
+    category_counts: dict[str, int] = {}
+    for cat_key, items in sorted(by_category.items()):
+        (cat_dir / f"{cat_key}.json").write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+        category_counts[cat_key] = len(items)
+
+    manifest = {
+        "schema_version": SCHEMA_VERSION,
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "total_active": len(records),
+        "counts_by_region": region_counts,
+        "counts_by_category": category_counts,
+        "fx_reference_to_eur": FX_TO_EUR,
+        "files": {
+            "active": "v1/active.json",
+            "by_region": [f"v1/by-region/{k}.json" for k in region_counts],
+            "by_category": [f"v1/by-category/{k}.json" for k in category_counts],
+        },
+    }
+    (v1_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    return manifest
+
+
+def _format_budget(budget: dict[str, Any]) -> str:
+    if budget.get("amount") is None:
         return "Undisclosed"
-    return f"{cur or ''} {val:,.0f}".strip()
+    base = f"{budget['currency']} {budget['amount']:,.0f}"
+    if budget["currency"] != "EUR" and budget.get("amount_eur") is not None:
+        return f"{base} (~€{budget['amount_eur']:,.0f})"
+    return base
 
 
 def render_markdown_digest(tenders: list[dict[str, Any]], generated_date: str | None = None) -> str:
-    """Render a clean public Markdown weekly digest + Go/No-Go briefs."""
+    """Render a clean public Markdown weekly digest + Go/No-Go briefs from UnifiedTenderV1 records."""
     gen = generated_date or datetime.date.today().isoformat()
     lines = [
         f"# Tender Sniper — Open EU & UK IT/Software Public Tenders ({gen})",
         "",
-        "Curated automatically from official government procurement APIs (**EU TED v3** & **UK Contracts Finder OCDS**).",
-        "Every opportunity includes a deterministic agency-fit score and direct official submission link.",
+        "Normalized (`v1.0`) from official government procurement APIs (**EU TED v3** & **UK Contracts Finder OCDS**).",
+        "Every opportunity includes a deterministic agency-fit score, EUR-normalized budget band, and official portal link.",
         "",
         f"**Opportunities in this digest:** {len(tenders)}",
         "",
-        "| Score | Source | Country | Buyer | Title | Budget | Deadline |",
-        "| :---: | :---: | :---: | :--- | :--- | :---: | :---: |",
+        "| Score | Region | Country | Categories | Buyer | Title | Budget | Deadline |",
+        "| :---: | :---: | :---: | :--- | :--- | :--- | :---: | :---: |",
     ]
     for t in tenders:
-        budget = _format_budget(t.get("estimated_value"), t.get("currency"))
-        deadline = t.get("deadline_date") or "See notice"
-        short_title = t["title"].replace("|", "-").replace("\n", " ")[:75]
-        short_buyer = t["buyer_name"].replace("|", "-").replace("\n", " ")[:40]
+        budget = _format_budget(t["budget"])
+        deadline = t.get("deadline_at") or "See notice"
+        cats = ", ".join(t["taxonomy"]["categories"][:2])
+        short_title = t["title"].replace("|", "-")[:70]
+        short_buyer = t["buyer"]["name"].replace("|", "-")[:34]
         lines.append(
-            f"| **{t['fit_score']}** | `{t['source']}` | {t['country']} | {short_buyer} | "
-            f"[{short_title}]({t['source_url']}) | {budget} | {deadline} |"
+            f"| **{t['fit_score']}** | `{t['region']}` | `{t['country_code']}` | `{cats}` | {short_buyer} | "
+            f"[{short_title}]({t['portal_url']}) | {budget} | {deadline} |"
         )
 
     lines.extend(["", "---", "", "## 1-Page Go/No-Go Briefs (Top 5)", ""])
     for idx, t in enumerate(tenders[:5], 1):
-        budget = _format_budget(t.get("estimated_value"), t.get("currency"))
-        deadline = t.get("deadline_date") or "Check official portal"
-        cpvs = ", ".join(t.get("cpv_codes") or []) or "N/A"
+        budget = _format_budget(t["budget"])
+        deadline = t.get("deadline_at") or "Check official portal"
+        cpvs = ", ".join(t["taxonomy"]["cpv_codes"] or t["taxonomy"]["naics_codes"]) or "N/A"
+        cats = ", ".join(t["taxonomy"]["categories"])
         reasons = "; ".join(t.get("score_reasons") or [])
-        verdict = "STRONG GO" if t["fit_score"] >= 75 else "REVIEW"
         lines.extend(
             [
                 f"### {idx}. {t['title']}",
-                f"- **Verdict:** `{verdict}` (Fit Score: **{t['fit_score']}/100**)",
-                f"- **Buyer & Country:** {t['buyer_name']} ({t['country']}) · Source: `{t['source']}`",
-                f"- **Estimated Budget:** {budget} · **Deadline:** {deadline}",
-                f"- **CPV / NAICS Codes:** `{cpvs}`",
+                f"- **Verdict:** `{t['verdict']}` (Fit Score: **{t['fit_score']}/100**) · **Categories:** `{cats}`",
+                f"- **Buyer & Country:** {t['buyer']['name']} ({t['country_name']}, `{t['country_code']}`) · Source: `{t['source']}`",
+                f"- **Budget:** {budget} (`{t['budget']['band']}`) · **Deadline:** {deadline}",
+                f"- **CPV / NAICS Codes:** `{cpvs}` · **Slug:** `{t['slug']}`",
                 f"- **Why It Scored Well:** {reasons}",
                 f"- **Summary:** {t['summary']}",
-                f"- **Official Source Link:** {t['source_url']}",
+                f"- **Official Source Link:** {t['portal_url']}",
                 "",
             ]
         )
@@ -257,26 +312,25 @@ def render_markdown_digest(tenders: list[dict[str, Any]], generated_date: str | 
 
 
 def render_html_digest(tenders: list[dict[str, Any]], generated_date: str | None = None) -> str:
-    """Render a standalone, self-contained HTML public landing & digest page."""
+    """Render a standalone, self-contained HTML preview page from UnifiedTenderV1 records."""
     gen = generated_date or datetime.date.today().isoformat()
     cards_html: list[str] = []
     for t in tenders:
-        budget = _format_budget(t.get("estimated_value"), t.get("currency"))
-        deadline = t.get("deadline_date") or "See notice"
-        badge_cls = "badge-go" if t["fit_score"] >= 75 else "badge-review"
-        reasons_html = "".join(
-            f'<span class="tag">{html.escape(r)}</span>' for r in (t.get("score_reasons") or [])[:4]
-        )
+        budget = _format_budget(t["budget"])
+        deadline = t.get("deadline_at") or "See notice"
+        badge_cls = "badge-go" if t["verdict"] == "STRONG_GO" else "badge-review"
+        tags = [*(t["taxonomy"]["categories"][:3]), *(t.get("score_reasons") or [])[:2]]
+        reasons_html = "".join(f'<span class="tag">{html.escape(r)}</span>' for r in tags)
         cards_html.append(
             f"""
             <article class="card">
               <div class="card-top">
                 <span class="badge {badge_cls}">Fit {t['fit_score']}/100</span>
-                <span class="meta">{html.escape(t['source'])} · {html.escape(t['country'])} · Due {html.escape(deadline)}</span>
+                <span class="meta">{html.escape(t['region'])} · {html.escape(t['country_name'])} ({html.escape(t['country_code'])}) · Due {html.escape(deadline)}</span>
                 <span class="budget">{html.escape(budget)}</span>
               </div>
-              <h3><a href="{html.escape(t['source_url'])}" target="_blank" rel="noopener">{html.escape(t['title'])}</a></h3>
-              <p class="buyer">Buyer: <strong>{html.escape(t['buyer_name'])}</strong></p>
+              <h3><a href="{html.escape(t['portal_url'])}" target="_blank" rel="noopener">{html.escape(t['title'])}</a></h3>
+              <p class="buyer">Buyer: <strong>{html.escape(t['buyer']['name'])}</strong></p>
               <p class="summary">{html.escape(t['summary'][:340])}</p>
               <div class="tags">{reasons_html}</div>
             </article>
@@ -288,7 +342,7 @@ def render_html_digest(tenders: list[dict[str, Any]], generated_date: str | None
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tender Sniper — Live EU & UK IT/AI Public Tenders ({html.escape(gen)})</title>
+  <title>Tender Sniper — Live EU &amp; UK IT/AI Public Tenders ({html.escape(gen)})</title>
   <style>
     :root {{ --bg: #0b1020; --card: #121a2f; --text: #e6ecff; --muted: #9aa7c7; --accent: #38bdf8; --green: #22c55e; --amber: #f59e0b; }}
     body {{ margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }}
@@ -317,8 +371,8 @@ def render_html_digest(tenders: list[dict[str, Any]], generated_date: str | None
   <div class="wrap">
     <header>
       <h1>Tender Sniper — Live Public IT &amp; AI Contracts</h1>
-      <p class="sub">Updated {html.escape(gen)} from official EU TED v3 &amp; UK Contracts Finder APIs. Stop reading 90-page procurement PDFs—get 1-page Go/No-Go briefs daily.</p>
-      <a class="cta" href="#subscribe">Get Custom Daily Alerts — $79/mo (Free Weekly Digest)</a>
+      <p class="sub">Normalized v1.0 feed updated {html.escape(gen)} from official EU TED v3 &amp; UK Contracts Finder APIs.</p>
+      <a class="cta" href="#subscribe">Get Custom Daily Alerts + MCP Access — $79/mo</a>
     </header>
     <main>
       {''.join(cards_html)}

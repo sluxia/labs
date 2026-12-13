@@ -1,0 +1,50 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TenderCard from '../../components/TenderCard.astro';
+import { formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
+
+export function getStaticPaths() {
+  const manifest = loadManifest();
+  const tenders = loadActiveTenders();
+  const cats = Object.keys(manifest.counts_by_category || {});
+  return cats.map((category) => {
+    const matched = tenders.filter((t) => (t.taxonomy?.categories || []).includes(category));
+    return {
+      params: { category },
+      props: {
+        category,
+        tenders: matched.slice(0, 12),
+        totalInCategory: matched.length,
+      },
+    };
+  });
+}
+
+const { category, tenders, totalInCategory } = Astro.props;
+const manifest = loadManifest();
+const categories = Object.entries(manifest.counts_by_category || {});
+const label = formatCategoryLabel(category);
+---
+<Layout
+  title={`${label} Public Tenders | Tender Sniper`}
+  description={`Explore active ${label} government procurement contracts curated for software and AI agencies.`}
+>
+  <section style="margin-bottom: 24px;">
+    <h1>{label} public tenders</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 14px;">
+      {totalInCategory} active contracts tracked in {label}. Showing latest public highlights.
+    </p>
+    <div class="tab-strip" role="navigation" aria-label="Filter by category">
+      <a href={withBase('/')}>All tenders</a>
+      {categories.map(([cat, count]) => (
+        <a href={withBase(`/category/${cat}/`)} aria-current={cat === category ? 'page' : undefined}>
+          {formatCategoryLabel(cat)} ({count})
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <section class="ledger">
+    {tenders.map((t) => <TenderCard tender={t} />)}
+  </section>
+</Layout>
