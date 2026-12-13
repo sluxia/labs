@@ -20,6 +20,9 @@
 | Inline CSS-themed UI mark | `svg/themed/mark-themed.svg` *(inline `<svg>` only — renders black if used in `<img>`)* |
 | 1-colour print / stamp / laser engraving | `svg/mark/mark-mono-dark.svg` or `svg/mark/mark-mono-light.svg` |
 | Animated logo (Slack, email signature, decks) | `gif/oit-mark-dark.gif` or `gif/oit-mark-light.gif` |
+| Open Graph / link preview card (1200×630) | `social/og-image-1200x630.png` |
+| LinkedIn company cover banner (1584×396) | `social/linkedin-banner-1584x396.png` |
+| X / Twitter profile header (1500×500) | `social/x-banner-1500x500.png` |
 
 ## HTML Favicon Snippet
 ```html
