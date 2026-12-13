@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import html
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -23,12 +24,14 @@ HIGH_VALUE_KEYWORDS = (
     "api",
     "data",
     "analytics",
+    "cybersecurity",
     "cyber",
-    "software development",
+    "software",
     "digital transformation",
     "crm",
     "erp",
 )
+HIGH_VALUE_PATTERNS = [(kw, re.compile(rf"\b{re.escape(kw)}\b", re.IGNORECASE)) for kw in HIGH_VALUE_KEYWORDS]
 
 
 def init_store(db_path: Path) -> sqlite3.Connection:
@@ -106,8 +109,8 @@ def score_tender(notice: TenderNotice, today: datetime.date | None = None) -> tu
             reasons.append(f"Micro budget ({notice.currency or ''} {notice.estimated_value:,.0f})")
 
     # Keyword & CPV relevance
-    haystack = f"{notice.title} {notice.summary}".lower()
-    matched = [kw for kw in HIGH_VALUE_KEYWORDS if kw in haystack]
+    haystack = f"{notice.title} {notice.summary}"
+    matched = [kw for kw, pat in HIGH_VALUE_PATTERNS if pat.search(haystack)]
     if matched:
         score += min(20, 5 * len(matched))
         reasons.append("Keywords: " + ", ".join(matched[:4]))

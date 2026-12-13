@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import re
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -20,27 +21,32 @@ USER_AGENT = "SluxiaTenderSniper/0.1 (+https://github.com/sluxia/labs)"
 
 IT_KEYWORDS = (
     "software",
-    "ai",
     "artificial intelligence",
     "machine learning",
+    "generative ai",
+    "ai platform",
+    "ai solution",
     "cloud",
     "saas",
-    "web",
-    "portal",
-    "platform",
-    "data",
-    "cyber",
-    "security",
+    "web application",
+    "digital platform",
+    "data platform",
+    "cybersecurity",
+    "cyber security",
     "devops",
     "api",
-    "digital",
     "crm",
     "erp",
     "analytics",
-    "it ",
     "ict",
-    "automation",
-    "application",
+    "it services",
+    "software development",
+    "servicenow",
+)
+
+IT_KEYWORD_RE = re.compile(
+    r"\b(?:" + "|".join(re.escape(k) for k in IT_KEYWORDS) + r")\b",
+    re.IGNORECASE,
 )
 
 
@@ -221,9 +227,9 @@ def fetch_uk_contracts_finder(days_back: int = 14, limit: int = 25, timeout: int
             cpvs.append(str(cls_main["id"]))
         cpvs = sorted(set(cpvs))
 
-        haystack = f"{title} {desc}".lower()
+        haystack = f"{title} {desc}"
         is_it_cpv = any(c.startswith(("72", "48")) for c in cpvs)
-        is_it_kw = any(kw in haystack for kw in IT_KEYWORDS)
+        is_it_kw = bool(IT_KEYWORD_RE.search(haystack))
         if not (is_it_cpv or is_it_kw):
             continue
 
