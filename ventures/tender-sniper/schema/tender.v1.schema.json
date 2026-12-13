@@ -34,7 +34,7 @@
     "schema_version": { "const": "1.0" },
     "uid": { "type": "string", "minLength": 3 },
     "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
-    "source": { "type": "string", "enum": ["eu_ted", "uk_cf", "uk_fts", "us_sam"] },
+    "source": { "type": "string", "enum": ["eu_ted", "uk_cf", "uk_fts", "au_austender", "ca_canadabuys", "us_sam"] },
     "external_id": { "type": "string", "minLength": 1 },
     "status": { "type": "string", "enum": ["open", "closing_soon", "expired", "unknown"] },
     "content_hash": { "type": "string", "minLength": 16 },
@@ -43,7 +43,7 @@
     "language": { "type": "string", "minLength": 2, "maxLength": 3 },
     "country_code": { "type": "string", "minLength": 2, "maxLength": 2 },
     "country_name": { "type": "string" },
-    "region": { "type": "string", "enum": ["EU", "UK", "US", "OTHER"] },
+    "region": { "type": "string", "enum": ["EU", "UK", "AU", "CA", "US", "OTHER"] },
     "buyer": {
       "type": "object",
       "required": ["name", "country_code"],

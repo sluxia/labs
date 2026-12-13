@@ -12,23 +12,34 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from sniper.connectors import fetch_eu_ted, fetch_uk_contracts_finder, fetch_uk_find_a_tender, fetch_us_sam_gov
+from sniper.connectors import (
+    fetch_au_austender,
+    fetch_ca_canadabuys,
+    fetch_eu_ted,
+    fetch_uk_contracts_finder,
+    fetch_uk_find_a_tender,
+)
 from sniper.engine import export_json_db, fetch_top_tenders, render_html_digest, render_markdown_digest, upsert_tenders
 
 DEFAULT_DB = BASE_DIR / "data" / "tenders.sqlite3"
 DEFAULT_OUT = BASE_DIR / "output"
+
+# Phase 1 Lock: strictly UK, Ireland, Australia, Canada, and English-language EU/TED notices.
+# US SAM.gov is intentionally excluded from default Phase 1 runs.
+PHASE_1_CONNECTORS = (
+    ("EU_TED", fetch_eu_ted),
+    ("UK_FTS", fetch_uk_find_a_tender),
+    ("UK_CF", fetch_uk_contracts_finder),
+    ("AU_AUSTENDER", fetch_au_austender),
+    ("CA_CANADABUYS", fetch_ca_canadabuys),
+)
 
 
 def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> dict:
     errors: list[str] = []
     all_notices = []
 
-    for name, fn in (
-        ("EU_TED", fetch_eu_ted),
-        ("UK_FTS", fetch_uk_find_a_tender),
-        ("UK_CF", fetch_uk_contracts_finder),
-        ("US_SAM", fetch_us_sam_gov),
-    ):
+    for name, fn in PHASE_1_CONNECTORS:
         try:
             batch = fn(days_back=days_back, limit=limit)
             all_notices.extend(batch)

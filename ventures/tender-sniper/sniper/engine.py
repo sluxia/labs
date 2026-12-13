@@ -226,9 +226,9 @@ def export_json_db(db_path: Path, data_dir: Path, min_score: int = 35) -> dict[s
     (v1_dir / "active.json").write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
 
     region_counts: dict[str, int] = {}
-    for region_key in ("eu", "uk", "us", "other"):
+    for region_key in ("eu", "uk", "au", "ca", "us", "other"):
         items = by_region.get(region_key, [])
-        if items or region_key in ("eu", "uk", "us"):
+        if items or region_key in ("eu", "uk", "au", "ca"):
             (reg_dir / f"{region_key}.json").write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
             region_counts[region_key] = len(items)
 
@@ -267,9 +267,9 @@ def render_markdown_digest(tenders: list[dict[str, Any]], generated_date: str | 
     """Render a clean public Markdown weekly digest + Go/No-Go briefs from UnifiedTenderV1 records."""
     gen = generated_date or datetime.date.today().isoformat()
     lines = [
-        f"# Tender Sniper — Open EU & UK IT/Software Public Tenders ({gen})",
+        f"# Tender Sniper — Open English IT/Software Public Tenders ({gen})",
         "",
-        "Normalized (`v1.0`) from official government procurement APIs (**EU TED v3**, **UK Find a Tender OCDS**, & **UK Contracts Finder OCDS**).",
+        "Normalized (`v1.0`) from official government procurement APIs (**EU TED v3 English/IE**, **UK Find a Tender OCDS**, **UK Contracts Finder OCDS**, **Australia AusTender OCDS**, & **Canada CanadaBuys**).",
         "Every opportunity includes a deterministic agency-fit score, EUR-normalized budget band, and official portal link.",
         "",
         f"**Opportunities in this digest:** {len(tenders)}",
@@ -371,7 +371,7 @@ def render_html_digest(tenders: list[dict[str, Any]], generated_date: str | None
   <div class="wrap">
     <header>
       <h1>Tender Sniper — Live Public IT &amp; AI Contracts</h1>
-      <p class="sub">Normalized v1.0 feed updated {html.escape(gen)} from official EU TED v3, UK Find a Tender &amp; UK Contracts Finder APIs.</p>
+      <p class="sub">Normalized v1.0 feed updated {html.escape(gen)} from official EU TED v3 (English/IE), UK Find a Tender, UK Contracts Finder, Australia AusTender &amp; Canada CanadaBuys feeds.</p>
       <a class="cta" href="#subscribe">Get Custom Daily Alerts + MCP Access — $79/mo</a>
     </header>
     <main>
