@@ -718,6 +718,28 @@ async function createStripeCheckout(env, user, appOrigin) {
   return { configured: true, url: data.url, sessionId: data.id };
 }
 
+async function verifyTurnstile(request, env, token) {
+  if (!env.TURNSTILE_SECRET_KEY) return true;
+  const origin = request.headers.get('Origin') || '';
+  if (origin.startsWith('http://127.0.0.1') || origin.startsWith('http://localhost')) {
+    return true;
+  }
+  const clean = String(token || '').trim();
+  if (!clean) return false;
+  const form = new URLSearchParams();
+  form.set('secret', env.TURNSTILE_SECRET_KEY);
+  form.set('response', clean);
+  const ip = request.headers.get('CF-Connecting-IP');
+  if (ip) form.set('remoteip', ip);
+  const resp = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString(),
+  });
+  const data = await resp.json().catch(() => ({}));
+  return Boolean(data?.success);
+}
+
 async function readJsonBody(request) {
   const text = await request.text();
   if (!text || text.length > 1000000) return null;
@@ -755,6 +777,9 @@ export default {
         const body = await readJsonBody(request);
         if (!body) return jsonResponse(request, 400, { error: 'Invalid request body.' });
         if (String(body.website || '').trim()) return jsonResponse(request, 200, { ok: true });
+        if (!(await verifyTurnstile(request, env, body.turnstile_token))) {
+          return jsonResponse(request, 403, { error: 'Please complete the security check and try again.' });
+        }
 
         const email = String(body.work_email || body.email || '').trim().toLowerCase();
         const company = String(body.company || '').trim().slice(0, 140);
@@ -900,6 +925,9 @@ export default {
         const body = await readJsonBody(request);
         if (!body) return jsonResponse(request, 400, { error: 'Invalid request body.' });
         if (String(body.website || '').trim()) return jsonResponse(request, 200, { ok: true });
+        if (!(await verifyTurnstile(request, env, body.turnstile_token))) {
+          return jsonResponse(request, 403, { error: 'Please complete the security check and try again.' });
+        }
 
         const name = String(body.name || '').trim().slice(0, 120);
         const email = String(body.work_email || body.email || '').trim().toLowerCase();
@@ -933,6 +961,10 @@ export default {
       if (request.method === 'POST' && path === '/api/auth/register') {
         const body = await readJsonBody(request);
         if (!body) return jsonResponse(request, 400, { error: 'Invalid request body.' });
+        if (String(body.website || '').trim()) return jsonResponse(request, 200, { ok: true });
+        if (!(await verifyTurnstile(request, env, body.turnstile_token))) {
+          return jsonResponse(request, 403, { error: 'Please complete the security check and try again.' });
+        }
         const email = String(body.email || '').trim().toLowerCase();
         const password = String(body.password || '');
         const company = String(body.company || '').trim().slice(0, 140);
@@ -973,6 +1005,10 @@ export default {
       if (request.method === 'POST' && path === '/api/auth/login') {
         const body = await readJsonBody(request);
         if (!body) return jsonResponse(request, 400, { error: 'Invalid request body.' });
+        if (String(body.website || '').trim()) return jsonResponse(request, 200, { ok: true });
+        if (!(await verifyTurnstile(request, env, body.turnstile_token))) {
+          return jsonResponse(request, 403, { error: 'Please complete the security check and try again.' });
+        }
         const email = String(body.email || '').trim().toLowerCase();
         const password = String(body.password || '');
         const user = await env.DB.prepare('SELECT id, email, password_hash FROM users WHERE email = ?').bind(email).first();
@@ -983,26 +1019,39 @@ export default {
         return jsonResponse(request, 200, { ok: true, email: user.email }, buildAuthCookies(sessionToken));
       }
 
-      // 6. Send Magic Sign-In Link (same-origin https://openittenders.com/signin/?token=...)
+      // 6. Password Recovery / Sign-In Link (Turnstile + 2-min / 3-per-hour D1 cooldown to protect Resend credits)
       if (request.method === 'POST' && path === '/api/auth/magic-link') {
         const body = await readJsonBody(request);
+        if (String(body?.website || '').trim()) return jsonResponse(request, 200, { ok: true });
+        if (!(await verifyTurnstile(request, env, body?.turnstile_token))) {
+          return jsonResponse(request, 403, { error: 'Please complete the security check and try again.' });
+        }
         const email = String(body?.email || '').trim().toLowerCase();
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
           return jsonResponse(request, 400, { error: 'Please enter a valid work email.' });
         }
         const user = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
         if (user) {
-          const link = await issueMagicLink(env, user.id, appOrigin);
-          await sendResendEmail(env, {
-            to: email,
-            subject: 'Your Open IT Tenders sign-in link',
-            html: `<div style="background:#F6F5F1;padding:28px 16px;font-family:-apple-system,sans-serif;color:#111827;">
-              <div style="max-width:540px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;padding:26px;">
-                <p style="margin:0 0 14px;">Click below to sign in to your Open IT Tenders workspace (valid for 30 minutes):</p>
-                <a href="${link}" style="display:inline-block;background:#B45309;color:#FFFFFF;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:600;">Sign in to Open IT Tenders</a>
-              </div>
-            </div>`,
-          });
+          const twoMinAgo = new Date(Date.now() - 1000 * 60 * 2).toISOString();
+          const oneHourAgo = new Date(Date.now() - 1000 * 60 * 60).toISOString();
+          const recent = await env.DB.prepare(
+            'SELECT COUNT(*) AS cnt, MAX(created_at) AS latest FROM magic_links WHERE user_id = ? AND created_at > ?'
+          )
+            .bind(user.id, oneHourAgo)
+            .first();
+          if ((recent?.cnt || 0) < 3 && (!recent?.latest || recent.latest < twoMinAgo)) {
+            const link = await issueMagicLink(env, user.id, appOrigin);
+            await sendResendEmail(env, {
+              to: email,
+              subject: 'Reset your access to Open IT Tenders',
+              html: `<div style="background:#F6F5F1;padding:28px 16px;font-family:-apple-system,sans-serif;color:#111827;">
+                <div style="max-width:540px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;padding:26px;">
+                  <p style="margin:0 0 14px;">Click below to sign in to your Open IT Tenders workspace (valid for 30 minutes):</p>
+                  <a href="${link}" style="display:inline-block;background:#B45309;color:#FFFFFF;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:600;">Sign in to Open IT Tenders</a>
+                </div>
+              </div>`,
+            });
+          }
         }
         return jsonResponse(request, 200, { ok: true });
       }
