@@ -112,6 +112,7 @@ LANG_MAP: dict[str, str] = {
 
 SOURCE_MAP: dict[str, str] = {
     "EU_TED": "eu_ted",
+    "IE_ETENDERS": "ie_etenders",
     "UK_CF": "uk_cf",
     "UK_FTS": "uk_fts",
     "AU_AUSTENDER": "au_austender",

@@ -2,9 +2,10 @@
 
 Uses only Python standard library HTTP/JSON/CSV/XML clients against official open government feeds:
 - EU TED Search API v3 (keyless; Phase 1 English-only & dedicated Ireland filter)
+- Ireland eTenders public search portal (keyless HTML parser)
 - UK Find a Tender Service (FTS) OCDS API v1.0 (keyless)
 - UK Contracts Finder OCDS API (keyless)
-- Australia AusTender Public RSS feed + detail pages (keyless)
+- Australia AusTender Public RSS feed + Current ATM List + detail pages (keyless)
 - Canada CanadaBuys Open Tender CSV feed (keyless)
 - US SAM.gov Opportunities API v2 (optional; disabled in Phase 1 default runs)
 """
@@ -25,13 +26,17 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from typing import Any, Iterator
 
 USER_AGENT = "SluxiaTenderSniper/0.1 (+https://github.com/sluxia/labs)"
+TED_SEARCH_API_URL = "https://api.ted.europa.eu/v3/notices/search"
+IE_ETENDERS_SEARCH_URL = "https://www.etenders.gov.ie/epps/quickSearchAction.do?searchType=cftFTS"
 UK_FTS_API_BASE = "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages"
 UK_FTS_KEEP_TAGS = frozenset({"tender", "tenderUpdate", "tenderAmendment"})
 UK_FTS_DROP_TAGS = frozenset({"tenderCancellation"})
 AU_AUSTENDER_RSS_URL = "https://www.tenders.gov.au/public_data/rss/rss.xml"
+AU_AUSTENDER_ATM_LIST_URL = "https://www.tenders.gov.au/atm"
 CA_CANADABUYS_CSV_URL = "https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv"
 CPV_CHECK_DIGIT_RE = re.compile(r"^(\d{8})-\d$")
 ENGLISH_LANG_CODES = frozenset({"eng", "en"})
@@ -106,6 +111,12 @@ AU_IT_KEYWORD_RE = re.compile(
 AU_TITLE_ATM_ID_RE = re.compile(r"^([A-Z0-9][A-Z0-9._/\-]{1,40}):\s+(.+)$")
 AU_LINK_GUID_RE = re.compile(r"/Atm/Show/([^/?#]+)", re.IGNORECASE)
 AU_DATE_RE = re.compile(r"\b(\d{1,2})-([A-Za-z]{3})-(\d{4})\b")
+IE_ETENDERS_RESOURCE_ID_RE = re.compile(r"prepareViewCfTWS\.do\?[^\"'<>]*\bresourceId=(\d+)", re.IGNORECASE)
+IE_ETENDERS_PAGE_NUM_RE = re.compile(r"-p=(\d+)", re.IGNORECASE)
+IE_ETENDERS_JAVA_DATE_RE = re.compile(
+    r"\b[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+\d{2}:\d{2}:\d{2}\s+[A-Za-z0-9+:-]+\s+(\d{4})\b"
+)
+IE_ETENDERS_DMY_DATE_RE = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")
 
 
 @dataclass(slots=True)
@@ -317,6 +328,40 @@ def _fetch_json_with_retry(
             raise
 
 
+def _post_json_with_retry(
+    url: str,
+    payload: dict[str, Any],
+    timeout: int = 25,
+    max_retries: int = 3,
+    base_backoff: float = 1.0,
+) -> dict[str, Any]:
+    """POST JSON to an official API with polite Retry-After / exponential backoff on 429/503."""
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        },
+        method="POST",
+    )
+    attempt = 0
+    while True:
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code in (429, 503) and attempt < max_retries:
+                retry_header = exc.headers.get("Retry-After") if exc.headers else None
+                wait = _parse_retry_after(retry_header, min(base_backoff * (2**attempt), 30.0))
+                if wait > 0:
+                    time.sleep(wait)
+                attempt += 1
+                continue
+            raise
+
+
 def _parse_release_timestamp(raw: Any) -> str:
     text = str(raw or "").strip()
     if not text:
@@ -376,14 +421,18 @@ def _extract_ted_notice_languages(item: dict[str, Any]) -> set[str]:
 
 
 def fetch_eu_ted(
-    days_back: int = 30,
-    limit: int = 40,
+    days_back: int = 60,
+    limit: int = 120,
     timeout: int = 25,
+    max_pages: int = 4,
+    page_cooldown: float = 0.35,
     today: datetime.date | None = None,
     buyer_country: str | None = None,
 ) -> list[TenderNotice]:
     """Fetch open English-language EU & Ireland IT/Software notices from official TED Search API v3.
 
+    Uses TED v3 ITERATION cursor pagination (`paginationMode: "ITERATION"`, up to `max_pages`
+    pages of 250 notices each) with polite cooldown and 429/503 retry.
     Phase 1 lock: keeps only notices with an English title/notice language (eng/en)
     or Ireland (IE/IRL) notices with English text; skips non-English-only notices.
     """
@@ -395,8 +444,8 @@ def fetch_eu_ted(
     )
     if buyer_country and buyer_country.strip():
         query += f" AND buyer-country={buyer_country.strip().upper()}"
-    fetch_limit = min(max(limit * 5, 100), 250)
-    payload = {
+
+    base_payload: dict[str, Any] = {
         "query": query,
         "fields": [
             "publication-number",
@@ -410,98 +459,438 @@ def fetch_eu_ted(
             "classification-cpv",
             "description-glo",
         ],
-        "limit": fetch_limit,
+        "limit": 250,
         "scope": "ACTIVE",
+        "paginationMode": "ITERATION",
     }
-    req = urllib.request.Request(
-        "https://api.ted.europa.eu/v3/notices/search",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": USER_AGENT,
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
 
     notices: list[TenderNotice] = []
-    for item in data.get("notices", []):
-        pub_num = str(item.get("publication-number") or "").strip()
-        if not pub_num:
-            continue
-        countries = item.get("buyer-country") or []
-        country = str(countries[0]) if isinstance(countries, list) and countries else str(countries or "EU")
-        country_upper = country.strip().upper()
-        is_ireland = country_upper in IRELAND_COUNTRY_CODES
+    seen_ids: set[str] = set()
+    seen_tokens: set[str] = set()
+    next_token: str | None = None
 
-        title, title_lang = _pick_multilang(item.get("notice-title"))
-        title_lang_norm = title_lang.strip().lower()
-        notice_langs = _extract_ted_notice_languages(item)
-        has_english_title = title_lang_norm in ENGLISH_LANG_CODES
-        has_english_notice_lang = bool(notice_langs & ENGLISH_LANG_CODES)
-        is_ireland_english = is_ireland and bool(title) and (
-            has_english_title or has_english_notice_lang or title_lang_norm == "und"
-        )
-
-        # Phase 1 English-only enforcement: skip non-English-only notices
-        if not (has_english_title or (title_lang_norm == "und" and has_english_notice_lang) or is_ireland_english):
-            continue
-
-        deadline = _normalize_iso_date(item.get("deadline-receipt-tender-date-lot"))
-        if _is_expired_deadline(deadline, ref_today):
-            continue
-
-        buyer, _ = _pick_multilang(item.get("buyer-name"))
-        desc, desc_lang = _pick_multilang(item.get("description-glo"))
-        desc_lang_norm = desc_lang.strip().lower()
-        if desc_lang_norm not in ENGLISH_LANG_CODES and not (is_ireland and desc_lang_norm == "und"):
-            desc = ""
-
-        cpvs_raw = item.get("classification-cpv") or []
-        cpvs = sorted({str(c) for c in (cpvs_raw if isinstance(cpvs_raw, list) else [cpvs_raw]) if c})
-        pub_date = _normalize_iso_date(item.get("publication-date")) or ref_today.isoformat()
-        est_val = _parse_float(item.get("estimated-value-glo"))
-        cur_raw = item.get("estimated-value-cur-glo")
-        currency = str(cur_raw[0]) if isinstance(cur_raw, list) and cur_raw else (str(cur_raw) if cur_raw else None)
-
-        notices.append(
-            TenderNotice(
-                source="EU_TED",
-                external_id=pub_num,
-                title=title or f"EU Tender {pub_num}",
-                buyer_name=buyer or ("Irish Public Buyer" if is_ireland else "EU Public Buyer"),
-                country=country,
-                published_date=pub_date,
-                deadline_date=deadline,
-                estimated_value=est_val,
-                currency=currency or ("EUR" if est_val is not None else None),
-                cpv_codes=cpvs,
-                summary=_truncate_words(desc or title, max_len=1200),
-                source_url=f"https://ted.europa.eu/en/notice/-/detail/{pub_num}",
-                raw_language="eng",
-            )
-        )
+    for page_num in range(1, max(max_pages, 1) + 1):
         if len(notices) >= limit:
             break
+        payload = dict(base_payload)
+        if page_num > 1:
+            if not next_token or next_token in seen_tokens:
+                break
+            seen_tokens.add(next_token)
+            payload["iterationNextToken"] = next_token
+
+        try:
+            data = _post_json_with_retry(TED_SEARCH_API_URL, payload, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            if page_num > 1 and exc.code in (429, 503):
+                break
+            raise
+
+        page_items = data.get("notices") or []
+        if not page_items:
+            break
+
+        for item in page_items:
+            pub_num = str(item.get("publication-number") or "").strip()
+            if not pub_num or pub_num in seen_ids:
+                continue
+            countries = item.get("buyer-country") or []
+            country = str(countries[0]) if isinstance(countries, list) and countries else str(countries or "EU")
+            country_upper = country.strip().upper()
+            is_ireland = country_upper in IRELAND_COUNTRY_CODES
+
+            title, title_lang = _pick_multilang(item.get("notice-title"))
+            title_lang_norm = title_lang.strip().lower()
+            notice_langs = _extract_ted_notice_languages(item)
+            has_english_title = title_lang_norm in ENGLISH_LANG_CODES
+            has_english_notice_lang = bool(notice_langs & ENGLISH_LANG_CODES)
+            is_ireland_english = is_ireland and bool(title) and (
+                has_english_title or has_english_notice_lang or title_lang_norm == "und"
+            )
+
+            # Phase 1 English-only enforcement: skip non-English-only notices
+            if not (has_english_title or (title_lang_norm == "und" and has_english_notice_lang) or is_ireland_english):
+                continue
+
+            deadline = _normalize_iso_date(item.get("deadline-receipt-tender-date-lot"))
+            if _is_expired_deadline(deadline, ref_today):
+                continue
+
+            buyer, _ = _pick_multilang(item.get("buyer-name"))
+            desc, desc_lang = _pick_multilang(item.get("description-glo"))
+            desc_lang_norm = desc_lang.strip().lower()
+            if desc_lang_norm not in ENGLISH_LANG_CODES and not (is_ireland and desc_lang_norm == "und"):
+                desc = ""
+
+            cpvs_raw = item.get("classification-cpv") or []
+            cpvs = sorted({str(c) for c in (cpvs_raw if isinstance(cpvs_raw, list) else [cpvs_raw]) if c})
+            pub_date = _normalize_iso_date(item.get("publication-date")) or ref_today.isoformat()
+            est_val = _parse_float(item.get("estimated-value-glo"))
+            cur_raw = item.get("estimated-value-cur-glo")
+            currency = str(cur_raw[0]) if isinstance(cur_raw, list) and cur_raw else (str(cur_raw) if cur_raw else None)
+
+            seen_ids.add(pub_num)
+            notices.append(
+                TenderNotice(
+                    source="EU_TED",
+                    external_id=pub_num,
+                    title=title or f"EU Tender {pub_num}",
+                    buyer_name=buyer or ("Irish Public Buyer" if is_ireland else "EU Public Buyer"),
+                    country=country,
+                    published_date=pub_date,
+                    deadline_date=deadline,
+                    estimated_value=est_val,
+                    currency=currency or ("EUR" if est_val is not None else None),
+                    cpv_codes=cpvs,
+                    summary=_truncate_words(desc or title, max_len=1200),
+                    source_url=f"https://ted.europa.eu/en/notice/-/detail/{pub_num}",
+                    raw_language="eng",
+                )
+            )
+            if len(notices) >= limit:
+                break
+
+        if len(notices) >= limit:
+            break
+
+        next_token = str(data.get("iterationNextToken") or "").strip() or None
+        if not next_token:
+            break
+        if page_num < max_pages and page_cooldown > 0:
+            time.sleep(page_cooldown)
+
     return notices
 
 
 def fetch_ie_ted(
-    days_back: int = 45,
-    limit: int = 30,
+    days_back: int = 90,
+    limit: int = 120,
     timeout: int = 25,
+    max_pages: int = 4,
+    page_cooldown: float = 0.35,
     today: datetime.date | None = None,
 ) -> list[TenderNotice]:
     """Fetch open English-language Irish IT/Software notices from official TED Search API v3."""
     return fetch_eu_ted(
-        days_back=max(days_back, 45),
+        days_back=max(days_back, 90),
         limit=limit,
         timeout=timeout,
+        max_pages=max_pages,
+        page_cooldown=page_cooldown,
         today=today,
         buyer_country="IRL",
     )
+
+
+def _parse_etenders_ie_date(raw: str | None) -> str | None:
+    """Parse eTenders Ireland date strings (e.g. 'Fri Dec 11 15:37:52 GMT 2026' or 'DD/MM/YYYY') to ISO."""
+    if not raw:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+
+    java_match = IE_ETENDERS_JAVA_DATE_RE.search(text)
+    if java_match:
+        mon, day, year = java_match.groups()
+        try:
+            return datetime.datetime.strptime(f"{day}-{mon}-{year}", "%d-%b-%Y").date().isoformat()
+        except ValueError:
+            pass
+
+    dmy_match = IE_ETENDERS_DMY_DATE_RE.search(text)
+    if dmy_match:
+        day_s, mon_s, year_s = dmy_match.groups()
+        try:
+            return datetime.date(int(year_s), int(mon_s), int(day_s)).isoformat()
+        except ValueError:
+            pass
+
+    return _parse_austender_date(text)
+
+
+class _ETendersIEHTMLParser(HTMLParser):
+    """Stdlib HTML parser for eTenders Ireland quickSearchAction.do results tables & pagination."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._table_depth = 0
+        self._in_tr = False
+        self._in_cell_tag: str | None = None
+        self._current_headers: list[str] = []
+        self._row_headers: list[str] = []
+        self._row_cells: list[dict[str, Any]] = []
+        self._cell_text_parts: list[str] = []
+        self._cell_links: list[tuple[str, str]] = []
+        self._in_a = False
+        self._a_href = ""
+        self._a_text_parts: list[str] = []
+
+        self.rows: list[tuple[list[str], list[dict[str, Any]]]] = []
+        self.pagination_links: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag_l = tag.lower()
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+
+        if tag_l == "table":
+            self._table_depth += 1
+            if self._table_depth == 1:
+                self._current_headers = []
+        elif tag_l == "tr" and self._table_depth >= 1:
+            self._in_tr = True
+            self._row_headers = []
+            self._row_cells = []
+        elif tag_l in ("th", "td") and self._in_tr:
+            self._in_cell_tag = tag_l
+            self._cell_text_parts = []
+            self._cell_links = []
+        elif tag_l == "a":
+            href = attr_map.get("href", "").strip()
+            self._in_a = True
+            self._a_href = href
+            self._a_text_parts = []
+            if href and "quicksearchaction.do" in href.lower() and "-p=" in href.lower():
+                self.pagination_links.append(href)
+
+    def handle_endtag(self, tag: str) -> None:
+        tag_l = tag.lower()
+        if tag_l == "a" and self._in_a:
+            link_text = re.sub(r"\s+", " ", "".join(self._a_text_parts)).strip()
+            if self._in_cell_tag == "td" and self._a_href:
+                self._cell_links.append((self._a_href, link_text))
+            self._in_a = False
+            self._a_href = ""
+            self._a_text_parts = []
+        elif tag_l in ("th", "td") and self._in_cell_tag == tag_l:
+            cell_text = re.sub(r"\s+", " ", "".join(self._cell_text_parts)).strip()
+            if tag_l == "th":
+                self._row_headers.append(cell_text)
+            else:
+                self._row_cells.append({"text": cell_text, "links": list(self._cell_links)})
+            self._in_cell_tag = None
+            self._cell_text_parts = []
+            self._cell_links = []
+        elif tag_l == "tr" and self._in_tr:
+            if self._row_headers and not self._row_cells:
+                self._current_headers = list(self._row_headers)
+            elif self._row_cells:
+                self.rows.append((list(self._current_headers), list(self._row_cells)))
+            self._in_tr = False
+            self._row_headers = []
+            self._row_cells = []
+        elif tag_l == "table" and self._table_depth > 0:
+            self._table_depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self._in_cell_tag is not None:
+            self._cell_text_parts.append(data)
+        if self._in_a:
+            self._a_text_parts.append(data)
+
+
+def _parse_etenders_ie_html(html_text: str) -> dict[str, Any]:
+    """Parse eTenders Ireland search HTML into tender candidate dicts and pagination URLs."""
+    parser = _ETendersIEHTMLParser()
+    parser.feed(html_text)
+    parser.close()
+
+    items: list[dict[str, Any]] = []
+    seen_row_ids: set[str] = set()
+
+    for headers, cells in parser.rows:
+        resource_id = ""
+        title = ""
+        source_url = ""
+        title_col_idx: int | None = None
+
+        for idx, cell in enumerate(cells):
+            for href, link_text in cell["links"]:
+                match = IE_ETENDERS_RESOURCE_ID_RE.search(href)
+                if match:
+                    resource_id = match.group(1)
+                    source_url = urllib.parse.urljoin(IE_ETENDERS_SEARCH_URL, href)
+                    title = link_text or cell["text"]
+                    title_col_idx = idx
+                    break
+            if resource_id:
+                break
+
+        if not resource_id or resource_id in seen_row_ids:
+            continue
+
+        buyer_name = ""
+        published_date: str | None = None
+        deadline_date: str | None = None
+        status = ""
+        summary = ""
+
+        # Map columns by header names when table headers are available.
+        for idx, cell in enumerate(cells):
+            if idx == title_col_idx:
+                continue
+            header = headers[idx].strip().lower() if idx < len(headers) else ""
+            val = cell["text"]
+            if not val:
+                continue
+            if any(k in header for k in ("authority", "buyer", "organisation", "organization")) or header == "ca":
+                buyer_name = val
+            elif any(k in header for k in ("published", "publication")):
+                published_date = _parse_etenders_ie_date(val)
+            elif any(k in header for k in ("deadline", "submission", "closing")):
+                deadline_date = _parse_etenders_ie_date(val)
+            elif "status" in header:
+                status = val
+            elif any(k in header for k in ("description", "summary")):
+                summary = val
+
+        # Positional fallback if headers were missing or used non-standard labels.
+        if not buyer_name or published_date is None or deadline_date is None:
+            parsed_dates: list[str] = []
+            for idx, cell in enumerate(cells):
+                if idx == title_col_idx:
+                    continue
+                val = cell["text"]
+                if not val or val == resource_id:
+                    continue
+                maybe_date = _parse_etenders_ie_date(val)
+                if maybe_date:
+                    parsed_dates.append(maybe_date)
+                elif not buyer_name and not val.isdigit():
+                    buyer_name = val
+            if published_date is None and parsed_dates:
+                published_date = parsed_dates[0]
+            if deadline_date is None and len(parsed_dates) >= 2:
+                deadline_date = parsed_dates[1]
+
+        seen_row_ids.add(resource_id)
+        items.append(
+            {
+                "resource_id": resource_id,
+                "title": title or f"Ireland eTenders {resource_id}",
+                "buyer_name": buyer_name or "Irish Public Buyer",
+                "published_date": published_date,
+                "deadline_date": deadline_date,
+                "status": status,
+                "summary": summary,
+                "source_url": source_url,
+            }
+        )
+
+    # Deduplicate and sort pagination URLs by page number (-p=N).
+    pages_by_num: dict[int, str] = {}
+    for href in parser.pagination_links:
+        page_match = IE_ETENDERS_PAGE_NUM_RE.search(href)
+        if not page_match:
+            continue
+        page_num = int(page_match.group(1))
+        if page_num <= 1 or page_num in pages_by_num:
+            continue
+        pages_by_num[page_num] = urllib.parse.urljoin(IE_ETENDERS_SEARCH_URL, href)
+
+    next_pages = [pages_by_num[p] for p in sorted(pages_by_num)]
+    return {"items": items, "next_pages": next_pages}
+
+
+def fetch_ie_etenders(
+    days_back: int = 60,
+    limit: int = 120,
+    timeout: int = 25,
+    max_pages: int = 8,
+    page_cooldown: float = 0.35,
+    today: datetime.date | None = None,
+) -> list[TenderNotice]:
+    """Fetch open Irish IT/Software tenders from eTenders Ireland public search portal."""
+    ref_today = today or datetime.date.today()
+    min_pub_date = ref_today - datetime.timedelta(days=days_back)
+
+    pending_urls: list[str] = [IE_ETENDERS_SEARCH_URL]
+    visited_urls: set[str] = set()
+    seen_ids: set[str] = set()
+    notices: list[TenderNotice] = []
+    pages_fetched = 0
+
+    while pending_urls and pages_fetched < max(max_pages, 1) and len(notices) < limit:
+        url = pending_urls.pop(0)
+        if url in visited_urls:
+            continue
+        visited_urls.add(url)
+        pages_fetched += 1
+
+        req = urllib.request.Request(
+            url,
+            headers={
+                "Accept": "text/html, application/xhtml+xml, */*;q=0.8",
+                "User-Agent": USER_AGENT,
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                html_text = resp.read().decode("utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            if pages_fetched > 1:
+                break
+            raise
+
+        parsed = _parse_etenders_ie_html(html_text)
+        for next_url in parsed["next_pages"]:
+            if next_url not in visited_urls and next_url not in pending_urls:
+                pending_urls.append(next_url)
+
+        for item in parsed["items"]:
+            resource_id = item["resource_id"]
+            if resource_id in seen_ids:
+                continue
+
+            status = str(item.get("status") or "").strip().lower()
+            if status and status in INACTIVE_TENDER_STATUSES:
+                continue
+
+            deadline = item["deadline_date"]
+            if _is_expired_deadline(deadline, ref_today):
+                continue
+
+            pub_date = item["published_date"]
+            if pub_date:
+                try:
+                    if datetime.date.fromisoformat(pub_date) < min_pub_date:
+                        continue
+                except ValueError:
+                    pass
+            else:
+                pub_date = ref_today.isoformat()
+
+            title = item["title"]
+            summary = item.get("summary") or ""
+            haystack = f"{title} {summary}"
+            if not (IT_KEYWORD_RE.search(haystack) or AU_IT_KEYWORD_RE.search(haystack)):
+                continue
+
+            seen_ids.add(resource_id)
+            notices.append(
+                TenderNotice(
+                    source="IE_ETENDERS",
+                    external_id=f"IE-ETENDERS-{resource_id}",
+                    title=title,
+                    buyer_name=item["buyer_name"] or "Irish Public Buyer",
+                    country="IRL",
+                    published_date=pub_date,
+                    deadline_date=deadline,
+                    estimated_value=None,
+                    currency=None,
+                    cpv_codes=[],
+                    summary=_truncate_words(summary or title, max_len=1200),
+                    source_url=item["source_url"],
+                    raw_language="eng",
+                )
+            )
+            if len(notices) >= limit:
+                break
+
+        if pages_fetched < max_pages and pending_urls and len(notices) < limit and page_cooldown > 0:
+            time.sleep(page_cooldown)
+
+    return notices
 
 
 def fetch_uk_contracts_finder(
@@ -856,39 +1245,329 @@ def _parse_austender_detail_html(html_text: str) -> dict[str, Any]:
     }
 
 
+_GENERIC_AU_LINK_TEXTS = frozenset({"full details", "details", "view", "view details", "more details", "open"})
+
+
+class _AusTenderListHTMLParser(HTMLParser):
+    """Stdlib HTML parser for AusTender Current ATM List pages (https://www.tenders.gov.au/atm?page=N)."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._depth = 0
+        self._card_depth: int | None = None
+        self._card: dict[str, Any] | None = None
+
+        self._in_a = False
+        self._a_href = ""
+        self._a_text: list[str] = []
+
+        self._in_heading_depth: int | None = None
+        self._heading_text: list[str] = []
+
+        self._in_list_desc_depth: int | None = None
+        self._in_label_depth: int | None = None
+        self._label_text: list[str] = []
+        self._current_label = ""
+        self._in_value_depth: int | None = None
+        self._value_text: list[str] = []
+
+        self.cards: list[dict[str, Any]] = []
+
+    @staticmethod
+    def _is_card_start(tag_l: str, cls_tokens: set[str]) -> bool:
+        if tag_l in ("article", "tr"):
+            return True
+        if tag_l == "div" and (
+            "box" in cls_tokens
+            or "atm-item" in cls_tokens
+            or "atm-row" in cls_tokens
+            or "result-item" in cls_tokens
+        ):
+            return True
+        return False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag_l = tag.lower()
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+        cls_tokens = {c.strip().lower() for c in attr_map.get("class", "").split() if c.strip()}
+
+        self._depth += 1
+
+        if self._card_depth is None and self._is_card_start(tag_l, cls_tokens):
+            self._card_depth = self._depth
+            self._card = {"links": [], "headings": [], "fields": {}}
+            return
+
+        if self._card is None:
+            return
+
+        if tag_l == "a":
+            href = attr_map.get("href", "").strip()
+            self._in_a = True
+            self._a_href = href
+            self._a_text = []
+
+        if self._in_heading_depth is None and (
+            tag_l in ("h1", "h2", "h3", "h4") or (tag_l == "p" and "lead" in cls_tokens)
+        ):
+            self._in_heading_depth = self._depth
+            self._heading_text = []
+
+        if self._in_list_desc_depth is None and tag_l == "div" and "list-desc" in cls_tokens:
+            self._in_list_desc_depth = self._depth
+            self._current_label = ""
+        elif self._in_list_desc_depth is not None:
+            if self._in_label_depth is None and self._in_value_depth is None and tag_l in ("span", "label", "strong"):
+                self._in_label_depth = self._depth
+                self._label_text = []
+            elif self._in_value_depth is None and tag_l == "div" and "list-desc-inner" in cls_tokens:
+                self._in_value_depth = self._depth
+                self._value_text = []
+        elif tag_l == "dt" and self._in_label_depth is None:
+            self._in_label_depth = self._depth
+            self._label_text = []
+            self._current_label = ""
+        elif tag_l == "dd" and self._in_value_depth is None and self._current_label:
+            self._in_value_depth = self._depth
+            self._value_text = []
+
+    def handle_endtag(self, tag: str) -> None:
+        tag_l = tag.lower()
+
+        if self._card is not None:
+            if tag_l == "a" and self._in_a:
+                link_text = re.sub(r"\s+", " ", "".join(self._a_text)).strip()
+                if self._a_href and AU_LINK_GUID_RE.search(self._a_href):
+                    self._card["links"].append((self._a_href, link_text))
+                self._in_a = False
+                self._a_href = ""
+                self._a_text = []
+
+            if self._in_heading_depth == self._depth:
+                heading = re.sub(r"\s+", " ", "".join(self._heading_text)).strip()
+                if heading:
+                    self._card["headings"].append(heading)
+                self._in_heading_depth = None
+                self._heading_text = []
+
+            if self._in_label_depth == self._depth:
+                lbl = re.sub(r"\s+", " ", "".join(self._label_text)).strip().rstrip(":").strip().lower()
+                if lbl:
+                    self._current_label = lbl
+                self._in_label_depth = None
+                self._label_text = []
+
+            if self._in_value_depth == self._depth:
+                val = re.sub(r"\s+", " ", "".join(self._value_text)).strip()
+                if self._current_label and val:
+                    self._card["fields"][self._current_label] = val
+                self._in_value_depth = None
+                self._value_text = []
+
+            if self._in_list_desc_depth == self._depth:
+                self._in_list_desc_depth = None
+                self._current_label = ""
+
+            if self._card_depth == self._depth:
+                if self._card["links"]:
+                    self.cards.append(self._card)
+                self._card_depth = None
+                self._card = None
+
+        if self._depth > 0:
+            self._depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self._card is None:
+            return
+        if self._in_a:
+            self._a_text.append(data)
+        if self._in_heading_depth is not None:
+            self._heading_text.append(data)
+        if self._in_label_depth is not None:
+            self._label_text.append(data)
+        if self._in_value_depth is not None:
+            self._value_text.append(data)
+
+
+def _parse_austender_list_html(html_text: str) -> list[dict[str, Any]]:
+    """Parse an AusTender Current ATM List HTML page into candidate opportunity dicts."""
+    parser = _AusTenderListHTMLParser()
+    parser.feed(html_text)
+    parser.close()
+
+    items: list[dict[str, Any]] = []
+    seen_keys: set[str] = set()
+
+    for card in parser.cards:
+        primary_href = ""
+        descriptive_link_text = ""
+        for href, link_text in card["links"]:
+            if not primary_href:
+                primary_href = href
+            if link_text and link_text.strip().lower() not in _GENERIC_AU_LINK_TEXTS and not descriptive_link_text:
+                descriptive_link_text = link_text.strip()
+                primary_href = href
+
+        if not primary_href:
+            continue
+
+        link = urllib.parse.urljoin("https://www.tenders.gov.au", primary_href)
+        guid_match = AU_LINK_GUID_RE.search(link)
+        guid = guid_match.group(1).strip() if guid_match else ""
+
+        fields = card["fields"]
+        atm_id_raw = fields.get("atm id", "").strip()
+        raw_title = (
+            descriptive_link_text
+            or (card["headings"][0] if card["headings"] else "")
+            or fields.get("title", "").strip()
+        )
+
+        ext_id = atm_id_raw
+        title = raw_title
+        title_match = AU_TITLE_ATM_ID_RE.match(raw_title)
+        if title_match:
+            if not ext_id:
+                ext_id = title_match.group(1).strip()
+            title = title_match.group(2).strip()
+        if not ext_id:
+            ext_id = guid
+        if not ext_id:
+            continue
+
+        dedup_key = (guid or ext_id).lower()
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+
+        close_raw = fields.get("close date & time") or fields.get("close date") or ""
+        pub_raw = fields.get("publish date") or fields.get("published date") or ""
+        category_raw = fields.get("category") or ""
+        desc = fields.get("description") or ""
+        buyer_name = fields.get("agency") or ""
+
+        items.append(
+            {
+                "external_id": ext_id,
+                "title": title or raw_title or f"AusTender {ext_id}",
+                "link": link,
+                "description": desc,
+                "published_date": _parse_austender_date(pub_raw),
+                "deadline_date": _parse_austender_date(close_raw),
+                "buyer_name": buyer_name or None,
+                "cpv_codes": sorted(set(re.findall(r"\b(\d{8})\b", category_raw))),
+            }
+        )
+
+    return items
+
+
+def _austender_candidate_key(item: dict[str, Any]) -> str:
+    """Return a canonical deduplication key for an AusTender candidate (GUID if available, else external_id)."""
+    link = str(item.get("link") or "")
+    guid_match = AU_LINK_GUID_RE.search(link)
+    if guid_match:
+        return guid_match.group(1).strip().lower()
+    return str(item.get("external_id") or "").strip().lower()
+
+
 def fetch_au_austender(
-    days_back: int = 30,
-    limit: int = 40,
+    days_back: int = 60,
+    limit: int = 120,
     timeout: int = 25,
     today: datetime.date | None = None,
     enrich_details: bool = True,
     detail_cooldown: float = 0.25,
+    max_atm_pages: int = 9,
+    max_detail_fetches: int = 40,
+    page_cooldown: float = 0.25,
 ) -> list[TenderNotice]:
-    """Fetch open Australian Government IT/Software ATMs from AusTender's public RSS feed."""
+    """Fetch open Australian Government IT/Software ATMs from AusTender's RSS feed + Current ATM List."""
     ref_today = today or datetime.date.today()
     min_pub_date = ref_today - datetime.timedelta(days=days_back)
 
-    rss_req = urllib.request.Request(
-        AU_AUSTENDER_RSS_URL,
-        headers={
-            "Accept": "application/rss+xml, application/xml, text/xml, */*;q=0.8",
-            "User-Agent": USER_AGENT,
-        },
-    )
-    with urllib.request.urlopen(rss_req, timeout=timeout) as resp:
-        rss_xml = resp.read().decode("utf-8", errors="replace")
+    merged: list[dict[str, Any]] = []
+    by_key: dict[str, dict[str, Any]] = {}
+    by_ext_id: dict[str, dict[str, Any]] = {}
 
-    candidates = _parse_austender_rss(rss_xml)
+    def _merge_candidate(item: dict[str, Any]) -> None:
+        key = _austender_candidate_key(item)
+        ext_key = str(item.get("external_id") or "").strip().lower()
+        existing = by_key.get(key) or (by_ext_id.get(ext_key) if ext_key else None)
+        if existing is not None:
+            # Fill missing metadata from the secondary source (e.g. ATM list close date / buyer).
+            for field in ("published_date", "deadline_date", "buyer_name", "description", "link"):
+                if not existing.get(field) and item.get(field):
+                    existing[field] = item[field]
+            if not existing.get("cpv_codes") and item.get("cpv_codes"):
+                existing["cpv_codes"] = list(item["cpv_codes"])
+            if (
+                existing.get("external_id", "").lower() == key
+                and item.get("external_id")
+                and item["external_id"].lower() != key
+            ):
+                existing["external_id"] = item["external_id"]
+                by_ext_id[item["external_id"].lower()] = existing
+            return
+        entry = dict(item)
+        merged.append(entry)
+        if key:
+            by_key[key] = entry
+        if ext_key:
+            by_ext_id[ext_key] = entry
+
+    rss_error: Exception | None = None
+    try:
+        rss_req = urllib.request.Request(
+            AU_AUSTENDER_RSS_URL,
+            headers={
+                "Accept": "application/rss+xml, application/xml, text/xml, */*;q=0.8",
+                "User-Agent": USER_AGENT,
+            },
+        )
+        with urllib.request.urlopen(rss_req, timeout=timeout) as resp:
+            rss_xml = resp.read().decode("utf-8", errors="replace")
+        for item in _parse_austender_rss(rss_xml):
+            _merge_candidate(item)
+    except Exception as exc:  # noqa: BLE001
+        rss_error = exc
+
+    atm_pages_succeeded = 0
+    for page_num in range(1, max(max_atm_pages, 0) + 1):
+        if page_num > 1 and page_cooldown > 0:
+            time.sleep(page_cooldown)
+        page_url = f"{AU_AUSTENDER_ATM_LIST_URL}?page={page_num}"
+        try:
+            list_req = urllib.request.Request(
+                page_url,
+                headers={"Accept": "text/html, */*;q=0.8", "User-Agent": USER_AGENT},
+            )
+            with urllib.request.urlopen(list_req, timeout=timeout) as resp:
+                list_html = resp.read().decode("utf-8", errors="replace")
+            page_items = _parse_austender_list_html(list_html)
+            atm_pages_succeeded += 1
+            if not page_items:
+                break
+            for item in page_items:
+                _merge_candidate(item)
+        except Exception:  # noqa: BLE001
+            # Fail-soft per ATM list page so RSS and other pages still succeed.
+            continue
+
+    if rss_error is not None and atm_pages_succeeded == 0:
+        raise rss_error
+
     notices: list[TenderNotice] = []
     seen_ids: set[str] = set()
     detail_requests = 0
 
-    for item in candidates:
+    for item in merged:
         ext_id = item["external_id"]
         if ext_id in seen_ids:
             continue
 
-        pub_date = item["published_date"]
+        pub_date = item.get("published_date")
         if pub_date:
             try:
                 if datetime.date.fromisoformat(pub_date) < min_pub_date:
@@ -898,19 +1577,26 @@ def fetch_au_austender(
         else:
             pub_date = ref_today.isoformat()
 
+        deadline: str | None = item.get("deadline_date")
+        if _is_expired_deadline(deadline, ref_today):
+            continue
+
         title = item["title"]
-        rss_desc = item["description"]
+        rss_desc = item.get("description") or ""
         haystack = f"{title} {rss_desc}"
         if not (IT_KEYWORD_RE.search(haystack) or AU_IT_KEYWORD_RE.search(haystack)):
             continue
 
-        link = item["link"]
-        buyer_name = "Australian Government Agency"
-        cpv_codes: list[str] = []
-        deadline: str | None = None
+        link = item.get("link") or ""
+        buyer_name = item.get("buyer_name") or "Australian Government Agency"
+        cpv_codes: list[str] = list(item.get("cpv_codes") or [])
         full_desc = rss_desc
 
-        if enrich_details and link.startswith(("http://", "https://")):
+        if (
+            enrich_details
+            and detail_requests < max(max_detail_fetches, 0)
+            and link.startswith(("http://", "https://"))
+        ):
             if detail_requests > 0 and detail_cooldown > 0:
                 time.sleep(detail_cooldown)
             detail_requests += 1
@@ -931,7 +1617,7 @@ def fetch_au_austender(
                 if parsed["description"]:
                     full_desc = parsed["description"]
             except Exception:  # noqa: BLE001
-                # Fail-soft to RSS fields on any HTTP/timeout/parse error.
+                # Fail-soft to RSS/list fields on any HTTP/timeout/parse error.
                 pass
 
         if _is_expired_deadline(deadline, ref_today):
@@ -963,8 +1649,8 @@ def fetch_au_austender(
 
 
 def fetch_ca_canadabuys(
-    days_back: int = 30,
-    limit: int = 40,
+    days_back: int = 60,
+    limit: int = 120,
     timeout: int = 30,
     today: datetime.date | None = None,
 ) -> list[TenderNotice]:
