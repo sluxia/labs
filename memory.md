@@ -16,6 +16,7 @@ Persistent project memory for all agents working in `sluxia/labs`. Append new da
 - **No User Portal for V1 (2026-12-13):** Avoid building custom auth/dashboards before validating revenue; rely on self-serve Stripe Checkout/Portal, email/webhook alerts, and an **MCP server** for harness-native users.
 - **Temporary Hosting (2026-12-13):** Use **GitHub Pages** temporarily at $0 for MVP deployment (`.github/workflows/tender-sniper-daily.yml`), with clean migration path to Cloudflare Pages + custom domain later.
 - **Design & Preview Workflow (2026-12-13):** Prefer previewing live web UIs directly via the built-in Antigravity browser or interactive HTML artifacts, and **always keep the interactive HTML preview artifact in sync** with the Astro frontend (same editorial design and same public-only data boundary).
+- **Local Preview Must Always Match Production Data (2026-12-13):** Before previewing or finishing any local frontend change, always run `python3 ventures/tender-sniper/cli.py run --out-dir ventures/tender-sniper/output` and rebuild Astro (`npm --prefix ventures/tender-sniper/web run build`) so local preview (`http://127.0.0.1:4323/`) displays the exact same live tender count and pages that users see in production—never leave local preview on stale snapshot data or treat refreshing it as optional.
 - **Guidance Style (2026-12-13):** Be decisive and guide the founder with concrete, data-backed recommendations—complete with customer journeys, USPs, upsells, and verifiable revenue links (e.g., TrustMRR).
 
 ---
