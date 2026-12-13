@@ -12,6 +12,7 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from sniper.briefs import export_briefs
 from sniper.connectors import (
     fetch_au_austender,
     fetch_ca_canadabuys,
@@ -49,6 +50,7 @@ def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> di
     stats = upsert_tenders(all_notices, db_path=db_path)
     manifest = export_json_db(db_path=db_path, data_dir=out_dir / "data", min_score=35)
     top = fetch_top_tenders(db_path=db_path, limit=15, min_score=35)
+    briefs = export_briefs(db_path=db_path, out_dir=out_dir, min_score=35, limit=20)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     md_path = out_dir / "latest_digest.md"
@@ -66,6 +68,8 @@ def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> di
         "counts_by_category": manifest["counts_by_category"],
         "markdown_digest": str(md_path),
         "html_digest": str(html_path),
+        "briefs_exported": len(briefs),
+        "briefs_dir": str(out_dir / "briefs"),
         "errors": errors,
     }
 
@@ -80,6 +84,11 @@ def main(argv: list[str] | None = None) -> int:
     run_p.add_argument("--limit", type=int, default=20)
     run_p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
 
+    briefs_p = sub.add_parser("briefs", help="Export backend-only 1-page Go/No-Go briefs from SQLite store")
+    briefs_p.add_argument("--min-score", type=int, default=35)
+    briefs_p.add_argument("--limit", type=int, default=20)
+    briefs_p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
+
     args = parser.parse_args(argv)
     if args.cmd == "run":
         result = run_pipeline(
@@ -89,6 +98,24 @@ def main(argv: list[str] | None = None) -> int:
             out_dir=args.out_dir,
         )
         print(json.dumps(result, indent=2))
+        return 0
+    if args.cmd == "briefs":
+        briefs = export_briefs(
+            db_path=args.db,
+            out_dir=args.out_dir,
+            min_score=args.min_score,
+            limit=args.limit,
+        )
+        print(
+            json.dumps(
+                {
+                    "briefs_exported": len(briefs),
+                    "briefs_dir": str(args.out_dir / "briefs"),
+                    "uids": [b["uid"] for b in briefs],
+                },
+                indent=2,
+            )
+        )
         return 0
     return 1
 
