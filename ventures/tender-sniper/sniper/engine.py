@@ -269,7 +269,7 @@ def render_markdown_digest(tenders: list[dict[str, Any]], generated_date: str | 
     lines = [
         f"# Tender Sniper — Open EU & UK IT/Software Public Tenders ({gen})",
         "",
-        "Normalized (`v1.0`) from official government procurement APIs (**EU TED v3** & **UK Contracts Finder OCDS**).",
+        "Normalized (`v1.0`) from official government procurement APIs (**EU TED v3**, **UK Find a Tender OCDS**, & **UK Contracts Finder OCDS**).",
         "Every opportunity includes a deterministic agency-fit score, EUR-normalized budget band, and official portal link.",
         "",
         f"**Opportunities in this digest:** {len(tenders)}",
@@ -371,7 +371,7 @@ def render_html_digest(tenders: list[dict[str, Any]], generated_date: str | None
   <div class="wrap">
     <header>
       <h1>Tender Sniper — Live Public IT &amp; AI Contracts</h1>
-      <p class="sub">Normalized v1.0 feed updated {html.escape(gen)} from official EU TED v3 &amp; UK Contracts Finder APIs.</p>
+      <p class="sub">Normalized v1.0 feed updated {html.escape(gen)} from official EU TED v3, UK Find a Tender &amp; UK Contracts Finder APIs.</p>
       <a class="cta" href="#subscribe">Get Custom Daily Alerts + MCP Access — $79/mo</a>
     </header>
     <main>

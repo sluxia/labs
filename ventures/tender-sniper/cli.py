@@ -12,7 +12,7 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from sniper.connectors import fetch_eu_ted, fetch_uk_contracts_finder, fetch_us_sam_gov
+from sniper.connectors import fetch_eu_ted, fetch_uk_contracts_finder, fetch_uk_find_a_tender, fetch_us_sam_gov
 from sniper.engine import export_json_db, fetch_top_tenders, render_html_digest, render_markdown_digest, upsert_tenders
 
 DEFAULT_DB = BASE_DIR / "data" / "tenders.sqlite3"
@@ -25,6 +25,7 @@ def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> di
 
     for name, fn in (
         ("EU_TED", fetch_eu_ted),
+        ("UK_FTS", fetch_uk_find_a_tender),
         ("UK_CF", fetch_uk_contracts_finder),
         ("US_SAM", fetch_us_sam_gov),
     ):

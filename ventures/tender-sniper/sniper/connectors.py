@@ -2,6 +2,7 @@
 
 Uses only Python standard library HTTP/JSON clients against official open government APIs:
 - EU TED Search API v3 (keyless)
+- UK Find a Tender Service (FTS) OCDS API v1.0 (keyless)
 - UK Contracts Finder OCDS API (keyless)
 - US SAM.gov Opportunities API v2 (optional; requires SAM_API_KEY)
 """
@@ -12,12 +13,18 @@ import datetime
 import json
 import os
 import re
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
 USER_AGENT = "SluxiaTenderSniper/0.1 (+https://github.com/sluxia/labs)"
+UK_FTS_API_BASE = "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages"
+UK_FTS_KEEP_TAGS = frozenset({"tender", "tenderUpdate", "tenderAmendment"})
+UK_FTS_DROP_TAGS = frozenset({"tenderCancellation"})
+CPV_CHECK_DIGIT_RE = re.compile(r"^(\d{8})-\d$")
 
 IT_KEYWORDS = (
     "software",
@@ -115,6 +122,106 @@ def _parse_float(raw: Any) -> float | None:
         return float(raw)
     except (TypeError, ValueError):
         return None
+
+
+def _truncate_words(text: str, max_len: int = 1200) -> str:
+    """Truncate text cleanly at a word boundary without chopping mid-word."""
+    cleaned = re.sub(r"\s+", " ", (text or "")).strip()
+    if len(cleaned) <= max_len:
+        return cleaned
+    cut = cleaned[: max_len - 1]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" ,;:-") + "…"
+
+
+def _clean_cpv_code(raw: Any) -> str | None:
+    if raw is None:
+        return None
+    code = str(raw).strip()
+    if not code:
+        return None
+    match = CPV_CHECK_DIGIT_RE.match(code)
+    if match:
+        return match.group(1)
+    return code
+
+
+def _parse_retry_after(header_value: str | None, default_wait: float) -> float:
+    if not header_value:
+        return default_wait
+    try:
+        return min(max(float(header_value.strip()), 0.0), 30.0)
+    except (TypeError, ValueError):
+        return default_wait
+
+
+def _fetch_json_with_retry(
+    url: str,
+    timeout: int = 25,
+    max_retries: int = 3,
+    base_backoff: float = 1.0,
+) -> dict[str, Any]:
+    """GET JSON from an official API with polite Retry-After / exponential backoff on 429/503."""
+    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
+    attempt = 0
+    while True:
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code in (429, 503) and attempt < max_retries:
+                retry_header = exc.headers.get("Retry-After") if exc.headers else None
+                wait = _parse_retry_after(retry_header, min(base_backoff * (2**attempt), 30.0))
+                if wait > 0:
+                    time.sleep(wait)
+                attempt += 1
+                continue
+            raise
+
+
+def _parse_release_timestamp(raw: Any) -> str:
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    try:
+        dt = datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.astimezone(datetime.timezone.utc).isoformat()
+    except ValueError:
+        return text
+
+
+def _extract_fts_notice_url(rel: dict[str, Any], tender: dict[str, Any], ocid: str) -> str:
+    fallback_doc_url: str | None = None
+    for doc in tender.get("documents") or []:
+        if not isinstance(doc, dict):
+            continue
+        raw_url = str(doc.get("url") or "").strip()
+        if not raw_url.startswith(("http://", "https://")):
+            continue
+        if "find-tender.service.gov.uk/Notice/" in raw_url:
+            return raw_url
+        if fallback_doc_url is None:
+            fallback_doc_url = raw_url
+    if fallback_doc_url:
+        return fallback_doc_url
+    notice_id = str(tender.get("id") or rel.get("id") or ocid).strip()
+    return f"https://www.find-tender.service.gov.uk/Notice/{urllib.parse.quote(notice_id)}"
+
+
+def _extract_fts_buyer_name(rel: dict[str, Any]) -> str:
+    buyer = (rel.get("buyer") or {}).get("name")
+    if buyer and str(buyer).strip():
+        return str(buyer).strip()
+    for party in rel.get("parties") or []:
+        if not isinstance(party, dict):
+            continue
+        roles = party.get("roles") or []
+        if "buyer" in roles and party.get("name") and str(party["name"]).strip():
+            return str(party["name"]).strip()
+    return "UK Public Buyer"
 
 
 def fetch_eu_ted(days_back: int = 14, limit: int = 25, timeout: int = 25) -> list[TenderNotice]:
@@ -261,6 +368,156 @@ def fetch_uk_contracts_finder(days_back: int = 14, limit: int = 25, timeout: int
         )
         if len(notices) >= limit:
             break
+    return notices
+
+
+def fetch_uk_find_a_tender(
+    days_back: int = 14,
+    limit: int = 25,
+    timeout: int = 25,
+    max_pages: int = 4,
+    page_cooldown: float = 0.5,
+    today: datetime.date | None = None,
+) -> list[TenderNotice]:
+    """Fetch open UK high-value IT/Software tenders from GOV.UK Find a Tender OCDS API.
+
+    Note: Intentionally omits the server-side `stages=tender` parameter because FTS
+    silently drops ~94% of Procurement Act 2023 notices and omits `links.next` when
+    `stages` is set. Instead paginates via `links.next` and filters locally on OCDS tags.
+    """
+    ref_today = today or datetime.date.today()
+    updated_from = (ref_today - datetime.timedelta(days=days_back)).isoformat() + "T00:00:00"
+    params = urllib.parse.urlencode(
+        {
+            "updatedFrom": updated_from,
+            "limit": 100,
+        }
+    )
+    next_url: str | None = f"{UK_FTS_API_BASE}?{params}"
+    visited_urls: set[str] = set()
+    raw_releases: list[dict[str, Any]] = []
+
+    for page_num in range(1, max(max_pages, 1) + 1):
+        if not next_url or next_url in visited_urls:
+            break
+        visited_urls.add(next_url)
+        try:
+            data = _fetch_json_with_retry(next_url, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            if page_num > 1 and exc.code in (429, 503):
+                break
+            raise
+
+        page_releases = data.get("releases") or []
+        if isinstance(page_releases, list):
+            raw_releases.extend(r for r in page_releases if isinstance(r, dict))
+
+        links = data.get("links") or {}
+        next_url = str(links.get("next") or "").strip() or None
+        if next_url and page_num < max_pages and page_cooldown > 0:
+            time.sleep(page_cooldown)
+
+    # Deduplicate multiple releases per OCID keeping the chronologically latest release,
+    # and track any OCIDs that have received a tenderCancellation notice.
+    latest_by_ocid: dict[str, tuple[tuple[str, int], dict[str, Any]]] = {}
+    cancelled_ocids: set[str] = set()
+
+    for idx, rel in enumerate(raw_releases):
+        tender = rel.get("tender") or {}
+        ocid = str(rel.get("ocid") or rel.get("id") or tender.get("id") or "").strip()
+        if not ocid:
+            continue
+        tags = {str(t).strip() for t in (rel.get("tag") or []) if t}
+        if tags & UK_FTS_DROP_TAGS:
+            cancelled_ocids.add(ocid)
+
+        sort_key = (_parse_release_timestamp(rel.get("date")), idx)
+        prev = latest_by_ocid.get(ocid)
+        if prev is None or sort_key >= prev[0]:
+            latest_by_ocid[ocid] = (sort_key, rel)
+
+    ordered_releases = sorted(latest_by_ocid.items(), key=lambda kv: kv[1][0], reverse=True)
+
+    notices: list[TenderNotice] = []
+    for ocid, (_, rel) in ordered_releases:
+        if ocid in cancelled_ocids:
+            continue
+
+        tags = {str(t).strip() for t in (rel.get("tag") or []) if t}
+        if not (tags & UK_FTS_KEEP_TAGS) or (tags & UK_FTS_DROP_TAGS):
+            continue
+
+        tender = rel.get("tender") or {}
+        if str(tender.get("status") or "").strip().lower() in ("cancelled", "unsuccessful", "withdrawn"):
+            continue
+
+        deadline = _normalize_iso_date((tender.get("tenderPeriod") or {}).get("endDate"))
+        if deadline:
+            try:
+                if datetime.date.fromisoformat(deadline) < ref_today:
+                    continue
+            except ValueError:
+                pass
+
+        cpv_set: set[str] = set()
+        cls_main = tender.get("classification") or {}
+        cleaned = _clean_cpv_code(cls_main.get("id"))
+        if cleaned:
+            cpv_set.add(cleaned)
+        for add_cls in tender.get("additionalClassifications") or []:
+            if isinstance(add_cls, dict):
+                cleaned = _clean_cpv_code(add_cls.get("id"))
+                if cleaned:
+                    cpv_set.add(cleaned)
+        for item in tender.get("items") or []:
+            if not isinstance(item, dict):
+                continue
+            cls_item = item.get("classification") or {}
+            cleaned = _clean_cpv_code(cls_item.get("id"))
+            if cleaned:
+                cpv_set.add(cleaned)
+            for add_cls in item.get("additionalClassifications") or []:
+                if isinstance(add_cls, dict):
+                    cleaned = _clean_cpv_code(add_cls.get("id"))
+                    if cleaned:
+                        cpv_set.add(cleaned)
+        cpvs = sorted(cpv_set)
+
+        title = str(tender.get("title") or "").strip()
+        desc = str(tender.get("description") or "").strip()
+        haystack = f"{title} {desc}"
+        is_it_cpv = any(c.startswith(("72", "48")) for c in cpvs)
+        is_it_kw = bool(IT_KEYWORD_RE.search(haystack))
+        if not (is_it_cpv or is_it_kw):
+            continue
+
+        buyer_name = _extract_fts_buyer_name(rel)
+        pub_date = _normalize_iso_date(rel.get("date")) or ref_today.isoformat()
+        val_obj = tender.get("value") or tender.get("minValue") or {}
+        est_val = _parse_float(val_obj.get("amount"))
+        currency = str(val_obj.get("currency") or "GBP").upper() if est_val is not None else None
+        source_url = _extract_fts_notice_url(rel, tender, ocid)
+
+        notices.append(
+            TenderNotice(
+                source="UK_FTS",
+                external_id=ocid,
+                title=title or f"UK FTS Tender {ocid}",
+                buyer_name=buyer_name,
+                country="GBR",
+                published_date=pub_date,
+                deadline_date=deadline,
+                estimated_value=est_val,
+                currency=currency,
+                cpv_codes=cpvs,
+                summary=_truncate_words(desc or title, max_len=1200),
+                source_url=source_url,
+                raw_language="eng",
+            )
+        )
+        if len(notices) >= limit:
+            break
+
     return notices
 
 
