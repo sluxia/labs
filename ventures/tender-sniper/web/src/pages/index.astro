@@ -1,13 +1,20 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import TenderCard from '../components/TenderCard.astro';
-import { countryFlag, formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../lib/tenders.js';
+import {
+  countryFlag,
+  formatCategoryLabel,
+  getPhase1RegionCounts,
+  loadActiveTenders,
+  loadManifest,
+  regionFlagCode,
+} from '../lib/tenders.js';
 
 const manifest = loadManifest();
 const tenders = loadActiveTenders();
 const publicPreview = tenders.slice(0, 12);
 const categories = Object.entries(manifest.counts_by_category || {});
-const regions = Object.entries(manifest.counts_by_region || {});
+const regions = getPhase1RegionCounts(manifest);
 
 const countryMap = new Map();
 for (const t of publicPreview) {
@@ -20,13 +27,13 @@ for (const t of publicPreview) {
 const countries = [...countryMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 ---
 <Layout
-  title="Tender Sniper: Open EU & UK Public IT Tenders"
-  description="Browse curated open European and UK public-sector software, cloud, and AI tenders, or subscribe for daily matched Go/No-Go briefs and Pro MCP access."
+  title="Tender Sniper: Open UK, EU, AU & CA Public IT Tenders"
+  description="Browse curated open UK, Ireland, EU (English), Australia & Canada public-sector software, cloud, and AI tenders, or subscribe for daily matched Go/No-Go briefs and Pro MCP access."
 >
   <section style="margin-bottom: 12px;">
-    <h1>Open EU &amp; UK public IT tenders, curated daily</h1>
+    <h1>Open UK, EU, AU &amp; CA public IT tenders, curated daily</h1>
     <p class="hero-subtitle">
-      Daily public-sector software, cloud, and AI contracts with verified deadlines, budgets, and direct official links.
+      Daily public-sector software, cloud, and AI contracts across the UK, Ireland, EU (English), Australia &amp; Canada with verified deadlines, budgets, and direct official links.
     </p>
 
     <div class="filter-bar" role="search" aria-label="Filter open tenders">
@@ -49,7 +56,7 @@ const countries = [...countryMap.values()].sort((a, b) => b.count - a.count || a
           <optgroup label="Regions">
             {regions.map(([reg, count]) => (
               <option value={`region:${reg}`}>
-                {countryFlag(reg === 'uk' ? 'GB' : reg === 'us' ? 'US' : 'EU')} {reg.toUpperCase()} ({count})
+                {countryFlag(regionFlagCode(reg))} {reg.toUpperCase()} ({count})
               </option>
             ))}
           </optgroup>
@@ -117,7 +124,7 @@ const countries = [...countryMap.values()].sort((a, b) => b.count - a.count || a
   <section id="access" class="sheet">
     <h2>Get full daily alerts and private MCP access</h2>
     <p style="color: var(--ink-muted);">
-      Subscribers receive every matched EU, UK, and US tender filtered by country, budget band, and capability, along with 1-page Go/No-Go briefs, eligibility checklists, and authenticated MCP access for Claude Code, Cursor, Codex, and Antigravity.
+      Subscribers receive every matched UK, Ireland, EU (English), Australia &amp; Canada tender filtered by country, budget band, and capability, along with 1-page Go/No-Go briefs, eligibility checklists, and authenticated MCP access for Claude Code, Cursor, Codex, and Antigravity.
     </p>
     <p style="font-weight: 600; margin-bottom: 18px;">
       Pro Plan: $79/month (daily filtered alerts + private MCP) · Agency Plan: $249/month (automated RFP compliance matrices).

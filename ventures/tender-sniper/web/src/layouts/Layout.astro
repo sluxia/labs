@@ -1,15 +1,22 @@
 ---
-import { formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../lib/tenders.js';
+import {
+  PHASE1_REGIONS,
+  formatCategoryLabel,
+  getPhase1RegionCounts,
+  loadActiveTenders,
+  loadManifest,
+  withBase,
+} from '../lib/tenders.js';
 
 const {
-  title = 'Tender Sniper: Open EU & UK Public IT Tenders',
-  description = 'Curated daily index of open European and UK public-sector software, cloud, and AI tenders for agencies.',
+  title = 'Tender Sniper: Open UK, EU, AU & CA Public IT Tenders',
+  description = 'Curated daily index of open UK, Ireland, EU (English), Australia & Canada public-sector software, cloud, and AI tenders for agencies.',
   jsonLd = null,
 } = Astro.props;
 
 const manifest = loadManifest();
 const activeTenders = loadActiveTenders();
-const footerRegions = Object.entries(manifest.counts_by_region || {});
+const footerRegions = getPhase1RegionCounts(manifest);
 const footerCategories = Object.entries(manifest.counts_by_category || {}).slice(0, 6);
 
 const countryCountMap = new Map();
@@ -24,7 +31,7 @@ for (const t of activeTenders) {
   }
   const reg = (t.region || '').toLowerCase();
   for (const cat of t.taxonomy?.categories || []) {
-    if (!reg || !cat) continue;
+    if (!reg || !cat || !PHASE1_REGIONS.includes(reg)) continue;
     const key = `${reg}::${cat}`;
     const cur = comboCountMap.get(key) || { reg, cat, count: 0 };
     cur.count += 1;
@@ -598,6 +605,12 @@ const footerCombos = [...comboCountMap.values()]
         gap: 8px 16px;
       }
 
+      @media (max-width: 900px) {
+        .nav-desktop {
+          gap: 12px;
+        }
+      }
+
       @media (max-width: 720px) {
         .footer-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -654,6 +667,10 @@ const footerCombos = [...comboCountMap.values()]
         <div class="nav-controls">
           <nav class="nav-desktop" aria-label="Primary">
             <a href={withBase('/')}>Open tenders</a>
+            <a href={withBase('/region/uk/')}>UK</a>
+            <a href={withBase('/region/eu/')}>EU</a>
+            <a href={withBase('/region/au/')}>AU</a>
+            <a href={withBase('/region/ca/')}>CA</a>
             <a href={withBase('/#how-it-works')}>How it works</a>
             <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
           </nav>
@@ -688,6 +705,10 @@ const footerCombos = [...comboCountMap.values()]
       </div>
       <nav id="mobileDrawer" class="mobile-drawer" aria-label="Mobile navigation">
         <a href={withBase('/')}>Open tenders</a>
+        <a href={withBase('/region/uk/')}>UK</a>
+        <a href={withBase('/region/eu/')}>EU</a>
+        <a href={withBase('/region/au/')}>AU</a>
+        <a href={withBase('/region/ca/')}>CA</a>
         <a href={withBase('/#how-it-works')}>How it works</a>
         <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
       </nav>

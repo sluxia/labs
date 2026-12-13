@@ -1,11 +1,20 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
-import { countryFlag, formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
+import {
+  PHASE1_REGIONS,
+  countryFlag,
+  formatCategoryLabel,
+  getPhase1RegionCounts,
+  loadActiveTenders,
+  loadManifest,
+  regionFlagCode,
+  withBase,
+} from '../../lib/tenders.js';
 
 export function getStaticPaths() {
   const tenders = loadActiveTenders();
-  return ['eu', 'uk', 'us'].map((region) => ({
+  return PHASE1_REGIONS.map((region) => ({
     params: { region },
     props: {
       region,
@@ -17,7 +26,7 @@ export function getStaticPaths() {
 
 const { region, tenders, totalInRegion } = Astro.props;
 const manifest = loadManifest();
-const regions = Object.entries(manifest.counts_by_region || {});
+const regions = getPhase1RegionCounts(manifest);
 const categories = Object.entries(manifest.counts_by_category || {});
 const label = region.toUpperCase();
 ---
@@ -26,7 +35,7 @@ const label = region.toUpperCase();
   description={`Browse active ${label} public procurement IT, software, and AI contracts with deadlines and budgets.`}
 >
   <section style="margin-bottom: 12px;">
-    <h1>{countryFlag(region === 'uk' ? 'GB' : region === 'us' ? 'US' : 'EU')} {label} open public IT tenders</h1>
+    <h1>{countryFlag(regionFlagCode(region))} {label} open public IT tenders</h1>
     <p class="hero-subtitle">
       {totalInRegion} active contracts tracked in {label}. Subscribe for daily filtered alerts and full Go/No-Go briefs.
     </p>
@@ -54,7 +63,7 @@ const label = region.toUpperCase();
           <option value={withBase('/')}>All regions ({manifest.total_active})</option>
           {regions.map(([reg, count]) => (
             <option value={withBase(`/region/${reg}/`)} selected={reg === region}>
-              {countryFlag(reg === 'uk' ? 'GB' : reg === 'us' ? 'US' : 'EU')} {reg.toUpperCase()} ({count})
+              {countryFlag(regionFlagCode(reg))} {reg.toUpperCase()} ({count})
             </option>
           ))}
         </select>
@@ -71,7 +80,7 @@ const label = region.toUpperCase();
 
   {tenders.length === 0 ? (
     <div class="sheet">
-      {label} federal coverage is rolling out next. <a href={withBase('/#access')}>Request early access</a> to be notified when {label} alerts go live.
+      {label} public-sector tender coverage is syncing now. <a href={withBase('/#access')}>Request early access</a> to be notified as new {label} alerts land.
     </div>
   ) : (
     <section id="ledgerList" class="ledger">

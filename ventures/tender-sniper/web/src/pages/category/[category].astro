@@ -1,7 +1,15 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
-import { countryFlag, formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
+import {
+  countryFlag,
+  formatCategoryLabel,
+  getPhase1RegionCounts,
+  loadActiveTenders,
+  loadManifest,
+  regionFlagCode,
+  withBase,
+} from '../../lib/tenders.js';
 
 export function getStaticPaths() {
   const manifest = loadManifest();
@@ -23,7 +31,7 @@ export function getStaticPaths() {
 const { category, tenders, totalInCategory } = Astro.props;
 const manifest = loadManifest();
 const categories = Object.entries(manifest.counts_by_category || {});
-const regions = Object.entries(manifest.counts_by_region || {});
+const regions = getPhase1RegionCounts(manifest);
 const label = formatCategoryLabel(category);
 ---
 <Layout
@@ -54,7 +62,7 @@ const label = formatCategoryLabel(category);
           <option value="ALL">All regions</option>
           {regions.map(([reg, count]) => (
             <option value={reg}>
-              {countryFlag(reg === 'uk' ? 'GB' : reg === 'us' ? 'US' : 'EU')} {reg.toUpperCase()} ({count})
+              {countryFlag(regionFlagCode(reg))} {reg.toUpperCase()} ({count})
             </option>
           ))}
         </select>
