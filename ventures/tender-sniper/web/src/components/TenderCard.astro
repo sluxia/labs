@@ -3,28 +3,38 @@ import { formatBudget, formatCategoryLabel, withBase } from '../lib/tenders.js';
 
 const { tender } = Astro.props;
 const budgetText = formatBudget(tender.budget);
-const badgeClass = tender.verdict === 'STRONG_GO' ? 'badge-go' : 'badge-review';
+const isGo = tender.verdict === 'STRONG_GO';
+const catsText = (tender.taxonomy?.categories || []).map(formatCategoryLabel).join(', ');
+const cleanSummary =
+  tender.summary.length > 200
+    ? `${tender.summary.slice(0, 200).replace(/\s+\S*$/, '')}…`
+    : tender.summary;
 ---
-<article class="card">
-  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px;font-size:0.84rem;color:var(--muted);">
-    <span class={`badge ${badgeClass}`}>Fit {tender.fit_score}/100</span>
-    <span>{tender.region} · {tender.country_name} ({tender.country_code})</span>
-    <span>Due: <strong style="color:var(--text);">{tender.deadline_at || 'See notice'}</strong></span>
-    <span style="margin-left:auto;font-weight:700;color:var(--text);">{budgetText}</span>
+<article class="ledger-row">
+  <div>
+    <div class={`ledger-score ${isGo ? 'score-go' : 'score-review'}`}>
+      {isGo ? 'High fit' : 'Review'}
+    </div>
+    <div class="ledger-meta">{tender.region} · {tender.country_code}</div>
   </div>
-  <h3 style="margin:0 0 6px;font-size:1.1rem;">
-    <a href={withBase(`/tender/${tender.slug}/`)} style="color:var(--text);">{tender.title}</a>
-  </h3>
-  <p style="margin:0 0 8px;font-size:0.9rem;color:#cbd5e1;">
-    Buyer: <strong>{tender.buyer.name}</strong> · Source: <code>{tender.source}</code>
-  </p>
-  <p style="margin:0 0 12px;font-size:0.88rem;color:var(--muted);">{tender.summary.slice(0, 260)}{tender.summary.length > 260 ? '…' : ''}</p>
-  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-    {tender.taxonomy.categories.map((cat) => (
-      <a class="tag" href={withBase(`/category/${cat}/`)}>{formatCategoryLabel(cat)}</a>
-    ))}
-    <a href={tender.portal_url} target="_blank" rel="noopener noreferrer" style="margin-left:auto;font-size:0.84rem;">
-      Official Notice ↗
-    </a>
+
+  <div>
+    <h3 class="ledger-title">
+      <a href={withBase(`/tender/${tender.slug}/`)}>{tender.title}</a>
+    </h3>
+    <p class="ledger-buyer">
+      {tender.buyer.name} · {tender.country_name}
+    </p>
+    <p class="ledger-summary">{cleanSummary}</p>
+    <div class="ledger-meta">{catsText}</div>
+  </div>
+
+  <div class="ledger-right">
+    <div class="ledger-budget">{budgetText}</div>
+    <div class="ledger-deadline">
+      Due {tender.deadline_at || 'See notice'}
+      {tender.days_remaining != null ? ` (${tender.days_remaining}d)` : ''}
+    </div>
+    <a href={withBase(`/tender/${tender.slug}/`)}>View brief →</a>
   </div>
 </article>

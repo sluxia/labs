@@ -2,8 +2,8 @@
 import { withBase } from '../lib/tenders.js';
 
 const {
-  title = 'Tender Sniper — Live EU, UK & US IT/AI Public Tenders',
-  description = 'Normalized daily public IT, software, cloud, and AI tenders from official EU TED, UK Contracts Finder, and US SAM.gov APIs. Zero-portal alerts + MCP server.',
+  title = 'Tender Sniper: Open EU & UK Public IT Tenders',
+  description = 'Curated daily index of open European and UK public-sector software, cloud, and AI tenders for agencies.',
   jsonLd = null,
 } = Astro.props;
 ---
@@ -14,139 +14,304 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
     <style is:global>
       :root {
-        --bg: #070b14;
-        --surface: #0f172a;
-        --surface-2: #162038;
-        --border: #1e293b;
-        --text: #f1f5f9;
-        --muted: #94a3b8;
-        --accent: #38bdf8;
-        --accent-2: #818cf8;
-        --green: #22c55e;
-        --amber: #f59e0b;
+        --bg: #f6f5f1;
+        --surface: #ffffff;
+        --surface-muted: #eceae2;
+        --border: #d6d3c9;
+        --border-strong: #111827;
+        --ink: #111827;
+        --ink-muted: #4b5563;
+        --accent: #0b4f6c;
+        --accent-hover: #083b52;
+        --status-go: #15803d;
+        --status-review: #b45309;
+        --font-serif: 'Newsreader', Georgia, serif;
+        --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        --text-heading: 1.25rem;
+        --text-body: 0.9375rem;
+        --text-sm: 0.875rem;
       }
+
       * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
       body {
         margin: 0;
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
         background: var(--bg);
-        color: var(--text);
-        line-height: 1.55;
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: var(--text-body);
+        font-variant-numeric: tabular-nums;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
       }
-      a { color: var(--accent); text-decoration: none; }
-      a:hover { text-decoration: underline; }
-      .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
-      nav.top {
-        border-bottom: 1px solid var(--border);
-        background: rgba(7, 11, 20, 0.88);
-        backdrop-filter: blur(8px);
+
+      a {
+        color: var(--accent);
+        text-decoration: none;
+        transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      a:hover {
+        color: var(--accent-hover);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      header.masthead {
         position: sticky;
         top: 0;
-        z-index: 10;
+        z-index: 20;
+        background: var(--bg);
+        border-bottom: 1px solid var(--border);
       }
-      nav.top .inner {
+      .masthead-inner {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
+        gap: 20px;
         padding: 14px 0;
-        flex-wrap: wrap;
       }
-      .brand { font-weight: 800; color: var(--text); letter-spacing: -0.02em; font-size: 1.05rem; }
-      .brand span { color: var(--accent); }
-      .nav-links { display: flex; gap: 16px; font-size: 0.9rem; align-items: center; flex-wrap: wrap; }
-      .nav-links a { color: var(--muted); }
-      .nav-links a:hover { color: var(--text); text-decoration: none; }
-      .btn {
+      .wordmark {
+        font-family: var(--font-serif);
+        font-size: 1.5rem;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+      .wordmark:hover { color: var(--ink); text-decoration: none; }
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        font-size: var(--text-sm);
+        font-weight: 500;
+      }
+      .nav-links a { color: var(--ink-muted); white-space: nowrap; }
+      .nav-links a:hover { color: var(--ink); text-decoration: none; }
+      .nav-links a.cta-primary {
+        background: var(--accent);
+        color: #ffffff;
+        padding: 8px 15px;
+        border-radius: 6px;
+        font-weight: 600;
+        transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .nav-links a.cta-primary:hover {
+        background: var(--accent-hover);
+        color: #ffffff;
+        text-decoration: none;
+      }
+
+      main { padding: 36px 0 80px; }
+
+      h1 {
+        font-family: var(--font-serif);
+        font-size: clamp(2.1rem, 4.2vw, 3.15rem);
+        font-weight: 500;
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+        margin: 0 0 12px;
+        color: var(--ink);
+      }
+      h2 {
+        font-family: var(--font-serif);
+        font-size: var(--text-heading);
+        font-weight: 600;
+        letter-spacing: -0.015em;
+        margin: 0 0 12px;
+        color: var(--ink);
+      }
+      p { margin: 0 0 14px; max-width: 65ch; }
+
+      .btn-primary {
         display: inline-block;
         background: var(--accent);
-        color: #04101d;
-        font-weight: 700;
-        padding: 9px 16px;
-        border-radius: 8px;
-        font-size: 0.9rem;
+        color: #ffffff;
+        font-size: var(--text-sm);
+        font-weight: 600;
+        padding: 10px 18px;
+        border-radius: 6px;
+        transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .btn:hover { opacity: 0.92; text-decoration: none; }
-      .btn-ghost {
-        background: transparent;
-        color: var(--text);
+      .btn-primary:hover {
+        background: var(--accent-hover);
+        color: #ffffff;
+        text-decoration: none;
+      }
+
+      .segmented {
+        display: inline-flex;
         border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--surface);
+        overflow: hidden;
       }
-      main { padding: 36px 0 72px; }
+      .segmented a {
+        padding: 7px 14px;
+        font-size: var(--text-sm);
+        font-weight: 500;
+        color: var(--ink-muted);
+        border-right: 1px solid var(--border);
+        white-space: nowrap;
+        transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .segmented a:last-child { border-right: none; }
+      .segmented a:hover { background: var(--surface-muted); color: var(--ink); text-decoration: none; }
+      .segmented a[aria-current="page"] {
+        background: var(--ink);
+        color: #ffffff;
+      }
+
+      .tab-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+        margin: 18px 0 24px;
+        font-size: var(--text-sm);
+      }
+      .tab-strip a {
+        color: var(--ink-muted);
+        font-weight: 500;
+      }
+      .tab-strip a:hover,
+      .tab-strip a[aria-current="page"] {
+        color: var(--ink);
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 6px;
+      }
+
+      .ledger {
+        border-top: 2px solid var(--border-strong);
+      }
+      .ledger-row {
+        display: grid;
+        grid-template-columns: 96px 1fr 190px;
+        gap: 20px;
+        padding: 20px 0;
+        border-bottom: 1px solid var(--border);
+        align-items: start;
+      }
+      .ledger-score {
+        font-size: var(--text-sm);
+        font-weight: 700;
+      }
+      .score-go { color: var(--status-go); }
+      .score-review { color: var(--status-review); }
+      .ledger-meta {
+        font-size: var(--text-sm);
+        color: var(--ink-muted);
+        margin-top: 2px;
+      }
+      .ledger-title {
+        font-family: var(--font-serif);
+        font-size: var(--text-heading);
+        font-weight: 600;
+        line-height: 1.28;
+        margin: 0 0 6px;
+      }
+      .ledger-title a { color: var(--ink); }
+      .ledger-title a:hover { color: var(--accent); }
+      .ledger-buyer {
+        font-size: var(--text-sm);
+        color: var(--ink);
+        font-weight: 500;
+        margin: 0 0 6px;
+      }
+      .ledger-summary {
+        font-size: var(--text-body);
+        color: var(--ink-muted);
+        margin: 0 0 8px;
+      }
+      .ledger-right {
+        text-align: right;
+        font-size: var(--text-sm);
+      }
+      .ledger-budget {
+        font-weight: 700;
+        color: var(--ink);
+        margin-bottom: 4px;
+      }
+      .ledger-deadline {
+        color: var(--ink-muted);
+        margin-bottom: 8px;
+      }
+
+      .sheet {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 28px;
+      }
+
       footer {
         border-top: 1px solid var(--border);
-        padding: 28px 0;
-        color: var(--muted);
-        font-size: 0.85rem;
+        padding: 28px 0 40px;
+        font-size: var(--text-sm);
+        color: var(--ink-muted);
       }
-      .pill-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
-      .pill {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        color: var(--text);
-        padding: 5px 11px;
-        border-radius: 999px;
-        font-size: 0.82rem;
+
+      @media (max-width: 760px) {
+        .wrap { padding: 0 16px; }
+        .masthead-inner { gap: 12px; }
+        .nav-links { gap: 12px; }
+        .nav-links .hide-mobile { display: none; }
+        .ledger-row {
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+        .ledger-right {
+          text-align: left;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          align-items: baseline;
+        }
+        .sheet { padding: 20px; }
       }
-      .pill:hover { border-color: var(--accent); text-decoration: none; }
-      .card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 20px;
-        margin-bottom: 14px;
-      }
-      .badge {
-        display: inline-block;
-        font-size: 0.78rem;
-        font-weight: 700;
-        padding: 3px 9px;
-        border-radius: 999px;
-      }
-      .badge-go { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
-      .badge-review { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
-      .tag {
-        display: inline-block;
-        font-size: 0.75rem;
-        background: var(--surface-2);
-        color: #bae6fd;
-        padding: 3px 8px;
-        border-radius: 6px;
-      }
-      pre.code {
-        background: #020617;
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 14px 16px;
-        overflow-x: auto;
-        font-size: 0.84rem;
-        color: #cbd5e1;
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { transition-duration: 0.01ms !important; }
       }
     </style>
   </head>
   <body>
-    <nav class="top">
-      <div class="wrap inner">
-        <a class="brand" href={withBase('/')}>Tender<span>Sniper</span></a>
-        <div class="nav-links">
-          <a href={withBase('/region/eu/')}>EU Tenders</a>
-          <a href={withBase('/region/uk/')}>UK Tenders</a>
-          <a href={withBase('/region/us/')}>US Tenders</a>
-          <a href={withBase('/data/v1/manifest.json')}>JSON API</a>
-          <a class="btn" href={withBase('/#mcp')}>Connect MCP / Alerts</a>
-        </div>
+    <header class="masthead">
+      <div class="wrap masthead-inner">
+        <a class="wordmark" href={withBase('/')}>Tender Sniper</a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href={withBase('/region/eu/')}>EU</a>
+          <a href={withBase('/region/uk/')}>UK</a>
+          <a class="hide-mobile" href={withBase('/region/us/')}>US</a>
+          <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
+        </nav>
       </div>
-    </nav>
+    </header>
     <main class="wrap">
       <slot />
     </main>
     <footer>
       <div class="wrap">
-        Tender Sniper · Normalized v1.0 feed from official EU TED v3, UK Contracts Finder OCDS &amp; US SAM.gov open APIs.
-        No login required for public index · <a href={withBase('/data/v1/active.json')}>active.json</a>
+        Tender Sniper · Daily public-sector software, cloud, and AI tender intelligence for agencies.
       </div>
     </footer>
   </body>

@@ -5,62 +5,51 @@ import { formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '
 
 const manifest = loadManifest();
 const tenders = loadActiveTenders();
-const topTenders = tenders.slice(0, 20);
+const publicPreview = tenders.slice(0, 12);
 const categories = Object.entries(manifest.counts_by_category || {});
 const regions = Object.entries(manifest.counts_by_region || {});
 ---
 <Layout
-  title="Tender Sniper — Open EU, UK & US IT/AI Public Tenders"
-  description="Stop reading 90-page government procurement PDFs. Browse normalized EU TED & UK Contracts Finder IT/software tenders or query live via MCP."
+  title="Tender Sniper: Open EU & UK Public IT Tenders"
+  description="Browse curated open European and UK public-sector software, cloud, and AI tenders, or subscribe for daily matched Go/No-Go briefs and Pro MCP access."
 >
-  <section style="margin-bottom:32px;">
-    <div style="display:inline-block;font-size:0.8rem;color:var(--accent);font-weight:700;margin-bottom:8px;">
-      UPDATED {manifest.generated_at.slice(0, 10)} · {manifest.total_active} ACTIVE NORMALIZED TENDERS
-    </div>
-    <h1 style="margin:0 0 12px;font-size:clamp(1.9rem,4vw,2.75rem);line-height:1.15;">
-      Open EU, UK &amp; US Public IT Tenders — Normalized for Agencies &amp; AI Agents
-    </h1>
-    <p style="margin:0 0 20px;color:var(--muted);max-width:720px;font-size:1.02rem;">
-      We ingest official procurement APIs daily, normalize currencies to EUR, filter out non-IT noise, and score every tender for software &amp; AI agency fit.
+  <section style="margin-bottom: 24px;">
+    <h1>Open EU &amp; UK public IT tenders, curated daily</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Showing {publicPreview.length} featured contracts out of {manifest.total_active} active software, cloud, and AI opportunities indexed on <span style="white-space: nowrap;">{manifest.generated_at.slice(0, 10)}</span>.
     </p>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;">
-      <a class="btn" href="#mcp">Connect Free MCP Server</a>
-      <a class="btn btn-ghost" href={withBase('/data/v1/active.json')}>Download v1 JSON DB</a>
-    </div>
-  </section>
 
-  <section style="margin-bottom:28px;">
-    <h2 style="font-size:1rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin:0 0 8px;">Browse by Region</h2>
-    <div class="pill-row">
-      {regions.map(([reg, count]) => (
-        <a class="pill" href={withBase(`/region/${reg}/`)}>{reg.toUpperCase()} ({count})</a>
-      ))}
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <div class="segmented" role="navigation" aria-label="Filter by region">
+        <a href={withBase('/')} aria-current="page">All ({manifest.total_active})</a>
+        {regions.map(([reg, count]) => (
+          <a href={withBase(`/region/${reg}/`)}>{reg.toUpperCase()} ({count})</a>
+        ))}
+      </div>
+      <a class="btn-primary" href="#access">Unlock full feed &amp; MCP</a>
     </div>
-    <h2 style="font-size:1rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin:18px 0 8px;">Browse by Category</h2>
-    <div class="pill-row">
+
+    <div class="tab-strip" role="navigation" aria-label="Filter by category">
       {categories.map(([cat, count]) => (
-        <a class="pill" href={withBase(`/category/${cat}/`)}>{formatCategoryLabel(cat)} ({count})</a>
+        <a href={withBase(`/category/${cat}/`)}>{formatCategoryLabel(cat)} ({count})</a>
       ))}
     </div>
   </section>
 
-  <section style="margin-bottom:44px;">
-    <h2 style="margin:0 0 14px;font-size:1.35rem;">Top Ranked Open Opportunities</h2>
-    {topTenders.map((t) => <TenderCard tender={t} />)}
+  <section aria-label="Featured open tenders" class="ledger" style="margin-bottom: 48px;">
+    {publicPreview.map((t) => <TenderCard tender={t} />)}
   </section>
 
-  <section id="mcp" class="card" style="background:linear-gradient(135deg, #0f172a, #172554);border-color:#1d4ed8;">
-    <h2 style="margin:0 0 8px;">Query Live Tenders Inside Claude Code, Cursor, Codex, or Antigravity</h2>
-    <p style="margin:0 0 14px;color:#cbd5e1;">
-      Zero dashboard required. Add our free read-only MCP server to your agent harness, or upgrade to Pro ($79/mo) for custom daily filtered alerts + automated RFP compliance checklists.
+  <section id="access" class="sheet">
+    <h2>Get full daily alerts and private MCP access</h2>
+    <p style="color: var(--ink-muted);">
+      Subscribers receive every matched EU, UK, and US tender filtered by country, budget band, and capability, along with 1-page Go/No-Go briefs, eligibility checklists, and authenticated MCP access for Claude Code, Cursor, Codex, and Antigravity.
     </p>
-    <pre class="code">{`{
-  "mcpServers": {
-    "tender-sniper": {
-      "command": "node",
-      "args": ["ventures/tender-sniper/mcp/server.mjs"]
-    }
-  }
-}`}</pre>
+    <p style="font-weight: 600; margin-bottom: 18px;">
+      Pro Plan: $79/month (daily filtered alerts + private MCP) · Agency Plan: $249/month (automated RFP compliance matrices).
+    </p>
+    <a class="btn-primary" href="mailto:hello@tendersniper.io?subject=Tender%20Sniper%20Pro%20Access">
+      Request Pro access
+    </a>
   </section>
 </Layout>

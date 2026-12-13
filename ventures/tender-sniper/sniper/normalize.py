@@ -131,7 +131,10 @@ def clean_text(raw: str, max_len: int | None = None) -> str:
     text = HTML_TAG_RE.sub(" ", text)
     text = WHITESPACE_RE.sub(" ", text).strip()
     if max_len is not None and len(text) > max_len:
-        text = text[: max_len - 1].rstrip() + "…"
+        cut = text[: max_len - 1]
+        if " " in cut:
+            cut = cut.rsplit(" ", 1)[0]
+        text = cut.rstrip(" ,;:-") + "…"
     return text
 
 

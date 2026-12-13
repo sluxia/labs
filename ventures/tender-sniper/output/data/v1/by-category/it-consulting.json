@@ -6,9 +6,9 @@
     "source": "uk_cf",
     "external_id": "ocds-b5fd17-67d0e483-ee77-42a8-972d-06c6c195198c",
     "status": "open",
-    "content_hash": "f5087c947f8cbbe9dff62ebe",
+    "content_hash": "5df98504ec209ad6930a0aa9",
     "title": "Castle Dene Play Area Refurbishment Project",
-    "summary": "1.1 Prudhoe Town Council seeks design and build proposals from experienced play area installers to provide a fit-for-purpose play area, including a range of play equipment and a surfacing scheme appropriate to Castle Dene and its users. 1.2 The proposed user age range is toddlers to mid-teens. Tenderers must demonstrate how their designs meet the needs of children across this range. 1.3 It is anticipated that construction work will be carried out in spring/summer 2027. Tenderers must submit an indicative programme of works and an anticipated start date, both to be agreed between the Town",
+    "summary": "1.1 Prudhoe Town Council seeks design and build proposals from experienced play area installers to provide a fit-for-purpose play area, including a range of play equipment and a surfacing scheme appropriate to Castle Dene and its users. 1.2 The proposed user age range is toddlers to mid-teens. Tenderers must demonstrate how their designs meet the needs of children across this range. 1.3 It is anticipated that construction work will be carried out in spring/summer 2027. Tenderers must submit an indicative programme of works and an anticipated start date, both to be agreed between the Town…",
     "language": "en",
     "country_code": "GB",
     "country_name": "United Kingdom",
@@ -36,15 +36,16 @@
         "it-consulting"
       ]
     },
-    "fit_score": 80,
+    "fit_score": 85,
     "verdict": "STRONG_GO",
     "score_reasons": [
       "Actionable window (32 days left)",
       "SME-sweet-spot budget (GBP 100,000)",
+      "Keywords: api",
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
@@ -53,9 +54,9 @@
     "source": "uk_cf",
     "external_id": "ocds-b5fd17-938bb03e-62d6-4a1d-bfc8-51c175394c75",
     "status": "open",
-    "content_hash": "c06397e2dc68f0cfbeeb1caa",
+    "content_hash": "e86893303039c42824c61edb",
     "title": "NEET Model Design and Build: a model of young people not in education, employment or training, to project NEET rates and test the impact of policies, including effects at different geographies.",
-    "summary": "Youth Futures Foundation, the national What Works Centre for youth employment, is seeking an experienced partner to design and build a model of the number of young people aged 16-24 in England who are not in education, employment or training (NEET). The model will be used mainly to compare policy scenarios; its baseline is a projection based on stated assumptions. It will project the number and proportion of young people who are NEET (stocks), and movements into and out of NEET (flows), by region and (where practical) local authority and mayoral strategic authority, and for groups of young peo",
+    "summary": "Youth Futures Foundation, the national What Works Centre for youth employment, is seeking an experienced partner to design and build a model of the number of young people aged 16-24 in England who are not in education, employment or training (NEET). The model will be used mainly to compare policy scenarios; its baseline is a projection based on stated assumptions. It will project the number and proportion of young people who are NEET (stocks), and movements into and out of NEET (flows), by region and (where practical) local authority and mayoral strategic authority, and for groups of young…",
     "language": "en",
     "country_code": "GB",
     "country_name": "United Kingdom",
@@ -83,15 +84,16 @@
         "it-consulting"
       ]
     },
-    "fit_score": 80,
+    "fit_score": 85,
     "verdict": "STRONG_GO",
     "score_reasons": [
       "Actionable window (36 days left)",
       "SME-sweet-spot budget (GBP 241,000)",
+      "Keywords: data",
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
@@ -100,9 +102,9 @@
     "source": "uk_cf",
     "external_id": "ocds-b5fd17-833e37c9-87d5-44e9-be49-e58125f39d4d",
     "status": "open",
-    "content_hash": "aa91990649af0a86306ea5c3",
+    "content_hash": "e75b603ba52264a158aebc55",
     "title": "P87- Project Fusion: Assessment Platforms",
-    "summary": "NCFE is a leading educational charity and awarding organisation, providing vocational and technical qualifications and assessment services across the UK. We are undertaking Project Fusion, a major business and technology transformation programme to support the delivery of our future awarding and assessment services, particularly in response to ongoing qualification reform. As part of this programme, we are seeking potential suppliers of specialist technology solutions and associated services to support our core awarding and assessment activities. Our areas of interest include, but are not l",
+    "summary": "NCFE is a leading educational charity and awarding organisation, providing vocational and technical qualifications and assessment services across the UK. We are undertaking Project Fusion, a major business and technology transformation programme to support the delivery of our future awarding and assessment services, particularly in response to ongoing qualification reform. As part of this programme, we are seeking potential suppliers of specialist technology solutions and associated services to support our core awarding and assessment activities. Our areas of interest include, but are not…",
     "language": "en",
     "country_code": "GB",
     "country_name": "United Kingdom",
@@ -130,14 +132,15 @@
         "it-consulting"
       ]
     },
-    "fit_score": 60,
+    "fit_score": 65,
     "verdict": "REVIEW",
     "score_reasons": [
       "Actionable window (26 days left)",
+      "Keywords: data",
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
@@ -185,7 +188,7 @@
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
@@ -232,7 +235,7 @@
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
@@ -281,7 +284,7 @@
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
@@ -377,7 +380,7 @@
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
@@ -446,7 +449,7 @@
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
@@ -494,7 +497,7 @@
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
@@ -549,6 +552,6 @@
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   }
 ]

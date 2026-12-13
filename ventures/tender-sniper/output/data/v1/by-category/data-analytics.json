@@ -1,14 +1,116 @@
 [
   {
     "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-d6c1e2d7-3c40-46df-a74d-c8894fafe219",
+    "slug": "uk-cf-gb-gb-middlesbrough-curriculum-management-system-f0c3b5a7",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-d6c1e2d7-3c40-46df-a74d-c8894fafe219",
+    "status": "open",
+    "content_hash": "1ed0185acfa0102d812361ad",
+    "title": "GB-Middlesbrough: Curriculum Management System",
+    "summary": "NOTE: This notice was updated on 07 December 2026 for the following reason: ACCESS CODE - A6944YXN62(Teesside University requires a CMS cloud-based system to manage its academic courses. A system must support the design, development, modification, management, quality assurance, governance and delivery of taught courses and modules. The system must be configurable and structured to provide guidance to staff, direction of processes, help to increase efficiency and will improve institutional data quality. A CMS should support the lifecycle of a course, delivering a transparent workflow…",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "Teesside University",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/BIP1092431475",
+    "published_at": "2026-12-07",
+    "deadline_at": "2027-01-22",
+    "days_remaining": 40,
+    "budget": {
+      "amount": 1000000.0,
+      "currency": "GBP",
+      "amount_eur": 1180000.0,
+      "band": "mid"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "cloud-infra",
+        "crm-erp",
+        "data-analytics",
+        "software-dev"
+      ]
+    },
+    "fit_score": 100,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (40 days left)",
+      "SME-sweet-spot budget (GBP 1,000,000)",
+      "Keywords: cloud, data, analytics, software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
+    "uid": "uk_cf:ocds-b5fd17-37bf07e8-baee-4859-a645-531ee61b17e7",
+    "slug": "uk-cf-gb-gb-middlesbrough-curriculum-management-system-a06afe0f",
+    "source": "uk_cf",
+    "external_id": "ocds-b5fd17-37bf07e8-baee-4859-a645-531ee61b17e7",
+    "status": "open",
+    "content_hash": "e6369389a3812470f08deef6",
+    "title": "GB-Middlesbrough: Curriculum Management System",
+    "summary": "Teesside University requires a CMS cloud-based system to manage its academic courses. A system must support the design, development, modification, management, quality assurance, governance and delivery of taught courses and modules. The system must be configurable and structured to provide guidance to staff, direction of processes, help to increase efficiency and will improve institutional data quality. A CMS should support the lifecycle of a course, delivering a transparent workflow, recording and managing accurate data as a central repository of all taught provision and be able to support…",
+    "language": "en",
+    "country_code": "GB",
+    "country_name": "United Kingdom",
+    "region": "UK",
+    "buyer": {
+      "name": "Teesside University",
+      "country_code": "GB"
+    },
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/BIP1092009759",
+    "published_at": "2026-12-03",
+    "deadline_at": "2027-01-15",
+    "days_remaining": 33,
+    "budget": {
+      "amount": 1000000.0,
+      "currency": "GBP",
+      "amount_eur": 1180000.0,
+      "band": "mid"
+    },
+    "taxonomy": {
+      "cpv_codes": [
+        "48000000"
+      ],
+      "naics_codes": [],
+      "categories": [
+        "cloud-infra",
+        "crm-erp",
+        "data-analytics",
+        "software-dev"
+      ]
+    },
+    "fit_score": 100,
+    "verdict": "STRONG_GO",
+    "score_reasons": [
+      "Actionable window (33 days left)",
+      "SME-sweet-spot budget (GBP 1,000,000)",
+      "Keywords: cloud, data, analytics, software",
+      "English notice"
+    ],
+    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
+  },
+  {
+    "schema_version": "1.0",
     "uid": "uk_cf:ocds-b5fd17-e27262d2-55c7-47cb-acb2-8296955a3ec7",
     "slug": "uk-cf-gb-survey-data-processing-7fe0d382",
     "source": "uk_cf",
     "external_id": "ocds-b5fd17-e27262d2-55c7-47cb-acb2-8296955a3ec7",
     "status": "closing_soon",
-    "content_hash": "eb71daa83661044785dd5e42",
+    "content_hash": "4a2dd7472f129ee7fbc7b428",
     "title": "Survey Data Processing",
-    "summary": "FBRS JV is seeking a survey data processing software solution to support the establishment and management of Survey Control Networks (SCN), processing of survey data, and production of Topographic and Engineering Survey Baseline (TESB) and as-built deliverables. The software should support the import, management, analysis, and processing of HS2-provided drawings and survey datasets, enabling the efficient production of survey outputs throughout the design and construction phases. Suppliers should be able to demonstrate relevant experience in the provision, impleme",
+    "summary": "FBRS JV is seeking a survey data processing software solution to support the establishment and management of Survey Control Networks (SCN), processing of survey data, and production of Topographic and Engineering Survey Baseline (TESB) and as-built deliverables. The software should support the import, management, analysis, and processing of HS2-provided drawings and survey datasets, enabling the efficient production of survey outputs throughout the design and construction phases. Suppliers should be able to demonstrate relevant experience in the provision, implementation, support, and…",
     "language": "en",
     "country_code": "GB",
     "country_name": "United Kingdom",
@@ -46,109 +148,57 @@
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
-    "uid": "uk_cf:ocds-b5fd17-d6c1e2d7-3c40-46df-a74d-c8894fafe219",
-    "slug": "uk-cf-gb-gb-middlesbrough-curriculum-management-system-f0c3b5a7",
+    "uid": "uk_cf:ocds-b5fd17-d8811ecc-c10f-4d7d-a431-9329694f9653",
+    "slug": "uk-cf-gb-specialist-engineering-surveying-equipment-80f544ea",
     "source": "uk_cf",
-    "external_id": "ocds-b5fd17-d6c1e2d7-3c40-46df-a74d-c8894fafe219",
-    "status": "open",
-    "content_hash": "14818498867b908079827354",
-    "title": "GB-Middlesbrough: Curriculum Management System",
-    "summary": "NOTE: This notice was updated on 07 December 2026 for the following reason: ACCESS CODE - A6944YXN62(Teesside University requires a CMS cloud-based system to manage its academic courses. A system must support the design, development, modification, management, quality assurance, governance and delivery of taught courses and modules. The system must be configurable and structured to provide guidance to staff, direction of processes, help to increase efficiency and will improve institutional data quality. A CMS should support the lifecycle of a course, delivering a transparent workflow, recording",
+    "external_id": "ocds-b5fd17-d8811ecc-c10f-4d7d-a431-9329694f9653",
+    "status": "closing_soon",
+    "content_hash": "ef7d96eda5f878a13b3cf0f5",
+    "title": "Specialist Engineering Surveying Equipment",
+    "summary": "FBJV is seeking survey equipment companies to provide high specification engineering surveying equipment and software to support a major UK high-speed rail infrastructure project. Required equipment includes: GNSS equipment Total Stations Mobile Mapping Solutions Rail Surveying Systems Surveying Monumentation equipment CDE solutions for Surveying Surveying Software for the computation of survey control networks Surveying Software for the processing of surveying detail Surveying Software for the modelling of as-built surveying detail. GIS solution for the management of survey interface data.…",
     "language": "en",
     "country_code": "GB",
     "country_name": "United Kingdom",
     "region": "UK",
     "buyer": {
-      "name": "Teesside University",
+      "name": "Ferrovial BAM Rail Systems",
       "country_code": "GB"
     },
-    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/BIP1092431475",
-    "published_at": "2026-12-07",
-    "deadline_at": "2027-01-22",
-    "days_remaining": 40,
+    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/C4N124672639",
+    "published_at": "2026-12-04",
+    "deadline_at": "2026-12-18",
+    "days_remaining": 5,
     "budget": {
-      "amount": 1000000.0,
+      "amount": 2500000.0,
       "currency": "GBP",
-      "amount_eur": 1180000.0,
-      "band": "mid"
+      "amount_eur": 2950000.0,
+      "band": "enterprise"
     },
     "taxonomy": {
       "cpv_codes": [
-        "48000000"
+        "71355000"
       ],
       "naics_codes": [],
       "categories": [
         "cloud-infra",
-        "crm-erp",
         "data-analytics",
         "software-dev"
       ]
     },
-    "fit_score": 90,
-    "verdict": "STRONG_GO",
+    "fit_score": 70,
+    "verdict": "REVIEW",
     "score_reasons": [
-      "Actionable window (40 days left)",
-      "SME-sweet-spot budget (GBP 1,000,000)",
-      "Keywords: cloud, data",
+      "Urgent deadline (5 days left)",
+      "Large contract (GBP 2,500,000)",
+      "Keywords: cloud, data, software",
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
-  },
-  {
-    "schema_version": "1.0",
-    "uid": "uk_cf:ocds-b5fd17-37bf07e8-baee-4859-a645-531ee61b17e7",
-    "slug": "uk-cf-gb-gb-middlesbrough-curriculum-management-system-a06afe0f",
-    "source": "uk_cf",
-    "external_id": "ocds-b5fd17-37bf07e8-baee-4859-a645-531ee61b17e7",
-    "status": "open",
-    "content_hash": "4e2fc48b0649d6a9203ea286",
-    "title": "GB-Middlesbrough: Curriculum Management System",
-    "summary": "Teesside University requires a CMS cloud-based system to manage its academic courses. A system must support the design, development, modification, management, quality assurance, governance and delivery of taught courses and modules. The system must be configurable and structured to provide guidance to staff, direction of processes, help to increase efficiency and will improve institutional data quality. A CMS should support the lifecycle of a course, delivering a transparent workflow, recording and managing accurate data as a central repository of all taught provision and be able to support re",
-    "language": "en",
-    "country_code": "GB",
-    "country_name": "United Kingdom",
-    "region": "UK",
-    "buyer": {
-      "name": "Teesside University",
-      "country_code": "GB"
-    },
-    "portal_url": "https://www.contractsfinder.service.gov.uk/Notice/BIP1092009759",
-    "published_at": "2026-12-03",
-    "deadline_at": "2027-01-15",
-    "days_remaining": 33,
-    "budget": {
-      "amount": 1000000.0,
-      "currency": "GBP",
-      "amount_eur": 1180000.0,
-      "band": "mid"
-    },
-    "taxonomy": {
-      "cpv_codes": [
-        "48000000"
-      ],
-      "naics_codes": [],
-      "categories": [
-        "cloud-infra",
-        "crm-erp",
-        "data-analytics",
-        "software-dev"
-      ]
-    },
-    "fit_score": 90,
-    "verdict": "STRONG_GO",
-    "score_reasons": [
-      "Actionable window (33 days left)",
-      "SME-sweet-spot budget (GBP 1,000,000)",
-      "Keywords: cloud, data",
-      "English notice"
-    ],
-    "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   },
   {
     "schema_version": "1.0",
@@ -196,6 +246,6 @@
       "English notice"
     ],
     "first_seen_at": "2026-12-13T04:51:01.819482+00:00",
-    "last_seen_at": "2026-12-13T04:51:01.819482+00:00"
+    "last_seen_at": "2026-12-13T05:06:50.726344+00:00"
   }
 ]

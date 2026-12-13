@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
-import { loadActiveTenders, withBase } from '../../lib/tenders.js';
+import { loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
 
 export function getStaticPaths() {
   const tenders = loadActiveTenders();
@@ -9,26 +9,43 @@ export function getStaticPaths() {
     params: { region },
     props: {
       region,
-      tenders: tenders.filter((t) => t.region.toLowerCase() === region),
+      tenders: tenders.filter((t) => t.region.toLowerCase() === region).slice(0, 12),
+      totalInRegion: tenders.filter((t) => t.region.toLowerCase() === region).length,
     },
   }));
 }
 
-const { region, tenders } = Astro.props;
+const { region, tenders, totalInRegion } = Astro.props;
+const manifest = loadManifest();
+const regions = Object.entries(manifest.counts_by_region || {});
 const label = region.toUpperCase();
 ---
 <Layout
-  title={`${label} Open IT & AI Public Tenders — Tender Sniper`}
-  description={`Browse ${tenders.length} active normalized ${label} public procurement IT, software, and AI contracts with EUR budgets and deadlines.`}
+  title={`${label} Open Public IT Tenders | Tender Sniper`}
+  description={`Browse active ${label} public procurement IT, software, and AI contracts with deadlines and budgets.`}
 >
-  <p style="margin:0 0 12px;font-size:0.88rem;"><a href={withBase('/')}>← All Regions</a></p>
-  <h1 style="margin:0 0 8px;">{label} Open IT &amp; Software Tenders ({tenders.length})</h1>
-  <p style="margin:0 0 24px;color:var(--muted);">
-    Static JSON feed for this region: <a href={withBase(`/data/v1/by-region/${region}.json`)}>by-region/{region}.json</a>
-  </p>
+  <section style="margin-bottom: 24px;">
+    <h1>{label} open public IT tenders</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 18px;">
+      {totalInRegion} active contracts tracked in {label}. Subscribe for daily filtered alerts and full Go/No-Go briefs.
+    </p>
+    <div class="segmented" role="navigation" aria-label="Filter by region">
+      <a href={withBase('/')}>All ({manifest.total_active})</a>
+      {regions.map(([reg, count]) => (
+        <a href={withBase(`/region/${reg}/`)} aria-current={reg === region ? 'page' : undefined}>
+          {reg.toUpperCase()} ({count})
+        </a>
+      ))}
+    </div>
+  </section>
+
   {tenders.length === 0 ? (
-    <div class="card">No active tenders ingested for {label} yet. Set <code>SAM_API_KEY</code> in GitHub Secrets to enable US federal SAM.gov notices.</div>
+    <div class="sheet">
+      {label} federal coverage is rolling out next. <a href={withBase('/#access')}>Request early access</a> to be notified when {label} alerts go live.
+    </div>
   ) : (
-    tenders.map((t) => <TenderCard tender={t} />)
+    <section class="ledger">
+      {tenders.map((t) => <TenderCard tender={t} />)}
+    </section>
   )}
 </Layout>
