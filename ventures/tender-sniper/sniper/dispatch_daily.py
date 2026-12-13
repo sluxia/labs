@@ -220,6 +220,19 @@ def main() -> int:
         if "email_sent_at" in upd or "webhook_sent_at" in upd:
             updates.append(upd)
 
+    # Worker Request #0: Sync latest active tenders into D1 live_tenders for subscriber briefs & matched feed
+    try:
+        sreq = urllib.request.Request(
+            f"{API_BASE}/api/internal/sync-tenders",
+            data=json.dumps({"tenders": tenders, "prune": True}).encode("utf-8"),
+            headers={"Authorization": f"Bearer {INTERNAL_SECRET}", "Content-Type": "application/json", "User-Agent": "OpenITTenders-Dispatch/1.0"},
+            method="POST",
+        )
+        with urllib.request.urlopen(sreq, timeout=45) as sresp:
+            print(f"Synced live tenders to D1: {sresp.read().decode('utf-8')}")
+    except Exception as exc:
+        print(f"Warning: failed to sync live_tenders: {exc}", file=sys.stderr)
+
     # Worker Request #2: Persist watermarks + prune expired sessions
     mreq = urllib.request.Request(
         f"{API_BASE}/api/internal/mark-dispatched",
