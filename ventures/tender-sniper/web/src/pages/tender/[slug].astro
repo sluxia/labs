@@ -1,16 +1,26 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { formatBudget, formatCategoryLabel, loadActiveTenders, withBase } from '../../lib/tenders.js';
+import TenderCard from '../../components/TenderCard.astro';
+import {
+  formatBudget,
+  formatCategoryLabel,
+  getRelatedTenders,
+  loadActiveTenders,
+  withBase,
+} from '../../lib/tenders.js';
 
 export function getStaticPaths() {
   const tenders = loadActiveTenders();
   return tenders.map((tender) => ({
     params: { slug: tender.slug },
-    props: { tender },
+    props: {
+      tender,
+      relatedTenders: getRelatedTenders(tender, tenders, 5),
+    },
   }));
 }
 
-const { tender } = Astro.props;
+const { tender, relatedTenders } = Astro.props;
 const budgetText = formatBudget(tender.budget);
 const isGo = tender.verdict === 'STRONG_GO';
 const jsonLd = {
@@ -91,4 +101,18 @@ const jsonLd = {
       </a>
     </div>
   </article>
+
+  {relatedTenders.length > 0 && (
+    <section aria-label="Related open tenders" style="margin-top: 44px;">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px;">
+        <h2 style="margin: 0;">More open tenders like this</h2>
+        <a style="font-size: var(--text-sm);" href={withBase(`/region/${tender.region.toLowerCase()}/`)}>
+          Browse all {tender.region} tenders
+        </a>
+      </div>
+      <div class="ledger">
+        {relatedTenders.map((r) => <TenderCard tender={r} />)}
+      </div>
+    </section>
+  )}
 </Layout>
