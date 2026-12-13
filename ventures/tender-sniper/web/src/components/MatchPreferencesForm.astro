@@ -12,7 +12,9 @@ const CAPABILITIES = [
 
 const BUDGET_OPTIONS = ['Any', '$50k+', '$100k+', '$250k+', '$500k+'];
 const LEAD_TIME_OPTIONS = ['Any', '7+ days', '14+ days', '30+ days'];
-const signupEndpoint = import.meta.env.PUBLIC_SIGNUP_ENDPOINT || '';
+const signupEndpoint = import.meta.env.PUBLIC_API_BASE
+  ? `${import.meta.env.PUBLIC_API_BASE.replace(/\/$/, '')}/api/trial-signup`
+  : 'https://api.openittenders.com/api/trial-signup';
 ---
 <div id="subscribe" class="pref-wrap">
   <form
@@ -334,7 +336,8 @@ const signupEndpoint = import.meta.env.PUBLIC_SIGNUP_ENDPOINT || '';
       try {
         const res = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
 

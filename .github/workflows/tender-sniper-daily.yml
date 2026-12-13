@@ -98,11 +98,36 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Verify MCP server against fresh v1 JSON DB
-        working-directory: ventures/tender-sniper/mcp
+      - name: Verify MCP server & Worker API unit tests
         run: |
-          npm ci
-          npm test
+          (cd ventures/tender-sniper/mcp && npm ci && npm test)
+          node --test ventures/tender-sniper/worker/tests/worker.test.mjs
+
+      - name: Dispatch daily matched tender digests via Maria (Resend)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+        run: |
+          if [ -n "$INTERNAL_DIGEST_SECRET" ]; then
+            python3 - <<'PY'
+            import json, os, urllib.request
+            tenders = json.load(open("ventures/tender-sniper/output/data/v1/active.json"))
+            payload = json.dumps({"tenders": tenders}).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.openittenders.com/api/internal/send-digests",
+                data=payload,
+                headers={
+                    "Authorization": f"Bearer {os.environ['INTERNAL_DIGEST_SECRET']}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                print("Daily digest dispatch:", resp.read().decode("utf-8"))
+            PY
+          else
+            echo "Skipping daily digest dispatch (INTERNAL_DIGEST_SECRET not set)"
+          fi
 
       - name: Build & deploy production site to Cloudflare Pages (openittenders.com)
         working-directory: ventures/tender-sniper/web
