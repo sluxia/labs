@@ -1,15 +1,19 @@
 """Official public procurement API connectors for Tender Sniper.
 
-Uses only Python standard library HTTP/JSON clients against official open government APIs:
-- EU TED Search API v3 (keyless)
+Uses only Python standard library HTTP/JSON/CSV clients against official open government APIs:
+- EU TED Search API v3 (keyless; Phase 1 English-only & Ireland filter)
 - UK Find a Tender Service (FTS) OCDS API v1.0 (keyless)
 - UK Contracts Finder OCDS API (keyless)
-- US SAM.gov Opportunities API v2 (optional; requires SAM_API_KEY)
+- Australia AusTender OCDS API (keyless)
+- Canada CanadaBuys Open Tender CSV feed (keyless)
+- US SAM.gov Opportunities API v2 (optional; disabled in Phase 1 default runs)
 """
 
 from __future__ import annotations
 
+import csv
 import datetime
+import io
 import json
 import os
 import re
@@ -18,13 +22,18 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Iterator
 
 USER_AGENT = "SluxiaTenderSniper/0.1 (+https://github.com/sluxia/labs)"
 UK_FTS_API_BASE = "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages"
 UK_FTS_KEEP_TAGS = frozenset({"tender", "tenderUpdate", "tenderAmendment"})
 UK_FTS_DROP_TAGS = frozenset({"tenderCancellation"})
+AU_AUSTENDER_API_BASE = "https://api.tenders.gov.au/ocds/findByDates/atmPublished"
+CA_CANADABUYS_CSV_URL = "https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv"
 CPV_CHECK_DIGIT_RE = re.compile(r"^(\d{8})-\d$")
+ENGLISH_LANG_CODES = frozenset({"eng", "en"})
+IRELAND_COUNTRY_CODES = frozenset({"IRL", "IE"})
+INACTIVE_TENDER_STATUSES = frozenset({"cancelled", "unsuccessful", "withdrawn", "complete", "closed", "expired", "awarded"})
 
 IT_KEYWORDS = (
     "software",
@@ -118,10 +127,96 @@ def _parse_float(raw: Any) -> float | None:
     if isinstance(raw, list):
         nums = [n for n in (_parse_float(x) for x in raw) if n is not None]
         return max(nums) if nums else None
+    if isinstance(raw, str):
+        cleaned = raw.strip().replace(",", "")
+        for prefix in ("AUD", "CAD", "EUR", "GBP", "USD", "$", "€", "£"):
+            if cleaned.upper().startswith(prefix):
+                cleaned = cleaned[len(prefix) :].strip()
+        if not cleaned:
+            return None
+        raw = cleaned
     try:
         return float(raw)
     except (TypeError, ValueError):
         return None
+
+
+def _is_expired_deadline(deadline: str | None, ref_today: datetime.date) -> bool:
+    """Return True if deadline is a valid ISO date strictly before ref_today."""
+    if not deadline:
+        return False
+    try:
+        return datetime.date.fromisoformat(deadline) < ref_today
+    except ValueError:
+        return False
+
+
+def _extract_ocds_classifications(tender: dict[str, Any]) -> list[str]:
+    """Collect cleaned classification codes (CPV/UNSPSC) from an OCDS tender object."""
+    codes: set[str] = set()
+    cls_main = tender.get("classification") or {}
+    if isinstance(cls_main, dict):
+        cleaned = _clean_cpv_code(cls_main.get("id"))
+        if cleaned:
+            codes.add(cleaned)
+    for add_cls in tender.get("additionalClassifications") or []:
+        if isinstance(add_cls, dict):
+            cleaned = _clean_cpv_code(add_cls.get("id"))
+            if cleaned:
+                codes.add(cleaned)
+    for item in tender.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        cls_item = item.get("classification") or {}
+        if isinstance(cls_item, dict):
+            cleaned = _clean_cpv_code(cls_item.get("id"))
+            if cleaned:
+                codes.add(cleaned)
+        for add_cls in item.get("additionalClassifications") or []:
+            if isinstance(add_cls, dict):
+                cleaned = _clean_cpv_code(add_cls.get("id"))
+                if cleaned:
+                    codes.add(cleaned)
+    return sorted(codes)
+
+
+def _iter_decoded_lines(resp: Any) -> Iterator[str]:
+    """Stream UTF-8 lines from an HTTP response (stripping any leading BOM)."""
+    first = True
+    if hasattr(resp, "__iter__"):
+        for raw_line in resp:
+            text = raw_line.decode("utf-8", errors="replace") if isinstance(raw_line, bytes) else str(raw_line)
+            if first:
+                text = text.lstrip("\ufeff")
+                first = False
+            yield text
+        return
+    raw = resp.read()
+    text = raw.decode("utf-8-sig", errors="replace") if isinstance(raw, bytes) else str(raw).lstrip("\ufeff")
+    yield from io.StringIO(text)
+
+
+def _csv_first(row: dict[str, Any], keys: tuple[str, ...]) -> str:
+    """Return the first non-empty stripped value from row matching any key in keys."""
+    for key in keys:
+        val = row.get(key)
+        if val is not None:
+            text = str(val).strip()
+            if text:
+                return text
+    return ""
+
+
+def _split_codes(raw: str) -> list[str]:
+    """Split comma/semicolon/whitespace-separated taxonomy codes (UNSPSC/GSIN)."""
+    if not raw:
+        return []
+    out: list[str] = []
+    for token in re.split(r"[,;\s|]+", raw):
+        cleaned = token.strip().lstrip("*")
+        if cleaned:
+            out.append(cleaned)
+    return out
 
 
 def _truncate_words(text: str, max_len: int = 1200) -> str:
@@ -224,14 +319,38 @@ def _extract_fts_buyer_name(rel: dict[str, Any]) -> str:
     return "UK Public Buyer"
 
 
-def fetch_eu_ted(days_back: int = 14, limit: int = 25, timeout: int = 25) -> list[TenderNotice]:
-    """Fetch open EU IT/Software contract notices from official TED Search API v3."""
-    today = datetime.date.today()
-    since_str = (today - datetime.timedelta(days=days_back)).strftime("%Y%m%d")
+def _extract_ted_notice_languages(item: dict[str, Any]) -> set[str]:
+    """Extract normalized lowercase notice-level language codes if present in a TED item."""
+    langs: set[str] = set()
+    for field in ("notice-language", "official-language", "language"):
+        raw = item.get(field)
+        if isinstance(raw, list):
+            for val in raw:
+                if val:
+                    langs.add(str(val).strip().lower())
+        elif raw:
+            langs.add(str(raw).strip().lower())
+    return langs
+
+
+def fetch_eu_ted(
+    days_back: int = 14,
+    limit: int = 25,
+    timeout: int = 25,
+    today: datetime.date | None = None,
+) -> list[TenderNotice]:
+    """Fetch open English-language EU & Ireland IT/Software notices from official TED Search API v3.
+
+    Phase 1 lock: keeps only notices with an English title/notice language (eng/en)
+    or Ireland (IE/IRL) notices with English text; skips non-English-only notices.
+    """
+    ref_today = today or datetime.date.today()
+    since_str = (ref_today - datetime.timedelta(days=days_back)).strftime("%Y%m%d")
     query = (
         f"(classification-cpv=72000000 OR classification-cpv=48000000) "
         f"AND publication-date>={since_str} AND notice-type=cn-standard"
     )
+    fetch_limit = min(max(limit * 4, 50), 100)
     payload = {
         "query": query,
         "fields": [
@@ -246,7 +365,7 @@ def fetch_eu_ted(days_back: int = 14, limit: int = 25, timeout: int = 25) -> lis
             "classification-cpv",
             "description-glo",
         ],
-        "limit": limit,
+        "limit": fetch_limit,
         "scope": "ACTIVE",
     }
     req = urllib.request.Request(
@@ -267,15 +386,37 @@ def fetch_eu_ted(days_back: int = 14, limit: int = 25, timeout: int = 25) -> lis
         pub_num = str(item.get("publication-number") or "").strip()
         if not pub_num:
             continue
-        title, title_lang = _pick_multilang(item.get("notice-title"))
-        buyer, _ = _pick_multilang(item.get("buyer-name"))
-        desc, _ = _pick_multilang(item.get("description-glo"))
         countries = item.get("buyer-country") or []
         country = str(countries[0]) if isinstance(countries, list) and countries else str(countries or "EU")
+        country_upper = country.strip().upper()
+        is_ireland = country_upper in IRELAND_COUNTRY_CODES
+
+        title, title_lang = _pick_multilang(item.get("notice-title"))
+        title_lang_norm = title_lang.strip().lower()
+        notice_langs = _extract_ted_notice_languages(item)
+        has_english_title = title_lang_norm in ENGLISH_LANG_CODES
+        has_english_notice_lang = bool(notice_langs & ENGLISH_LANG_CODES)
+        is_ireland_english = is_ireland and bool(title) and (
+            has_english_title or has_english_notice_lang or title_lang_norm == "und"
+        )
+
+        # Phase 1 English-only enforcement: skip non-English-only notices
+        if not (has_english_title or (title_lang_norm == "und" and has_english_notice_lang) or is_ireland_english):
+            continue
+
+        deadline = _normalize_iso_date(item.get("deadline-receipt-tender-date-lot"))
+        if _is_expired_deadline(deadline, ref_today):
+            continue
+
+        buyer, _ = _pick_multilang(item.get("buyer-name"))
+        desc, desc_lang = _pick_multilang(item.get("description-glo"))
+        desc_lang_norm = desc_lang.strip().lower()
+        if desc_lang_norm not in ENGLISH_LANG_CODES and not (is_ireland and desc_lang_norm == "und"):
+            desc = ""
+
         cpvs_raw = item.get("classification-cpv") or []
         cpvs = sorted({str(c) for c in (cpvs_raw if isinstance(cpvs_raw, list) else [cpvs_raw]) if c})
-        pub_date = _normalize_iso_date(item.get("publication-date")) or today.isoformat()
-        deadline = _normalize_iso_date(item.get("deadline-receipt-tender-date-lot"))
+        pub_date = _normalize_iso_date(item.get("publication-date")) or ref_today.isoformat()
         est_val = _parse_float(item.get("estimated-value-glo"))
         cur_raw = item.get("estimated-value-cur-glo")
         currency = str(cur_raw[0]) if isinstance(cur_raw, list) and cur_raw else (str(cur_raw) if cur_raw else None)
@@ -285,18 +426,20 @@ def fetch_eu_ted(days_back: int = 14, limit: int = 25, timeout: int = 25) -> lis
                 source="EU_TED",
                 external_id=pub_num,
                 title=title or f"EU Tender {pub_num}",
-                buyer_name=buyer or "EU Public Buyer",
+                buyer_name=buyer or ("Irish Public Buyer" if is_ireland else "EU Public Buyer"),
                 country=country,
                 published_date=pub_date,
                 deadline_date=deadline,
                 estimated_value=est_val,
                 currency=currency or ("EUR" if est_val is not None else None),
                 cpv_codes=cpvs,
-                summary=(desc or title)[:1200],
+                summary=_truncate_words(desc or title, max_len=1200),
                 source_url=f"https://ted.europa.eu/en/notice/-/detail/{pub_num}",
-                raw_language=title_lang,
+                raw_language="eng",
             )
         )
+        if len(notices) >= limit:
+            break
     return notices
 
 
@@ -517,6 +660,264 @@ def fetch_uk_find_a_tender(
         )
         if len(notices) >= limit:
             break
+
+    return notices
+
+
+def _extract_austender_buyer_name(rel: dict[str, Any]) -> str:
+    buyer = (rel.get("buyer") or {}).get("name")
+    if buyer and str(buyer).strip():
+        return str(buyer).strip()
+    for party in rel.get("parties") or []:
+        if not isinstance(party, dict):
+            continue
+        roles = set(party.get("roles") or [])
+        if (roles & {"buyer", "procuringEntity"}) and party.get("name") and str(party["name"]).strip():
+            return str(party["name"]).strip()
+    return "Australian Government Agency"
+
+
+def _extract_austender_url(rel: dict[str, Any], tender: dict[str, Any], ocid: str) -> str:
+    fallback_doc_url: str | None = None
+    for doc in tender.get("documents") or []:
+        if not isinstance(doc, dict):
+            continue
+        raw_url = str(doc.get("url") or "").strip()
+        if not raw_url.startswith(("http://", "https://")):
+            continue
+        if "tenders.gov.au" in raw_url:
+            return raw_url
+        if fallback_doc_url is None:
+            fallback_doc_url = raw_url
+    if fallback_doc_url:
+        return fallback_doc_url
+    atm_id = str(tender.get("id") or rel.get("id") or ocid).strip()
+    return f"https://www.tenders.gov.au/Atm/Show/{urllib.parse.quote(atm_id)}"
+
+
+def fetch_au_austender(
+    days_back: int = 14,
+    limit: int = 25,
+    timeout: int = 25,
+    today: datetime.date | None = None,
+) -> list[TenderNotice]:
+    """Fetch open Australian Government IT/Software ATMs from the official AusTender OCDS API."""
+    ref_today = today or datetime.date.today()
+    start_iso = (ref_today - datetime.timedelta(days=days_back)).isoformat() + "T00:00:00Z"
+    end_iso = ref_today.isoformat() + "T23:59:59Z"
+    url = f"{AU_AUSTENDER_API_BASE}/{start_iso}/{end_iso}"
+    data = _fetch_json_with_retry(url, timeout=timeout)
+
+    notices: list[TenderNotice] = []
+    seen_ids: set[str] = set()
+    for rel in data.get("releases") or []:
+        if not isinstance(rel, dict):
+            continue
+        tender = rel.get("tender") or {}
+        ocid = str(rel.get("ocid") or tender.get("id") or rel.get("id") or "").strip()
+        if not ocid or ocid in seen_ids:
+            continue
+
+        tags = {str(t).strip() for t in (rel.get("tag") or []) if t}
+        if tags & UK_FTS_DROP_TAGS:
+            continue
+
+        status = str(tender.get("status") or "").strip().lower()
+        if status in INACTIVE_TENDER_STATUSES:
+            continue
+
+        deadline = _normalize_iso_date((tender.get("tenderPeriod") or {}).get("endDate"))
+        if _is_expired_deadline(deadline, ref_today):
+            continue
+
+        codes = _extract_ocds_classifications(tender)
+        title = str(tender.get("title") or "").strip()
+        desc = str(tender.get("description") or "").strip()
+        haystack = f"{title} {desc}"
+        is_it_unspsc = any(c.startswith(("43", "81")) for c in codes)
+        is_it_kw = bool(IT_KEYWORD_RE.search(haystack))
+        if not (is_it_unspsc or is_it_kw):
+            continue
+
+        buyer_name = _extract_austender_buyer_name(rel)
+        pub_date = (
+            _normalize_iso_date(rel.get("date"))
+            or _normalize_iso_date((tender.get("tenderPeriod") or {}).get("startDate"))
+            or ref_today.isoformat()
+        )
+        val_obj = tender.get("value") or tender.get("minValue") or {}
+        est_val = _parse_float(val_obj.get("amount"))
+        currency = str(val_obj.get("currency") or "AUD").upper() if est_val is not None else None
+        source_url = _extract_austender_url(rel, tender, ocid)
+
+        seen_ids.add(ocid)
+        notices.append(
+            TenderNotice(
+                source="AU_AUSTENDER",
+                external_id=ocid,
+                title=title or f"AusTender {ocid}",
+                buyer_name=buyer_name,
+                country="AUS",
+                published_date=pub_date,
+                deadline_date=deadline,
+                estimated_value=est_val,
+                currency=currency,
+                cpv_codes=codes,
+                summary=_truncate_words(desc or title, max_len=1200),
+                source_url=source_url,
+                raw_language="eng",
+            )
+        )
+        if len(notices) >= limit:
+            break
+
+    return notices
+
+
+def fetch_ca_canadabuys(
+    days_back: int = 14,
+    limit: int = 25,
+    timeout: int = 30,
+    today: datetime.date | None = None,
+) -> list[TenderNotice]:
+    """Fetch open English Canadian IT/Software tenders from the official CanadaBuys open CSV feed."""
+    ref_today = today or datetime.date.today()
+    min_pub_date = ref_today - datetime.timedelta(days=days_back)
+    req = urllib.request.Request(
+        CA_CANADABUYS_CSV_URL,
+        headers={"Accept": "text/csv, */*;q=0.8", "User-Agent": USER_AGENT},
+    )
+
+    notices: list[TenderNotice] = []
+    seen_ids: set[str] = set()
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        reader = csv.DictReader(_iter_decoded_lines(resp))
+        for row in reader:
+            if not isinstance(row, dict):
+                continue
+            ext_id = _csv_first(
+                row,
+                (
+                    "referenceNumber-numeroReference",
+                    "solicitationNumber-numeroSollicitation",
+                    "referenceNumber",
+                    "id",
+                ),
+            )
+            if not ext_id or ext_id in seen_ids:
+                continue
+
+            title = _csv_first(row, ("title-titre-eng", "title-eng", "title"))
+            if not title:
+                continue
+
+            status = _csv_first(
+                row,
+                ("tenderStatus-statutAppelOffres-eng", "tenderStatus-eng", "status"),
+            ).lower()
+            if status and status in INACTIVE_TENDER_STATUSES:
+                continue
+
+            deadline = _normalize_iso_date(
+                _csv_first(
+                    row,
+                    (
+                        "tenderClosingDate-appelOffresDateCloture",
+                        "closingDate",
+                        "deadline",
+                    ),
+                )
+            )
+            if _is_expired_deadline(deadline, ref_today):
+                continue
+
+            pub_date = _normalize_iso_date(
+                _csv_first(
+                    row,
+                    ("publicationDate-datePublication", "publishedDate", "publicationDate"),
+                )
+            )
+            if pub_date:
+                try:
+                    if datetime.date.fromisoformat(pub_date) < min_pub_date:
+                        continue
+                except ValueError:
+                    pass
+            else:
+                pub_date = ref_today.isoformat()
+
+            desc = _csv_first(
+                row,
+                (
+                    "tenderDescription-descriptionAppelOffres-eng",
+                    "description-eng",
+                    "description",
+                ),
+            )
+            unspsc_codes = _split_codes(_csv_first(row, ("unspsc", "unspsc-code", "UNSPSC")))
+            gsin_codes = _split_codes(_csv_first(row, ("gsin-nibs", "gsin", "GSIN")))
+            all_codes = sorted(set(unspsc_codes + gsin_codes))
+
+            haystack = f"{title} {desc}"
+            is_it_unspsc = any(c.startswith(("43", "81")) for c in unspsc_codes)
+            is_it_gsin = any(c.upper().startswith(("D3", "N70")) for c in gsin_codes)
+            is_it_kw = bool(IT_KEYWORD_RE.search(haystack))
+            if not (is_it_unspsc or is_it_gsin or is_it_kw):
+                continue
+
+            buyer_name = (
+                _csv_first(
+                    row,
+                    (
+                        "procurementEntityName-nomEntiteAchats-eng",
+                        "contractingEntityName-nomEntitContractante-eng",
+                        "buyerName-eng",
+                        "buyer",
+                    ),
+                )
+                or "Government of Canada"
+            )
+            est_val = _parse_float(
+                _csv_first(
+                    row,
+                    (
+                        "estimatedValue-valeurEstimee",
+                        "contractValue-valeurContrat",
+                        "estimatedValue",
+                        "value",
+                    ),
+                )
+            )
+            currency = (
+                (_csv_first(row, ("currency-devise", "currency")).upper() or "CAD")
+                if est_val is not None
+                else None
+            )
+            source_url = (
+                _csv_first(row, ("noticeURL-URLavis-eng", "noticeURL-eng", "url"))
+                or f"https://canadabuys.canada.ca/en/tender-opportunities/tender-notice/{urllib.parse.quote(ext_id)}"
+            )
+
+            seen_ids.add(ext_id)
+            notices.append(
+                TenderNotice(
+                    source="CA_CANADABUYS",
+                    external_id=ext_id,
+                    title=title,
+                    buyer_name=buyer_name,
+                    country="CAN",
+                    published_date=pub_date,
+                    deadline_date=deadline,
+                    estimated_value=est_val,
+                    currency=currency,
+                    cpv_codes=all_codes,
+                    summary=_truncate_words(desc or title, max_len=1200),
+                    source_url=source_url,
+                    raw_language="eng",
+                )
+            )
+            if len(notices) >= limit:
+                break
 
     return notices
 

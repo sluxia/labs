@@ -1,9 +1,10 @@
 """Cross-source normalization layer for Tender Sniper (Unified Schema v1).
 
-Normalizes heterogeneous official procurement feeds (EU TED, UK Contracts Finder,
-UK Find a Tender Service, US SAM.gov) into one canonical structure with ISO-3166 alpha-2 countries,
-ISO-639-1 languages, EUR-converted budget bands, unified IT categories,
-clean plain text, deterministic SEO slugs, and SHA-256 content hashes.
+Normalizes heterogeneous official procurement feeds (EU TED English/Ireland,
+UK Contracts Finder, UK Find a Tender Service, Australia AusTender, Canada CanadaBuys)
+into one canonical structure with ISO-3166 alpha-2 countries, ISO-639-1 languages,
+EUR-converted budget bands, unified IT categories, clean plain text,
+deterministic SEO slugs, and SHA-256 content hashes.
 """
 
 from __future__ import annotations
@@ -35,6 +36,8 @@ FX_TO_EUR: dict[str, float] = {
     "HUF": 0.0025,
     "RON": 0.20,
     "BGN": 0.51,
+    "AUD": 0.61,
+    "CAD": 0.68,
 }
 
 # ISO-3166 alpha-3 -> (alpha-2, English name, region)
@@ -70,6 +73,8 @@ COUNTRY_MAP: dict[str, tuple[str, str, str]] = {
     "CHE": ("CH", "Switzerland", "EU"),
     "ISL": ("IS", "Iceland", "EU"),
     "GBR": ("GB", "United Kingdom", "UK"),
+    "AUS": ("AU", "Australia", "AU"),
+    "CAN": ("CA", "Canada", "CA"),
     "USA": ("US", "United States", "US"),
 }
 
@@ -109,6 +114,8 @@ SOURCE_MAP: dict[str, str] = {
     "EU_TED": "eu_ted",
     "UK_CF": "uk_cf",
     "UK_FTS": "uk_fts",
+    "AU_AUSTENDER": "au_austender",
+    "CA_CANADABUYS": "ca_canadabuys",
     "US_SAM": "us_sam",
 }
 
