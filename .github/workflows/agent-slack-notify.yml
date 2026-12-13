@@ -1,0 +1,148 @@
+name: Sluxia Agent Ops Slack Notifications
+
+on:
+  pull_request:
+    types: [opened, reopened, closed]
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Target channel key"
+        required: true
+        default: "ops"
+        type: choice
+        options:
+          - ops
+          - tasks
+          - reviews
+          - founder-gates
+      message:
+        description: "Slack message text"
+        required: true
+        type: string
+      username:
+        description: "Optional display username (e.g. mgr-reviewer, agent-uk-feed)"
+        required: false
+        default: "Sluxia Agent Ops"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post notification to Slack
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CH_TASKS: ${{ secrets.SLACK_CH_TASKS }}
+          SLACK_CH_REVIEWS: ${{ secrets.SLACK_CH_REVIEWS }}
+          SLACK_CH_OPS: ${{ secrets.SLACK_CH_OPS }}
+          SLACK_CH_FOUNDER_GATES: ${{ secrets.SLACK_CH_FOUNDER_GATES }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+          ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+          INPUT_CHANNEL: ${{ github.event.inputs.channel }}
+          INPUT_MESSAGE: ${{ github.event.inputs.message }}
+          INPUT_USERNAME: ${{ github.event.inputs.username }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.request
+
+          token = os.environ.get("SLACK_BOT_TOKEN", "").strip()
+          if not token:
+              print("SLACK_BOT_TOKEN not set; skipping Slack notification.")
+              sys.exit(0)
+
+          channels = {
+              "tasks": os.environ.get("SLACK_CH_TASKS", "").strip(),
+              "reviews": os.environ.get("SLACK_CH_REVIEWS", "").strip(),
+              "ops": os.environ.get("SLACK_CH_OPS", "").strip(),
+              "founder-gates": os.environ.get("SLACK_CH_FOUNDER_GATES", "").strip(),
+          }
+
+          event = os.environ.get("EVENT_NAME", "")
+          action = os.environ.get("EVENT_ACTION", "")
+          target_key = None
+          text = None
+          username = "Sluxia Agent Ops"
+
+          if event == "workflow_dispatch":
+              target_key = os.environ.get("INPUT_CHANNEL", "ops")
+              text = os.environ.get("INPUT_MESSAGE", "").strip()
+              username = os.environ.get("INPUT_USERNAME", "Sluxia Agent Ops").strip() or "Sluxia Agent Ops"
+          elif event == "pull_request":
+              pr_num = os.environ.get("PR_NUMBER", "")
+              pr_title = os.environ.get("PR_TITLE", "")
+              pr_url = os.environ.get("PR_URL", "")
+              pr_branch = os.environ.get("PR_BRANCH", "")
+              pr_merged = os.environ.get("PR_MERGED", "").lower() == "true"
+              if action in {"opened", "reopened"}:
+                  target_key = "reviews"
+                  username = "agent-pr-submit"
+                  text = f"🔎 *PR #{pr_num}* ready for `@mgr-reviewer`: *{pr_title}*\nBranch: `{pr_branch}`\n{pr_url}"
+              elif action == "closed" and pr_merged:
+                  target_key = "ops"
+                  username = "mgr-reviewer"
+                  text = f"✅ *PR #{pr_num} merged to `main`*: *{pr_title}*\n{pr_url}"
+          elif event == "issues":
+              num = os.environ.get("ISSUE_NUMBER", "")
+              title = os.environ.get("ISSUE_TITLE", "")
+              url = os.environ.get("ISSUE_URL", "")
+              labels = os.environ.get("ISSUE_LABELS", "").lower()
+              upper_title = title.upper()
+              is_gate = (
+                  "[PAYMENT]" in upper_title
+                  or "[RECRUITMENT]" in upper_title
+                  or "payment" in labels
+                  or "recruitment" in labels
+                  or "founder-gate" in labels
+              )
+              if is_gate:
+                  target_key = "founder-gates"
+                  username = "mgr-reviewer"
+                  text = f"🚨 *FOUNDER GATE — Issue #{num}*: *{title}*\n{url}"
+              elif action == "opened":
+                  target_key = "tasks"
+                  username = "Coordinator"
+                  text = f"📋 *New Task Issue #{num}*: *{title}*\n{url}"
+
+          if not target_key or not text:
+              print(f"No Slack notification needed for event={event} action={action}.")
+              sys.exit(0)
+
+          channel_id = channels.get(target_key, "")
+          if not channel_id:
+              print(f"Channel ID missing for {target_key}; skipping.")
+              sys.exit(0)
+
+          payload = {"channel": channel_id, "text": text, "username": username}
+          req = urllib.request.Request(
+              "https://slack.com/api/chat.postMessage",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Content-Type": "application/json; charset=utf-8",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=15) as resp:
+              body = json.loads(resp.read().decode("utf-8"))
+              if not body.get("ok"):
+                  print(f"Slack API error: {body}", file=sys.stderr)
+                  sys.exit(1)
+              print(f"Posted to #{target_key} ({channel_id}) ts={body.get('ts')}")
+          PY
