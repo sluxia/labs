@@ -12,7 +12,7 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from sniper.briefs import export_briefs
+from sniper.briefs import MatchProfile, export_briefs
 from sniper.connectors import (
     fetch_au_austender,
     fetch_ca_canadabuys,
@@ -90,10 +90,16 @@ def main(argv: list[str] | None = None) -> int:
     run_p.add_argument("--limit", type=int, default=40)
     run_p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
 
-    briefs_p = sub.add_parser("briefs", help="Export backend-only 1-page Go/No-Go briefs from SQLite store")
+    briefs_p = sub.add_parser("briefs", help="Export backend-only preference-matched tender briefs from SQLite store")
     briefs_p.add_argument("--min-score", type=int, default=35)
     briefs_p.add_argument("--limit", type=int, default=20)
     briefs_p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
+    briefs_p.add_argument(
+        "--profile",
+        type=Path,
+        default=None,
+        help="Optional path to JSON MatchProfile file for preference evaluation",
+    )
 
     args = parser.parse_args(argv)
     if args.cmd == "run":
@@ -106,17 +112,23 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, indent=2))
         return 0
     if args.cmd == "briefs":
+        profile = None
+        if args.profile is not None:
+            raw_profile = json.loads(args.profile.read_text(encoding="utf-8"))
+            profile = MatchProfile.from_dict(raw_profile)
         briefs = export_briefs(
             db_path=args.db,
             out_dir=args.out_dir,
             min_score=args.min_score,
             limit=args.limit,
+            profile=profile,
         )
         print(
             json.dumps(
                 {
                     "briefs_exported": len(briefs),
                     "briefs_dir": str(args.out_dir / "briefs"),
+                    "profile_configured": bool(profile and profile.is_configured()),
                     "uids": [b["uid"] for b in briefs],
                 },
                 indent=2,
