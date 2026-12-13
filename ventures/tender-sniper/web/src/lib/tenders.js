@@ -33,6 +33,14 @@ export function formatCategoryLabel(slug) {
   return labels[slug] || slug;
 }
 
+export function countryFlag(code) {
+  if (!code || typeof code !== 'string') return '';
+  const clean = code.trim().toUpperCase();
+  if (clean === 'EU') return '🇪🇺';
+  if (!/^[A-Z]{2}$/.test(clean)) return '';
+  return String.fromCodePoint(...[...clean].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+}
+
 export function withBase(href) {
   const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
   const clean = href.startsWith('/') ? href : `/${href}`;

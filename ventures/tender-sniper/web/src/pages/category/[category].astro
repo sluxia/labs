@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
-import { formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
+import { countryFlag, formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../../lib/tenders.js';
 
 export function getStaticPaths() {
   const manifest = loadManifest();
@@ -23,28 +23,74 @@ export function getStaticPaths() {
 const { category, tenders, totalInCategory } = Astro.props;
 const manifest = loadManifest();
 const categories = Object.entries(manifest.counts_by_category || {});
+const regions = Object.entries(manifest.counts_by_region || {});
 const label = formatCategoryLabel(category);
 ---
 <Layout
   title={`${label} Public Tenders | Tender Sniper`}
   description={`Explore active ${label} government procurement contracts curated for software and AI agencies.`}
 >
-  <section style="margin-bottom: 24px;">
+  <section style="margin-bottom: 12px;">
     <h1>{label} public tenders</h1>
-    <p style="color: var(--ink-muted); margin-bottom: 14px;">
+    <p style="color: var(--ink-muted); margin-bottom: 18px;">
       {totalInCategory} active contracts tracked in {label}. Showing latest public highlights.
     </p>
-    <div class="tab-strip" role="navigation" aria-label="Filter by category">
-      <a href={withBase('/')}>All tenders</a>
-      {categories.map(([cat, count]) => (
-        <a href={withBase(`/category/${cat}/`)} aria-current={cat === category ? 'page' : undefined}>
-          {formatCategoryLabel(cat)} ({count})
-        </a>
-      ))}
+    <div class="filter-bar" role="search" aria-label="Filter category tenders">
+      <input
+        id="searchBox"
+        class="filter-search"
+        type="search"
+        placeholder={`Search ${label} buyer, country, or keyword...`}
+        aria-label="Search tenders"
+      />
+      <div class="filter-selects">
+        <select id="regionSelect" class="filter-select" aria-label="Filter by region">
+          <option value="ALL">All regions</option>
+          {regions.map(([reg, count]) => (
+            <option value={reg}>
+              {countryFlag(reg === 'uk' ? 'GB' : reg === 'us' ? 'US' : 'EU')} {reg.toUpperCase()} ({count})
+            </option>
+          ))}
+        </select>
+
+        <select
+          id="categoryNav"
+          class="filter-select"
+          aria-label="Switch category"
+          onchange="if (this.value) window.location.href = this.value"
+        >
+          <option value={withBase('/')}>All categories</option>
+          {categories.map(([cat, count]) => (
+            <option value={withBase(`/category/${cat}/`)} selected={cat === category}>
+              {formatCategoryLabel(cat)} ({count})
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   </section>
 
-  <section class="ledger">
+  <section id="ledgerList" class="ledger">
     {tenders.map((t) => <TenderCard tender={t} />)}
   </section>
+
+  <script is:inline>
+    (function () {
+      const searchBox = document.getElementById('searchBox');
+      const regionSelect = document.getElementById('regionSelect');
+      const rows = Array.from(document.querySelectorAll('#ledgerList .ledger-row'));
+      function applyFilters() {
+        const q = (searchBox?.value || '').trim().toLowerCase();
+        const reg = regionSelect?.value || 'ALL';
+        rows.forEach((row) => {
+          const rRegion = row.getAttribute('data-region') || '';
+          const rSearch = row.getAttribute('data-search') || '';
+          const show = (reg === 'ALL' || rRegion === reg) && (!q || rSearch.includes(q));
+          row.style.display = show ? '' : 'none';
+        });
+      }
+      searchBox?.addEventListener('input', applyFilters);
+      regionSelect?.addEventListener('change', applyFilters);
+    })();
+  </script>
 </Layout>
