@@ -27,17 +27,23 @@ const label = region.toUpperCase();
 >
   <section style="margin-bottom: 12px;">
     <h1>{countryFlag(region === 'uk' ? 'GB' : region === 'us' ? 'US' : 'EU')} {label} open public IT tenders</h1>
-    <p style="color: var(--ink-muted); margin-bottom: 18px;">
+    <p class="hero-subtitle">
       {totalInRegion} active contracts tracked in {label}. Subscribe for daily filtered alerts and full Go/No-Go briefs.
     </p>
     <div class="filter-bar" role="search" aria-label="Filter region tenders">
-      <input
-        id="searchBox"
-        class="filter-search"
-        type="search"
-        placeholder={`Search ${label} buyer, country, or keyword...`}
-        aria-label="Search tenders"
-      />
+      <div class="search-field">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input
+          id="searchBox"
+          class="filter-search"
+          type="search"
+          placeholder={`Search ${label} buyer, country, or keyword...`}
+          aria-label="Search tenders"
+        />
+      </div>
       <div class="filter-selects">
         <select
           id="regionNav"
@@ -70,6 +76,9 @@ const label = region.toUpperCase();
   ) : (
     <section id="ledgerList" class="ledger">
       {tenders.map((t) => <TenderCard tender={t} />)}
+      <div id="emptyState" class="sheet" style="display: none; margin-top: 20px; color: var(--ink-muted);">
+        No {label} tenders match those filters. Try clearing your search or choosing another category.
+      </div>
     </section>
   )}
 
@@ -78,15 +87,19 @@ const label = region.toUpperCase();
       const searchBox = document.getElementById('searchBox');
       const categorySelect = document.getElementById('categorySelect');
       const rows = Array.from(document.querySelectorAll('#ledgerList .ledger-row'));
+      const emptyState = document.getElementById('emptyState');
       function applyFilters() {
         const q = (searchBox?.value || '').trim().toLowerCase();
         const cat = categorySelect?.value || 'ALL';
+        let visible = 0;
         rows.forEach((row) => {
           const rCats = (row.getAttribute('data-categories') || '').split(',').filter(Boolean);
           const rSearch = row.getAttribute('data-search') || '';
           const show = (cat === 'ALL' || rCats.includes(cat)) && (!q || rSearch.includes(q));
           row.style.display = show ? '' : 'none';
+          if (show) visible += 1;
         });
+        if (emptyState) emptyState.style.display = visible === 0 ? '' : 'none';
       }
       searchBox?.addEventListener('input', applyFilters);
       categorySelect?.addEventListener('change', applyFilters);

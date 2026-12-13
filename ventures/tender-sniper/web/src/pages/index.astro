@@ -25,18 +25,24 @@ const countries = [...countryMap.values()].sort((a, b) => b.count - a.count || a
 >
   <section style="margin-bottom: 12px;">
     <h1>Open EU &amp; UK public IT tenders, curated daily</h1>
-    <p id="resultSummary" style="color: var(--ink-muted); margin-bottom: 18px;">
-      Showing {publicPreview.length} featured contracts out of {manifest.total_active} active software, cloud, and AI opportunities indexed on <span style="white-space: nowrap;">{manifest.generated_at.slice(0, 10)}</span>.
+    <p class="hero-subtitle">
+      Daily public-sector software, cloud, and AI contracts with verified deadlines, budgets, and direct official links.
     </p>
 
     <div class="filter-bar" role="search" aria-label="Filter open tenders">
-      <input
-        id="searchBox"
-        class="filter-search"
-        type="search"
-        placeholder="Search buyer, country, or keyword..."
-        aria-label="Search tenders"
-      />
+      <div class="search-field">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input
+          id="searchBox"
+          class="filter-search"
+          type="search"
+          placeholder="Search buyer, country, or keyword..."
+          aria-label="Search tenders"
+        />
+      </div>
       <div class="filter-selects">
         <select id="countrySelect" class="filter-select" aria-label="Filter by country or region">
           <option value="ALL">All countries ({publicPreview.length})</option>
@@ -64,12 +70,47 @@ const countries = [...countryMap.values()].sort((a, b) => b.count - a.count || a
         </select>
       </div>
     </div>
+
+    <div id="resultSummary" class="ledger-bar" aria-live="polite">
+      <div class="ledger-bar-left">
+        <span id="visibleCount" class="ledger-count">{publicPreview.length} featured tenders</span>
+        <button id="resetFilters" class="filter-reset" type="button" style="display: none;">Reset filters</button>
+      </div>
+      <span>Updated {manifest.generated_at.slice(0, 10)} · {manifest.total_active} active in index</span>
+    </div>
   </section>
 
   <section id="ledgerList" aria-label="Featured open tenders" class="ledger" style="margin-bottom: 48px;">
     {publicPreview.map((t) => <TenderCard tender={t} />)}
     <div id="emptyState" class="sheet" style="display: none; margin-top: 20px; color: var(--ink-muted);">
       No featured tenders match those filters. Try clearing your search or selecting another country or category.
+    </div>
+  </section>
+
+  <section id="how-it-works" class="how-section" aria-label="How Tender Sniper works">
+    <h2>How it works</h2>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">01</div>
+        <h3 class="step-title">Daily official portal scans</h3>
+        <p class="step-desc">
+          We monitor official government procurement portals every morning and filter for software, cloud, data, and AI contracts across covered countries.
+        </p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">02</div>
+        <h3 class="step-title">Plain-English Go/No-Go briefs</h3>
+        <p class="step-desc">
+          Each qualifying tender is translated and structured with buyer details, budget estimates in original currency and EUR, submission deadlines, and eligibility notes.
+        </p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">03</div>
+        <h3 class="step-title">Alerts and private MCP</h3>
+        <p class="step-desc">
+          Subscribers receive custom-filtered alerts by email or webhook and query the full live feed inside Claude Code, Cursor, or Codex.
+        </p>
+      </div>
     </div>
   </section>
 
@@ -93,11 +134,15 @@ const countries = [...countryMap.values()].sort((a, b) => b.count - a.count || a
       const categorySelect = document.getElementById('categorySelect');
       const rows = Array.from(document.querySelectorAll('#ledgerList .ledger-row'));
       const emptyState = document.getElementById('emptyState');
+      const visibleCount = document.getElementById('visibleCount');
+      const resetFilters = document.getElementById('resetFilters');
+      const totalFeatured = rows.length;
 
       function applyFilters() {
         const q = (searchBox?.value || '').trim().toLowerCase();
         const loc = countrySelect?.value || 'ALL';
         const cat = categorySelect?.value || 'ALL';
+        const isFiltered = Boolean(q) || loc !== 'ALL' || cat !== 'ALL';
         let visible = 0;
 
         rows.forEach((row) => {
@@ -118,12 +163,54 @@ const countries = [...countryMap.values()].sort((a, b) => b.count - a.count || a
           if (show) visible += 1;
         });
 
+        if (visibleCount) {
+          visibleCount.textContent = isFiltered
+            ? `${visible} of ${totalFeatured} featured ${visible === 1 ? 'tender' : 'tenders'}`
+            : `${totalFeatured} featured tenders`;
+        }
+        if (resetFilters) resetFilters.style.display = isFiltered ? '' : 'none';
         if (emptyState) emptyState.style.display = visible === 0 ? '' : 'none';
       }
 
       searchBox?.addEventListener('input', applyFilters);
       countrySelect?.addEventListener('change', applyFilters);
       categorySelect?.addEventListener('change', applyFilters);
+      resetFilters?.addEventListener('click', function () {
+        if (searchBox) searchBox.value = '';
+        if (countrySelect) countrySelect.value = 'ALL';
+        if (categorySelect) categorySelect.value = 'ALL';
+        if (window.location.search) {
+          window.history.replaceState({}, '', window.location.pathname);
+        }
+        applyFilters();
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const qParam = params.get('q');
+      const regionParam = params.get('region');
+      const countryParam = params.get('country');
+      const categoryParam = params.get('category');
+
+      if (qParam && searchBox) searchBox.value = qParam;
+      if (countryParam && countrySelect) {
+        const val = `country:${countryParam.toUpperCase()}`;
+        if (Array.from(countrySelect.options).some((o) => o.value === val)) {
+          countrySelect.value = val;
+        }
+      } else if (regionParam && countrySelect) {
+        const val = `region:${regionParam.toLowerCase()}`;
+        if (Array.from(countrySelect.options).some((o) => o.value === val)) {
+          countrySelect.value = val;
+        }
+      }
+      if (categoryParam && categorySelect) {
+        if (Array.from(categorySelect.options).some((o) => o.value === categoryParam)) {
+          categorySelect.value = categoryParam;
+        }
+      }
+      if (qParam || regionParam || countryParam || categoryParam) {
+        applyFilters();
+      }
     })();
   </script>
 </Layout>

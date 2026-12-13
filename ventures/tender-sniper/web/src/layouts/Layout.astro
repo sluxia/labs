@@ -1,11 +1,42 @@
 ---
-import { withBase } from '../lib/tenders.js';
+import { formatCategoryLabel, loadActiveTenders, loadManifest, withBase } from '../lib/tenders.js';
 
 const {
   title = 'Tender Sniper: Open EU & UK Public IT Tenders',
   description = 'Curated daily index of open European and UK public-sector software, cloud, and AI tenders for agencies.',
   jsonLd = null,
 } = Astro.props;
+
+const manifest = loadManifest();
+const activeTenders = loadActiveTenders();
+const footerRegions = Object.entries(manifest.counts_by_region || {});
+const footerCategories = Object.entries(manifest.counts_by_category || {}).slice(0, 6);
+
+const countryCountMap = new Map();
+const comboCountMap = new Map();
+for (const t of activeTenders) {
+  const code = (t.country_code || '').toUpperCase();
+  const name = t.country_name || code;
+  if (code) {
+    const cur = countryCountMap.get(code) || { code, name, count: 0 };
+    cur.count += 1;
+    countryCountMap.set(code, cur);
+  }
+  const reg = (t.region || '').toLowerCase();
+  for (const cat of t.taxonomy?.categories || []) {
+    if (!reg || !cat) continue;
+    const key = `${reg}::${cat}`;
+    const cur = comboCountMap.get(key) || { reg, cat, count: 0 };
+    cur.count += 1;
+    comboCountMap.set(key, cur);
+  }
+}
+const footerCountries = [...countryCountMap.values()]
+  .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  .slice(0, 6);
+const footerCombos = [...comboCountMap.values()]
+  .sort((a, b) => b.count - a.count || a.reg.localeCompare(b.reg))
+  .slice(0, 6);
 ---
 <!doctype html>
 <html lang="en" data-theme="dark">
@@ -35,10 +66,12 @@ const {
     <style is:global>
       :root,
       [data-theme="dark"] {
+        color-scheme: dark;
         --bg: #0b0f17;
         --surface: #121826;
         --surface-muted: #1a2234;
         --border: #243047;
+        --border-hover: #3b4b6b;
         --border-strong: #e5e7eb;
         --ink: #f3f4f6;
         --ink-muted: #9ca3af;
@@ -49,6 +82,8 @@ const {
         --active-ink: #0b0f17;
         --status-go: #4ade80;
         --status-review: #fbbf24;
+        --focus-ring: rgba(56, 189, 248, 0.28);
+        --chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
         --font-serif: 'Newsreader', Georgia, serif;
         --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
         --text-heading: 1.25rem;
@@ -57,10 +92,12 @@ const {
       }
 
       [data-theme="light"] {
+        color-scheme: light;
         --bg: #f6f5f1;
         --surface: #ffffff;
         --surface-muted: #eceae2;
         --border: #d6d3c9;
+        --border-hover: #b6b1a3;
         --border-strong: #111827;
         --ink: #111827;
         --ink-muted: #4b5563;
@@ -71,10 +108,15 @@ const {
         --active-ink: #ffffff;
         --status-go: #15803d;
         --status-review: #b45309;
+        --focus-ring: rgba(11, 79, 108, 0.22);
+        --chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
       }
 
       * { box-sizing: border-box; }
-      html { scroll-behavior: smooth; }
+      html {
+        scroll-behavior: smooth;
+        overflow-x: clip;
+      }
       body {
         margin: 0;
         background: var(--bg);
@@ -83,7 +125,7 @@ const {
         font-size: var(--text-body);
         font-variant-numeric: tabular-nums;
         line-height: 1.6;
-        overflow-x: hidden;
+        overflow-x: clip;
         -webkit-font-smoothing: antialiased;
         transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
       }
@@ -148,19 +190,39 @@ const {
       }
 
       .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 36px;
         background: var(--surface);
         color: var(--ink);
         border: 1px solid var(--border);
         border-radius: 6px;
-        padding: 7px 12px;
+        padding: 0 12px;
         font: inherit;
         font-size: var(--text-sm);
         font-weight: 500;
+        line-height: 1;
         cursor: pointer;
         white-space: nowrap;
         transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .icon-btn:hover { background: var(--surface-muted); }
+      .icon-btn:hover {
+        background: var(--surface-muted);
+        border-color: var(--border-hover);
+      }
+      .icon-btn:focus-visible,
+      .cta-primary:focus-visible,
+      .btn-primary:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px var(--focus-ring);
+      }
+      .icon-btn svg {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+      }
 
       .menu-toggle { display: none; }
 
@@ -184,21 +246,31 @@ const {
       .mobile-drawer a.cta-primary {
         text-align: center;
         margin-top: 4px;
-        padding: 10px 16px;
+        height: 40px;
+        padding: 0 16px;
       }
 
       .cta-primary,
       .nav-desktop a.cta-primary,
       .mobile-drawer a.cta-primary,
       .btn-primary {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 36px;
         background: var(--accent);
         color: var(--accent-ink);
         font-size: var(--text-sm);
         font-weight: 600;
-        padding: 9px 16px;
+        line-height: 1;
+        padding: 0 15px;
         border-radius: 6px;
         transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .btn-primary {
+        height: 40px;
+        padding: 0 18px;
       }
       .cta-primary:hover,
       .nav-desktop a.cta-primary:hover,
@@ -232,6 +304,11 @@ const {
         color: var(--ink);
       }
       p { margin: 0 0 14px; max-width: 65ch; overflow-wrap: anywhere; }
+      .hero-subtitle {
+        max-width: 78ch;
+        color: var(--ink-muted);
+        margin-bottom: 18px;
+      }
 
       .filter-bar {
         display: flex;
@@ -240,21 +317,40 @@ const {
         gap: 12px;
         margin: 22px 0 28px;
       }
-      .filter-search {
+      .search-field {
+        position: relative;
         flex: 1 1 320px;
         min-width: 0;
+        display: flex;
+        align-items: center;
+      }
+      .search-icon {
+        position: absolute;
+        left: 13px;
+        width: 16px;
+        height: 16px;
+        color: var(--ink-muted);
+        pointer-events: none;
+      }
+      .filter-search {
+        width: 100%;
+        height: 42px;
         background: var(--surface);
         color: var(--ink);
         border: 1px solid var(--border);
         border-radius: 6px;
-        padding: 10px 14px;
+        padding: 0 14px 0 38px;
         font: inherit;
         font-size: var(--text-sm);
         outline: none;
-        transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
       .filter-search::placeholder { color: var(--ink-muted); }
-      .filter-search:focus { border-color: var(--accent); }
+      .filter-search:hover { border-color: var(--border-hover); }
+      .filter-search:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--focus-ring);
+      }
 
       .filter-selects {
         display: flex;
@@ -263,27 +359,93 @@ const {
         flex: 0 1 auto;
       }
       .filter-select {
-        background: var(--surface);
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        height: 42px;
+        background-color: var(--surface);
+        background-image: var(--chevron-svg);
+        background-repeat: no-repeat;
+        background-position: right 12px center;
+        background-size: 16px 16px;
         color: var(--ink);
         border: 1px solid var(--border);
         border-radius: 6px;
-        padding: 10px 32px 10px 12px;
+        padding: 0 38px 0 13px;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        white-space: nowrap;
         font: inherit;
         font-size: var(--text-sm);
         font-weight: 500;
+        line-height: 1.2;
         cursor: pointer;
         outline: none;
-        min-width: 170px;
-        transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+        min-width: 176px;
+        transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      .filter-select:focus { border-color: var(--accent); }
+      .filter-select:hover { border-color: var(--border-hover); }
+      .filter-select:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--focus-ring);
+      }
+
+      .inline-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .inline-link svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+        transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .inline-link:hover svg.arrow-right { transform: translateX(2px); }
+      .inline-link:hover svg.arrow-left { transform: translateX(-2px); }
+      .inline-link:hover svg.arrow-ext { transform: translate(1px, -1px); }
+
+      .ledger-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin: 0 0 10px;
+        font-size: var(--text-sm);
+        color: var(--ink-muted);
+      }
+      .ledger-bar-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .ledger-count {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .filter-reset {
+        background: none;
+        border: none;
+        padding: 0;
+        font: inherit;
+        font-size: var(--text-sm);
+        font-weight: 500;
+        color: var(--accent);
+        cursor: pointer;
+      }
+      .filter-reset:hover {
+        color: var(--accent-hover);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
 
       .ledger {
         border-top: 2px solid var(--border-strong);
       }
       .ledger-row {
         display: grid;
-        grid-template-columns: 112px minmax(0, 1fr) 190px;
+        grid-template-columns: 112px minmax(0, 1fr) 216px;
         gap: 20px;
         padding: 22px 0;
         border-bottom: 1px solid var(--border);
@@ -350,14 +512,99 @@ const {
         padding: 28px;
       }
 
+      .how-section {
+        margin-bottom: 32px;
+      }
+      .steps-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 16px;
+      }
+      .step-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 20px;
+      }
+      .step-num {
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        color: var(--accent);
+        margin-bottom: 8px;
+      }
+      .step-title {
+        font-family: var(--font-serif);
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: var(--ink);
+        margin: 0 0 8px;
+        line-height: 1.3;
+      }
+      .step-desc {
+        font-size: var(--text-sm);
+        color: var(--ink-muted);
+        margin: 0;
+        line-height: 1.55;
+      }
+
       footer {
         border-top: 1px solid var(--border);
-        padding: 28px 0 40px;
+        padding: 44px 0 40px;
         font-size: var(--text-sm);
         color: var(--ink-muted);
       }
+      .footer-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 28px 24px;
+        padding-bottom: 32px;
+        margin-bottom: 24px;
+        border-bottom: 1px solid var(--border);
+      }
+      .footer-heading {
+        font-family: var(--font-sans);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink);
+        margin: 0 0 12px;
+      }
+      .footer-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .footer-list a {
+        color: var(--ink-muted);
+        font-size: var(--text-sm);
+        line-height: 1.4;
+      }
+      .footer-list a:hover {
+        color: var(--ink);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .footer-base {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+      }
 
-      @media (max-width: 760px) {
+      @media (max-width: 720px) {
+        .footer-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 767px) {
         .wrap { padding: 0 18px; }
         .masthead-inner { padding: 14px 18px; }
         .wordmark { font-size: 1.35rem; }
@@ -365,10 +612,19 @@ const {
         .menu-toggle { display: inline-flex; align-items: center; }
         .mobile-drawer { padding: 14px 18px 20px; }
         main.wrap { padding: 36px 18px 64px; }
+        input, textarea, select { font-size: 16px; }
         .filter-bar { flex-direction: column; align-items: stretch; gap: 10px; }
-        .filter-search { flex: 1 1 auto; width: 100%; }
+        .search-field { flex: 1 1 auto; width: 100%; }
+        .filter-search { width: 100%; height: 44px; font-size: 16px; }
         .filter-selects { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .filter-select { width: 100%; min-width: 0; }
+        .filter-select { width: 100%; min-width: 0; height: 44px; font-size: 16px; padding: 0 36px 0 12px; }
+      }
+
+      @media (max-width: 480px) {
+        .filter-selects { grid-template-columns: 1fr; }
+      }
+
+      @media (max-width: 767px) {
         .ledger-row {
           grid-template-columns: minmax(0, 1fr);
           gap: 10px;
@@ -382,6 +638,7 @@ const {
           align-items: baseline;
         }
         .sheet { padding: 20px; }
+        .steps-grid { grid-template-columns: 1fr; gap: 12px; }
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -396,12 +653,20 @@ const {
         <a class="wordmark" href={withBase('/')}>Tender Sniper</a>
         <div class="nav-controls">
           <nav class="nav-desktop" aria-label="Primary">
-            <a href={withBase('/region/eu/')}>EU</a>
-            <a href={withBase('/region/uk/')}>UK</a>
-            <a href={withBase('/region/us/')}>US</a>
+            <a href={withBase('/')}>Open tenders</a>
+            <a href={withBase('/#how-it-works')}>How it works</a>
             <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
           </nav>
-          <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme">Light</button>
+          <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme">
+            <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg id="themeIconMoon" style="display: none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span id="themeLabel">Light</span>
+          </button>
           <button
             id="menuToggle"
             class="icon-btn menu-toggle"
@@ -409,15 +674,21 @@ const {
             aria-expanded="false"
             aria-controls="mobileDrawer"
           >
-            Menu
+            <svg id="menuIconOpen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" x2="20" y1="6" y2="6"></line>
+              <line x1="4" x2="20" y1="12" y2="12"></line>
+              <line x1="4" x2="20" y1="18" y2="18"></line>
+            </svg>
+            <svg id="menuIconClose" style="display: none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+            <span id="menuLabel">Menu</span>
           </button>
         </div>
       </div>
       <nav id="mobileDrawer" class="mobile-drawer" aria-label="Mobile navigation">
-        <a href={withBase('/')}>All open tenders</a>
-        <a href={withBase('/region/eu/')}>EU tenders</a>
-        <a href={withBase('/region/uk/')}>UK tenders</a>
-        <a href={withBase('/region/us/')}>US tenders</a>
+        <a href={withBase('/')}>Open tenders</a>
+        <a href={withBase('/#how-it-works')}>How it works</a>
         <a class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
       </nav>
     </header>
@@ -426,16 +697,68 @@ const {
     </main>
     <footer>
       <div class="wrap">
-        Tender Sniper · Daily public-sector software, cloud, and AI tender intelligence for agencies.
+        <div class="footer-grid" aria-label="Tender directory links">
+          <div>
+            <h2 class="footer-heading">By region</h2>
+            <ul class="footer-list">
+              <li><a href={withBase('/')}>All open tenders</a></li>
+              {footerRegions.map(([reg]) => (
+                <li><a href={withBase(`/region/${reg}/`)}>{reg.toUpperCase()} public IT tenders</a></li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h2 class="footer-heading">By category</h2>
+            <ul class="footer-list">
+              {footerCategories.map(([cat]) => (
+                <li><a href={withBase(`/category/${cat}/`)}>{formatCategoryLabel(cat)} tenders</a></li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h2 class="footer-heading">By country</h2>
+            <ul class="footer-list">
+              {footerCountries.map((c) => (
+                <li><a href={withBase(`/?country=${encodeURIComponent(c.code)}`)}>{c.name} IT tenders</a></li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h2 class="footer-heading">Popular combinations</h2>
+            <ul class="footer-list">
+              {footerCombos.map((combo) => (
+                <li>
+                  <a href={withBase(`/?region=${encodeURIComponent(combo.reg)}&category=${encodeURIComponent(combo.cat)}`)}>
+                    {combo.reg.toUpperCase()} {formatCategoryLabel(combo.cat)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-base">
+          <span>Tender Sniper · Daily public-sector software, cloud, and AI tender intelligence for agencies.</span>
+          <a href={withBase('/#access')}>Get daily alerts</a>
+        </div>
       </div>
     </footer>
     <script is:inline>
       (function () {
         const themeBtn = document.getElementById('themeToggle');
+        const themeLabel = document.getElementById('themeLabel');
+        const sunIcon = document.getElementById('themeIconSun');
+        const moonIcon = document.getElementById('themeIconMoon');
         if (themeBtn) {
           function syncThemeLabel() {
             const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-            themeBtn.textContent = cur === 'dark' ? 'Light' : 'Dark';
+            const isDark = cur === 'dark';
+            if (themeLabel) themeLabel.textContent = isDark ? 'Light' : 'Dark';
+            if (sunIcon) sunIcon.style.display = isDark ? '' : 'none';
+            if (moonIcon) moonIcon.style.display = isDark ? 'none' : '';
           }
           syncThemeLabel();
           themeBtn.addEventListener('click', function () {
@@ -448,18 +771,25 @@ const {
         }
 
         const menuBtn = document.getElementById('menuToggle');
+        const menuLabel = document.getElementById('menuLabel');
+        const menuIconOpen = document.getElementById('menuIconOpen');
+        const menuIconClose = document.getElementById('menuIconClose');
         const drawer = document.getElementById('mobileDrawer');
         if (menuBtn && drawer) {
+          function syncMenuState(open) {
+            menuBtn.setAttribute('aria-expanded', String(open));
+            if (menuLabel) menuLabel.textContent = open ? 'Close' : 'Menu';
+            if (menuIconOpen) menuIconOpen.style.display = open ? 'none' : '';
+            if (menuIconClose) menuIconClose.style.display = open ? '' : 'none';
+          }
           menuBtn.addEventListener('click', function () {
             const open = drawer.classList.toggle('open');
-            menuBtn.setAttribute('aria-expanded', String(open));
-            menuBtn.textContent = open ? 'Close' : 'Menu';
+            syncMenuState(open);
           });
           drawer.querySelectorAll('a').forEach(function (link) {
             link.addEventListener('click', function () {
               drawer.classList.remove('open');
-              menuBtn.setAttribute('aria-expanded', 'false');
-              menuBtn.textContent = 'Menu';
+              syncMenuState(false);
             });
           });
         }
