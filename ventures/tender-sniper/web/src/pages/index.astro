@@ -1,6 +1,8 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import TenderCard from '../components/TenderCard.astro';
+import MatchPreferencesForm from '../components/MatchPreferencesForm.astro';
+import TestimonialsCarousel from '../components/TestimonialsCarousel.astro';
 import {
   PHASE_1_MARKETS,
   countryFlag,
@@ -22,7 +24,7 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
 ---
 <Layout
   title="Tender Sniper: Open Public IT Tenders Across English Markets"
-  description="Browse curated open public-sector software, cloud, and AI tenders across the UK, Ireland, Australia, Canada, and English-language EU, or subscribe for daily matched Go/No-Go briefs."
+  description="Browse curated open public-sector software, cloud, and AI tenders across the UK, Ireland, Australia, Canada, and English-language EU, or start a 3-day free matched tender feed."
 >
   <section style="margin-bottom: 12px;">
     <h1>Open public IT tenders, curated daily</h1>
@@ -91,33 +93,33 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
       </div>
       <div class="step-card">
         <div class="step-num">02</div>
-        <h3 class="step-title">Plain-English Go/No-Go briefs</h3>
+        <h3 class="step-title">Structured qualification briefs</h3>
         <p class="step-desc">
-          Each qualifying tender is summarized in plain English with buyer details, budget estimates, submission deadlines, and key eligibility notes.
+          Each matched tender is summarized in plain English with buyer details, budget estimates, submission deadlines, and key eligibility notes so your team can decide fast.
         </p>
       </div>
       <div class="step-card">
         <div class="step-num">03</div>
         <h3 class="step-title">Tailored daily delivery</h3>
         <p class="step-desc">
-          Subscribers receive custom-filtered daily briefings and private workspace access tailored to their bid and delivery teams.
+          Set your target markets, capabilities, and minimum deal value once. Receive daily matched briefings tailored to your bid and delivery teams.
         </p>
       </div>
     </div>
   </section>
 
   <section id="access" class="sheet">
-    <h2>Get full daily alerts and private workspace access</h2>
-    <p style="color: var(--ink-muted);">
-      Subscribers receive every matched contract across the UK, Ireland, Australia, Canada, and English-language EU filtered by market, budget band, and capability, along with 1-page Go/No-Go briefs, eligibility checklists, and private workspace access.
+    <h2>Start your 3-day free matched tender feed</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 10px;">
+      Tell us what matters to your team. We filter open public contracts across the UK, Ireland, Australia, Canada, and English-language EU against your criteria and send structured tender briefs so you decide what to pursue.
     </p>
-    <p style="font-weight: 600; margin-bottom: 18px;">
-      Pro Plan: $79/month (daily filtered alerts + private access) · Agency Plan: $249/month (full RFP compliance matrices &amp; team delivery).
+    <p style="font-size: var(--text-sm); font-weight: 600; color: var(--ink); margin-bottom: 4px;">
+      3-day free trial, then Pro Plan at $79/month for daily matched alerts and qualification briefs.
     </p>
-    <a class="btn-primary" href="mailto:hello@tendersniper.io?subject=Tender%20Sniper%20Pro%20Access">
-      Request Pro access
-    </a>
+    <MatchPreferencesForm />
   </section>
+
+  <TestimonialsCarousel />
 
   <script is:inline>
     (function () {

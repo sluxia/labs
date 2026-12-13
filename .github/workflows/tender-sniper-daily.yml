@@ -83,6 +83,7 @@ jobs:
         working-directory: ventures/tender-sniper/web
         env:
           ASTRO_BASE: "/labs"
+          PUBLIC_SIGNUP_ENDPOINT: ${{ secrets.PUBLIC_SIGNUP_ENDPOINT }}
         run: |
           npm ci
           npm run build
