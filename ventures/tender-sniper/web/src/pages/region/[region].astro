@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
+import CriteriaBar from '../../components/CriteriaBar.astro';
 import {
   PHASE_1_MARKETS,
   countryFlag,
@@ -19,7 +20,7 @@ export function getStaticPaths() {
       params: { region: market.slug },
       props: {
         market,
-        tenders: matched.slice(0, 24),
+        tenders: matched.slice(0, 250),
         totalInRegion: matched.length,
       },
     };
@@ -82,6 +83,8 @@ const label = market.label;
         </select>
       </div>
     </div>
+
+    <CriteriaBar />
   </section>
 
   {tenders.length === 0 ? (
@@ -89,35 +92,127 @@ const label = market.label;
       {label} public procurement coverage is coming online next. <a href={withBase('/#access')}>Request early access</a> to be notified as soon as {label} daily alerts go live.
     </div>
   ) : (
-    <section id="ledgerList" class="ledger">
-      {tenders.map((t) => <TenderCard tender={t} />)}
-      <div id="emptyState" class="sheet" style="display: none; margin-top: 20px; color: var(--ink-muted);">
-        No {label} tenders match those filters. Try clearing your search or choosing another category.
-      </div>
-    </section>
+    <>
+      <section id="ledgerList" class="ledger">
+        {tenders.map((t) => <TenderCard tender={t} />)}
+        <div id="emptyState" class="sheet" style="display: none; margin-top: 20px; color: var(--ink-muted);">
+          No {label} tenders match those filters. Try clearing your search or choosing another category.
+        </div>
+      </section>
+      <nav id="paginationBar" class="pagination-bar" aria-label="Pagination" style="display: none;">
+        <span id="paginationSummary" class="pagination-summary" aria-live="polite"></span>
+        <div id="paginationControls" class="pagination-controls">
+          <button id="prevPageBtn" class="pagination-btn" type="button" aria-label="Previous page">
+            &larr; Previous
+          </button>
+          <span id="pageIndicator" class="pagination-page"></span>
+          <button id="nextPageBtn" class="pagination-btn" type="button" aria-label="Next page">
+            Next &rarr;
+          </button>
+        </div>
+      </nav>
+    </>
   )}
 
   <script is:inline>
     (function () {
+      const PAGE_SIZE = 20;
       const searchBox = document.getElementById('searchBox');
       const categorySelect = document.getElementById('categorySelect');
+      const ledgerList = document.getElementById('ledgerList');
       const rows = Array.from(document.querySelectorAll('#ledgerList .ledger-row'));
       const emptyState = document.getElementById('emptyState');
+      const paginationBar = document.getElementById('paginationBar');
+      const paginationSummary = document.getElementById('paginationSummary');
+      const paginationControls = document.getElementById('paginationControls');
+      const prevPageBtn = document.getElementById('prevPageBtn');
+      const nextPageBtn = document.getElementById('nextPageBtn');
+      const pageIndicator = document.getElementById('pageIndicator');
+
+      let matchingRows = [];
+      let currentPage = 1;
+
+      function scrollToLedgerTop() {
+        if (!ledgerList) return;
+        const prefersReduced =
+          window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        ledgerList.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+      }
+
+      function renderPage() {
+        const total = matchingRows.length;
+        const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+
+        const start = (currentPage - 1) * PAGE_SIZE;
+        const end = Math.min(start + PAGE_SIZE, total);
+        const pageSet = new Set(matchingRows.slice(start, end));
+
+        rows.forEach((row) => {
+          row.style.display = pageSet.has(row) ? '' : 'none';
+        });
+
+        if (emptyState) emptyState.style.display = total === 0 ? '' : 'none';
+
+        if (paginationBar) {
+          if (total === 0) {
+            paginationBar.style.display = 'none';
+          } else {
+            paginationBar.style.display = '';
+            const noun = total === 1 ? 'tender' : 'tenders';
+            if (paginationSummary) {
+              paginationSummary.textContent = `Showing ${start + 1}\u2013${end} of ${total} matching ${noun}`;
+            }
+            if (paginationControls) {
+              paginationControls.style.display = total > PAGE_SIZE ? '' : 'none';
+            }
+            if (pageIndicator) {
+              pageIndicator.textContent = `Page ${currentPage} of ${totalPages} (${total} matching)`;
+            }
+            if (prevPageBtn) prevPageBtn.disabled = currentPage <= 1;
+            if (nextPageBtn) nextPageBtn.disabled = currentPage >= totalPages;
+          }
+        }
+      }
+
       function applyFilters() {
         const q = (searchBox?.value || '').trim().toLowerCase();
         const cat = categorySelect?.value || 'ALL';
-        let visible = 0;
-        rows.forEach((row) => {
+        const criteria = window.tsCriteria;
+
+        matchingRows = rows.filter((row) => {
           const rCats = (row.getAttribute('data-categories') || '').split(',').filter(Boolean);
           const rSearch = row.getAttribute('data-search') || '';
-          const show = (cat === 'ALL' || rCats.includes(cat)) && (!q || rSearch.includes(q));
-          row.style.display = show ? '' : 'none';
-          if (show) visible += 1;
+          const criteriaResult = criteria ? criteria.evaluateRow(row) : { visible: true };
+          return (cat === 'ALL' || rCats.includes(cat)) && (!q || rSearch.includes(q)) && criteriaResult.visible;
         });
-        if (emptyState) emptyState.style.display = visible === 0 ? '' : 'none';
+
+        currentPage = 1;
+        renderPage();
       }
+
+      prevPageBtn?.addEventListener('click', function () {
+        if (currentPage > 1) {
+          currentPage -= 1;
+          renderPage();
+          scrollToLedgerTop();
+        }
+      });
+
+      nextPageBtn?.addEventListener('click', function () {
+        const totalPages = Math.max(1, Math.ceil(matchingRows.length / PAGE_SIZE));
+        if (currentPage < totalPages) {
+          currentPage += 1;
+          renderPage();
+          scrollToLedgerTop();
+        }
+      });
+
       searchBox?.addEventListener('input', applyFilters);
       categorySelect?.addEventListener('change', applyFilters);
+      window.addEventListener('ts-criteria-change', applyFilters);
+      applyFilters();
     })();
   </script>
 </Layout>

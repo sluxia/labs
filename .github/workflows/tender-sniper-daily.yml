@@ -32,13 +32,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Restore & persist SQLite tender store cache
+        uses: actions/cache@v4
+        with:
+          path: ventures/tender-sniper/data/tenders.sqlite3
+          key: tender-sniper-sqlite-${{ github.run_id }}
+          restore-keys: |
+            tender-sniper-sqlite-
+
       - name: Run Tender Sniper ingestion & v1 JSON DB export
         env:
           SAM_API_KEY: ${{ secrets.SAM_API_KEY }}
         run: |
           python3 ventures/tender-sniper/cli.py run \
-            --days-back 30 \
-            --limit 40 \
+            --days-back 60 \
+            --limit 120 \
             --out-dir ventures/tender-sniper/output
 
       - name: Run governance, normalization, connector & agent unit tests

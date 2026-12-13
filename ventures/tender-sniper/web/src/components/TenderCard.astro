@@ -11,13 +11,26 @@ const cleanSummary =
   tender.summary.length > 200
     ? `${tender.summary.slice(0, 200).replace(/\s+\S*$/, '')}…`
     : tender.summary;
-const searchBlob = `${tender.title} ${tender.buyer.name} ${tender.country_name} ${tender.country_code} ${tender.region} ${catsText} ${cleanSummary}`.toLowerCase();
+const rawBudgetEur =
+  tender.budget?.amount_eur != null
+    ? Number(tender.budget.amount_eur)
+    : tender.budget?.currency === 'EUR' && tender.budget?.amount != null
+      ? Number(tender.budget.amount)
+      : null;
+const budgetEurAttr = rawBudgetEur != null && !Number.isNaN(rawBudgetEur) ? String(Math.round(rawBudgetEur)) : '';
+const daysRemainingAttr =
+  tender.days_remaining != null && !Number.isNaN(Number(tender.days_remaining))
+    ? String(Math.trunc(Number(tender.days_remaining)))
+    : '';
+const searchBlob = `${tender.title} ${tender.buyer.name} ${tender.country_name} ${tender.country_code} ${tender.region} ${catsText} ${tender.summary || cleanSummary}`.toLowerCase();
 ---
 <article
   class="ledger-row"
   data-region={tender.region.toLowerCase()}
   data-country={(tender.country_code || '').toUpperCase()}
   data-categories={cats.join(',')}
+  data-budget-eur={budgetEurAttr}
+  data-days-remaining={daysRemainingAttr}
   data-search={searchBlob}
 >
   <div>
@@ -28,6 +41,7 @@ const searchBlob = `${tender.title} ${tender.buyer.name} ${tender.country_name} 
   </div>
 
   <div>
+    <div class="criteria-match-pill" hidden></div>
     <h3 class="ledger-title">
       <a href={withBase(`/tender/${tender.slug}/`)}>{tender.title}</a>
     </h3>

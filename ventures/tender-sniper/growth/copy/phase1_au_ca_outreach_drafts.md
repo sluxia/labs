@@ -1,4 +1,4 @@
-# Tender Sniper — Phase 1 Localized Go/No-Go Outreach Draft Pack (Australia & Canada)
+# Tender Sniper — Phase 1 Localized Preference-Matched Outreach Draft Pack (Australia & Canada)
 
 > **Status:** Draft-only (internal review before any send).
 > **OpSec & Compliance:** Zero tech-stack, hosting, repo, protocol, or backend disclosures. All copy speaks strictly in customer outcomes. Replace `{{RegionURL}}` with our production domain path before sending.
@@ -10,13 +10,13 @@
 **Target:** Managing Directors, Public Sector Practice Leads, and Bid/BD Heads at Australian software, cloud, and AI agencies.
 
 ```text
-Subject: Daily Australian public-sector IT & AI Go/No-Go briefs for {{AgencyName}}
+Subject: Daily Australian public-sector IT & AI tender briefs for {{AgencyName}}
 
 Hi {{FirstName}},
 
 Tracking Australian Government IT and Digital Marketplace notices manually eats hours every week—especially when qualifying {{Specialty}} opportunities.
 
-We built Tender Sniper to send daily Australian public-sector IT, cloud, and AI Go/No-Go briefs with budget estimates, closing deadlines, and IRAP/DTA readiness checklists ($79/mo Pro, $249/mo Agency, no enterprise lock-in).
+We built Tender Sniper to send daily Australian public-sector IT, cloud, and AI structured tender briefs matched to your criteria—with budget estimates, closing deadlines, and IRAP/DTA readiness checklists so your team can decide in minutes ($79/mo Pro, $249/mo Agency, no enterprise lock-in).
 
 Want a free 3-day matched feed for {{AgencyName}}? Just reply "yes", or preview live Australia briefs at {{RegionURL}}.
 
@@ -34,13 +34,13 @@ Note: AI-assisted outreach, reviewed before sending.
 **Target:** Managing Directors, Public Sector Practice Leads, and Bid/BD Heads at Canadian software, cloud, and AI agencies.
 
 ```text
-Subject: Daily Canadian public-sector IT & AI Go/No-Go briefs for {{AgencyName}}
+Subject: Daily Canadian public-sector IT & AI tender briefs for {{AgencyName}}
 
 Hi {{FirstName}},
 
 Qualifying Canadian federal and provincial IT notices manually takes hours—especially filtering {{Specialty}} tenders for real fit.
 
-We built Tender Sniper to deliver daily Canadian public-sector IT, cloud, and AI Go/No-Go briefs with budget estimates, closing dates, and bilingual/security clearance checklists ($79/mo Pro, $249/mo Agency, no enterprise lock-in).
+We built Tender Sniper to deliver daily Canadian public-sector IT, cloud, and AI structured tender briefs matched to your criteria—with budget estimates, closing dates, and bilingual/security clearance checklists so your team can decide in minutes ($79/mo Pro, $249/mo Agency, no enterprise lock-in).
 
 Want a free 3-day matched feed for {{AgencyName}}? Just reply "yes", or browse live Canada briefs at {{RegionURL}}.
 
@@ -58,13 +58,13 @@ Note: AI-assisted outreach, reviewed before sending.
 ### Sample 1 — Salsa Digital (Australia | Melbourne / Canberra)
 
 ```text
-Subject: Daily Australian public-sector IT Go/No-Go briefs for Salsa Digital
+Subject: Daily Australian public-sector IT tender briefs for Salsa Digital
 
 Hi [Name],
 
 Given Salsa Digital's work as a GovCMS delivery partner and your Commonwealth digital track record across Melbourne and Canberra, wanted to share a faster way to triage public-sector IT notices.
 
-Tender Sniper delivers daily Australian IT, cloud, and AI Go/No-Go briefs—complete with budget estimates, closing deadlines, and IRAP/DTA readiness checklists ($79/mo Pro, $249/mo Agency).
+Tender Sniper delivers daily Australian IT, cloud, and AI preference-matched tender briefs—complete with budget estimates, closing deadlines, and IRAP/DTA readiness checklists ($79/mo Pro, $249/mo Agency).
 
 Happy to run a free 3-day matched feed tailored to Salsa Digital's open-source and cloud practice—reply "yes", or preview live briefs at {{RegionURL}}.
 
@@ -80,13 +80,13 @@ Note: AI-assisted outreach, reviewed before sending.
 ### Sample 2 — Evolving Web (Canada | Montreal)
 
 ```text
-Subject: Daily Canadian bilingual & open-source Go/No-Go briefs for Evolving Web
+Subject: Daily Canadian bilingual & open-source tender briefs for Evolving Web
 
 Hi [Name],
 
 Noticed Evolving Web's bilingual EN/FR open-source and accessibility work for Canadian public-sector and higher-ed teams—figured daily tender triage might save your bid leads a few hours a week.
 
-Tender Sniper sends daily Canadian public-sector IT, cloud, and AI Go/No-Go briefs with budget estimates, closing dates, and bilingual/security clearance checklists ($79/mo Pro, $249/mo Agency).
+Tender Sniper sends daily Canadian public-sector IT, cloud, and AI preference-matched tender briefs with budget estimates, closing dates, and bilingual/security clearance checklists ($79/mo Pro, $249/mo Agency).
 
 Want a free 3-day matched feed for Evolving Web? Reply "yes", or browse live Canada briefs at {{RegionURL}}.
 
@@ -106,7 +106,7 @@ Subject: Re: {{OriginalSubject}}
 
 Hi {{FirstName}},
 
-Quick nudge in case daily {{MarketName}} Go/No-Go briefs would save your bid team time.
+Quick nudge in case daily {{MarketName}} preference-matched tender briefs would save your bid team time.
 
 If you'd like to test a free 3-day matched feed for {{AgencyName}}, just reply "yes" or browse live briefs at {{RegionURL}}.
 

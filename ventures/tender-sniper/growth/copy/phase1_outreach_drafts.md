@@ -1,4 +1,4 @@
-# Tender Sniper — Phase 1 Go/No-Go Outreach Draft Pack (UK & Ireland)
+# Tender Sniper — Phase 1 Preference-Matched Tender Briefs Outreach Draft Pack (UK & Ireland)
 
 > **Status:** Draft-only (internal review before any send).
 > **OpSec & Compliance:** Zero tech-stack, hosting, repo, protocol, or backend disclosures. All copy speaks strictly in customer outcomes. Replace `{{PublicSiteURL}}` with our production domain before sending.
@@ -14,10 +14,10 @@ Mid-market UK and Irish software, cloud, and AI consultancies (10–300 headcoun
 
 ### Tender Sniper's Wedge
 Tender Sniper sits directly in the **£50 → £475/mo gap** with decision-ready qualification instead of raw alert volume:
-- **Daily English-Only Go/No-Go Briefs:** Curated public-sector software, cloud, data, and AI opportunities across the **UK, Ireland, Australia, Canada, and English-language EU**—summarized with buyer, estimated budget, deadline, and scope fit.
+- **Daily Preference-Matched Tender Briefs:** Curated public-sector software, cloud, data, and AI opportunities across the **UK, Ireland, Australia, Canada, and English-language EU**—structured with buyer, estimated budget, deadline, and criteria match notes so your team can decide in minutes.
 - **Private Workspace Delivery:** Filtered daily briefings and private workspace access so delivery leads and bid teams can qualify opportunities in minutes.
 - **Transparent, Self-Serve Pricing:**
-  - **Pro — \$79/mo:** Daily matched Go/No-Go briefs + private access for founders and lean BD leads.
+  - **Pro — \$79/mo:** Daily preference-matched tender briefs + private access for founders and lean BD leads.
   - **Agency — \$249/mo:** Multi-practice coverage, full RFP compliance matrices, and team delivery—roughly half the cost of enterprise tiers with zero long-term lock-in.
 
 ---
@@ -36,7 +36,7 @@ Spotted two live public-sector notices that line up with {{AgencyName}}'s {{Spec
 - {{Tender1Title}} — {{Tender1Buyer}} ({{Tender1Budget}}, closes {{Tender1Deadline}}): {{Tender1NoticeURL}}
 - {{Tender2Title}} — {{Tender2Buyer}} ({{Tender2Budget}}, closes {{Tender2Deadline}}): {{Tender2NoticeURL}}
 
-We built Tender Sniper to deliver daily UK, Ireland, Australia, and Canada Go/No-Go briefs and eligibility checklists without £475/mo enterprise lock-in ($79/mo Pro, $249/mo Agency).
+We built Tender Sniper to deliver daily UK, Ireland, Australia, and Canada structured tender briefs matched to your criteria and eligibility checklists without £475/mo enterprise lock-in ($79/mo Pro, $249/mo Agency).
 
 Want a free 3-day matched feed for {{AgencyName}}? Just reply "yes", or preview live briefs at {{PublicSiteURL}}.
 
@@ -63,7 +63,7 @@ Given dxw's DfE and GDS engineering work, two live UK notices stood out this wee
 - NEET Model Design and Build — Youth Futures Foundation (£241,000, closes 18 Jan 2027): https://www.contractsfinder.service.gov.uk/Notice/YFFIE00125
 - P87 - Project Fusion: Assessment Platforms — NCFE (major technology transformation, closes 8 Jan 2027): https://www.contractsfinder.service.gov.uk/Notice/P87
 
-We built Tender Sniper to send daily UK, Ireland, Australia, and Canada Go/No-Go briefs and eligibility checklists without £475/mo enterprise contracts ($79/mo Pro, $249/mo Agency).
+We built Tender Sniper to send daily UK, Ireland, Australia, and Canada structured tender briefs matched to your criteria and eligibility checklists without £475/mo enterprise contracts ($79/mo Pro, $249/mo Agency).
 
 Happy to run a free 3-day matched feed for dxw—just reply "yes", or preview live briefs at {{PublicSiteURL}}.
 
@@ -88,7 +88,7 @@ Two live UK notices look well aligned with Hippo Digital's DDaT and agile transf
 - Curriculum Management System (cloud-based) — Teesside University (£1,000,000, closes 22 Jan 2027): https://www.contractsfinder.service.gov.uk/Notice/BIP1092431475
 - P87 - Project Fusion: Assessment Platforms — NCFE (major technology transformation, closes 8 Jan 2027): https://www.contractsfinder.service.gov.uk/Notice/P87
 
-Tender Sniper delivers daily UK, Ireland, Australia, and Canada Go/No-Go briefs and private workspace access at $79/mo Pro or $249/mo Agency.
+Tender Sniper delivers daily UK, Ireland, Australia, and Canada preference-matched tender briefs and private workspace access at $79/mo Pro or $249/mo Agency.
 
 Want a free 3-day matched feed tailored to Hippo's frameworks? Reply "yes", or view live briefs at {{PublicSiteURL}}.
 
@@ -113,7 +113,7 @@ Noticed Codec's Ireland and UK public-sector Dynamics 365 and cloud work—two l
 - CA18812 - Customer Relationship Management Platform (CRM) — Bedford College (£800,000, closes 11 Jan 2027): https://www.contractsfinder.service.gov.uk/Notice/eb4fa316-60b9-47d8-948c-88c155c40a59
 - Curriculum Management System (cloud-based) — Teesside University (£1,000,000, closes 22 Jan 2027): https://www.contractsfinder.service.gov.uk/Notice/BIP1092431475
 
-Tender Sniper sends daily UK, Ireland, Australia, and Canada Go/No-Go briefs with eligibility checklists at $79/mo Pro or $249/mo Agency.
+Tender Sniper sends daily UK, Ireland, Australia, and Canada structured tender briefs matched to your criteria with eligibility checklists at $79/mo Pro or $249/mo Agency.
 
 Want a free 3-day matched feed for Codec? Reply "yes", or browse live briefs at {{PublicSiteURL}}.
 
@@ -135,7 +135,7 @@ Hi {{FirstName}},
 
 Quick nudge in case those two notices were useful for your bid pipeline.
 
-If you'd like to test a free 3-day matched Go/No-Go feed for {{AgencyName}}, just reply "yes" or browse live briefs at {{PublicSiteURL}}.
+If you'd like to test a free 3-day preference-matched tender feed for {{AgencyName}}, just reply "yes" or browse live briefs at {{PublicSiteURL}}.
 
 If public-sector tender tracking is already covered on your side, reply "no thanks" and I won't follow up again.
 

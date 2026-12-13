@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import inspect
 import json
 import sys
 import tempfile
@@ -17,13 +18,18 @@ if str(VENTURE_ROOT) not in sys.path:
 
 import cli
 from sniper.connectors import (
+    AU_AUSTENDER_ATM_LIST_URL,
     AU_AUSTENDER_RSS_URL,
     CA_CANADABUYS_CSV_URL,
+    IE_ETENDERS_SEARCH_URL,
     _parse_austender_detail_html,
+    _parse_austender_list_html,
     _parse_austender_rss,
+    _parse_etenders_ie_html,
     fetch_au_austender,
     fetch_ca_canadabuys,
     fetch_eu_ted,
+    fetch_ie_etenders,
     fetch_ie_ted,
 )
 from sniper.engine import export_json_db, score_tender, upsert_tenders
@@ -169,7 +175,8 @@ class TestEuAndIeTedFeeds(unittest.TestCase):
         self.assertIn("(classification-cpv=72* OR classification-cpv=48*)", sent_query)
         self.assertIn("publication-date>=20261113", sent_query)
         self.assertNotIn("buyer-country=", sent_query)
-        self.assertEqual(captured_payloads[0]["limit"], 200)
+        self.assertEqual(captured_payloads[0]["limit"], 250)
+        self.assertEqual(captured_payloads[0]["paginationMode"], "ITERATION")
 
         ids = [n.external_id for n in notices]
         self.assertEqual(ids, ["100001-2026", "100002-2026"])
@@ -185,7 +192,92 @@ class TestEuAndIeTedFeeds(unittest.TestCase):
         self.assertEqual(ie_rec["country_code"], "IE")
         self.assertEqual(ie_rec["region"], "EU")
 
-    def test_fetch_ie_ted_filters_buyer_country_irl_with_45_day_floor(self) -> None:
+    def test_fetch_eu_ted_iteration_cursor_pagination_across_pages(self) -> None:
+        sig = inspect.signature(fetch_eu_ted)
+        self.assertEqual(sig.parameters["days_back"].default, 60)
+        self.assertEqual(sig.parameters["limit"].default, 120)
+        self.assertEqual(sig.parameters["max_pages"].default, 4)
+
+        captured_payloads: list[dict] = []
+        pages = [
+            {
+                "notices": [
+                    {
+                        "publication-number": "300001-2026",
+                        "notice-title": {"eng": "EU Cloud Infrastructure Platform"},
+                        "buyer-name": {"eng": "European Commission"},
+                        "buyer-country": ["BEL"],
+                        "publication-date": "2026-12-10",
+                        "deadline-receipt-tender-date-lot": "2027-01-25",
+                        "classification-cpv": ["72222300"],
+                        "description-glo": {"eng": "Cloud infrastructure and DevOps services."},
+                    }
+                ],
+                "iterationNextToken": "cursor-page-2",
+            },
+            {
+                "notices": [
+                    {
+                        "publication-number": "300001-2026",
+                        "notice-title": {"eng": "EU Cloud Infrastructure Platform"},
+                        "buyer-name": {"eng": "European Commission"},
+                        "buyer-country": ["BEL"],
+                        "publication-date": "2026-12-10",
+                        "deadline-receipt-tender-date-lot": "2027-01-25",
+                        "classification-cpv": ["72222300"],
+                        "description-glo": {"eng": "Duplicate from page 1 should be deduped."},
+                    },
+                    {
+                        "publication-number": "300002-2026",
+                        "notice-title": {"eng": "Cybersecurity Operations Platform"},
+                        "buyer-name": {"eng": "ENISA"},
+                        "buyer-country": ["GRC"],
+                        "publication-date": "2026-12-09",
+                        "deadline-receipt-tender-date-lot": "2027-02-01",
+                        "classification-cpv": ["72262000"],
+                        "description-glo": {"eng": "SOC monitoring and cybersecurity software."},
+                    },
+                ],
+                "iterationNextToken": "cursor-page-3",
+            },
+            {
+                "notices": [
+                    {
+                        "publication-number": "300003-2026",
+                        "notice-title": {"eng": "AI Data Analytics Portal"},
+                        "buyer-name": {"eng": "EUIPO"},
+                        "buyer-country": ["ESP"],
+                        "publication-date": "2026-12-08",
+                        "deadline-receipt-tender-date-lot": "2027-02-10",
+                        "classification-cpv": ["72212000"],
+                        "description-glo": {"eng": "Machine learning analytics platform."},
+                    }
+                ],
+            },
+        ]
+
+        def fake_urlopen(req, timeout=25):
+            idx = len(captured_payloads)
+            captured_payloads.append(json.loads(req.data.decode("utf-8")))
+            return _FakeJSONResponse(pages[idx])
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            notices = fetch_eu_ted(days_back=60, limit=120, max_pages=4, page_cooldown=0.0, today=REF_TODAY)
+
+        self.assertEqual(len(captured_payloads), 3)
+        self.assertEqual(captured_payloads[0]["paginationMode"], "ITERATION")
+        self.assertEqual(captured_payloads[0]["limit"], 250)
+        self.assertNotIn("iterationNextToken", captured_payloads[0])
+        self.assertEqual(captured_payloads[1]["iterationNextToken"], "cursor-page-2")
+        self.assertEqual(captured_payloads[2]["iterationNextToken"], "cursor-page-3")
+        self.assertEqual([n.external_id for n in notices], ["300001-2026", "300002-2026", "300003-2026"])
+
+    def test_fetch_ie_ted_filters_buyer_country_irl_with_90_day_floor(self) -> None:
+        sig = inspect.signature(fetch_ie_ted)
+        self.assertEqual(sig.parameters["days_back"].default, 90)
+        self.assertEqual(sig.parameters["limit"].default, 120)
+        self.assertEqual(sig.parameters["max_pages"].default, 4)
+
         captured_payloads: list[dict] = []
         payload = {
             "notices": [
@@ -209,15 +301,16 @@ class TestEuAndIeTedFeeds(unittest.TestCase):
             return _FakeJSONResponse(payload)
 
         with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
-            notices = fetch_ie_ted(days_back=14, limit=30, today=REF_TODAY)
+            notices = fetch_ie_ted(days_back=14, limit=120, page_cooldown=0.0, today=REF_TODAY)
 
         self.assertEqual(len(captured_payloads), 1)
         sent_query = captured_payloads[0]["query"]
         self.assertIn("(classification-cpv=72* OR classification-cpv=48*)", sent_query)
         self.assertIn("AND buyer-country=IRL", sent_query)
-        # 45-day floor from 2026-12-13 -> 2026-10-29
-        self.assertIn("publication-date>=20261029", sent_query)
-        self.assertEqual(captured_payloads[0]["limit"], 150)
+        # 90-day floor from 2026-12-13 -> 2026-09-14
+        self.assertIn("publication-date>=20260914", sent_query)
+        self.assertEqual(captured_payloads[0]["limit"], 250)
+        self.assertEqual(captured_payloads[0]["paginationMode"], "ITERATION")
         self.assertEqual([n.external_id for n in notices], ["200001-2026"])
         self.assertEqual(notices[0].country, "IRL")
 
@@ -244,6 +337,139 @@ class TestEuAndIeTedFeeds(unittest.TestCase):
         self.assertNotIn("deutsche", notices[0].summary)
         self.assertLessEqual(len(notices[0].summary), 1200)
         self.assertTrue(notices[0].summary.endswith("…"))
+
+
+class TestIeETendersConnector(unittest.TestCase):
+    PAGE_1_HTML = """
+<html><body>
+  <table id="T01">
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Resource ID</th>
+        <th>Contracting Authority</th>
+        <th>Date published</th>
+        <th>Tenders Submission Deadline</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a href="/epps/cft/prepareViewCfTWS.do?resourceId=700001">HSE Cloud Data Platform &amp; AI Analytics</a></td>
+        <td>700001</td>
+        <td>Health Service Executive</td>
+        <td>Fri Dec 11 15:37:52 GMT 2026</td>
+        <td>25/01/2027 12:00:00</td>
+      </tr>
+      <tr>
+        <td><a href="/epps/cft/prepareViewCfTWS.do?resourceId=700002">Rural Road Resurfacing &amp; Signage Works</a></td>
+        <td>700002</td>
+        <td>Galway County Council</td>
+        <td>10/12/2026</td>
+        <td>28/01/2027</td>
+      </tr>
+      <tr>
+        <td><a href="/epps/cft/prepareViewCfTWS.do?resourceId=700003">Expired Cybersecurity Software Audit</a></td>
+        <td>700003</td>
+        <td>Department of Finance</td>
+        <td>01/12/2026</td>
+        <td>12/12/2026 17:00:00</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="pagination">
+    <a href="/epps/quickSearchAction.do?d-3680175-p=2&amp;searchType=cftFTS">2</a>
+    <a href="/epps/quickSearchAction.do?d-3680175-p=3&amp;searchType=cftFTS">3</a>
+  </div>
+</body></html>
+"""
+
+    PAGE_2_HTML = """
+<html><body>
+  <table id="T01">
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Resource ID</th>
+        <th>Contracting Authority</th>
+        <th>Date published</th>
+        <th>Tenders Submission Deadline</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a href="/epps/cft/prepareViewCfTWS.do?resourceId=700001">HSE Cloud Data Platform &amp; AI Analytics</a></td>
+        <td>700001</td>
+        <td>Health Service Executive</td>
+        <td>Fri Dec 11 15:37:52 GMT 2026</td>
+        <td>25/01/2027 12:00:00</td>
+      </tr>
+      <tr>
+        <td><a href="/epps/cft/prepareViewCfTWS.do?resourceId=700004">Enterprise SaaS Digital Portal Development</a></td>
+        <td>700004</td>
+        <td>Dublin City Council</td>
+        <td>08/12/2026</td>
+        <td>Fri Feb 05 14:00:00 GMT 2027</td>
+      </tr>
+    </tbody>
+  </table>
+</body></html>
+"""
+
+    def test_parse_etenders_ie_html_extracts_rows_dates_and_pagination(self) -> None:
+        parsed = _parse_etenders_ie_html(self.PAGE_1_HTML)
+        self.assertEqual(len(parsed["items"]), 3)
+        first = parsed["items"][0]
+        self.assertEqual(first["resource_id"], "700001")
+        self.assertEqual(first["title"], "HSE Cloud Data Platform & AI Analytics")
+        self.assertEqual(first["buyer_name"], "Health Service Executive")
+        self.assertEqual(first["published_date"], "2026-12-11")
+        self.assertEqual(first["deadline_date"], "2027-01-25")
+        self.assertEqual(
+            first["source_url"],
+            "https://www.etenders.gov.ie/epps/cft/prepareViewCfTWS.do?resourceId=700001",
+        )
+        self.assertEqual(len(parsed["next_pages"]), 2)
+        self.assertIn("-p=2", parsed["next_pages"][0])
+        self.assertIn("-p=3", parsed["next_pages"][1])
+
+    def test_fetch_ie_etenders_filters_it_drops_expired_paginates_and_normalizes(self) -> None:
+        sig = inspect.signature(fetch_ie_etenders)
+        self.assertEqual(sig.parameters["days_back"].default, 60)
+        self.assertEqual(sig.parameters["limit"].default, 120)
+        self.assertEqual(sig.parameters["max_pages"].default, 8)
+
+        requested_urls: list[str] = []
+
+        def fake_urlopen(req, timeout=25):
+            url = req.full_url
+            requested_urls.append(url)
+            if url == IE_ETENDERS_SEARCH_URL:
+                return _FakeTextResponse(self.PAGE_1_HTML)
+            if "-p=2" in url:
+                return _FakeTextResponse(self.PAGE_2_HTML)
+            if "-p=3" in url:
+                raise urllib.error.URLError("page 3 transient error")
+            raise AssertionError(f"Unexpected eTenders URL: {url}")
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            notices = fetch_ie_etenders(days_back=60, limit=120, max_pages=8, page_cooldown=0.0, today=REF_TODAY)
+
+        self.assertEqual(len(requested_urls), 3)
+        # Kept: 700001 (page 1), 700004 (page 2). Dropped: 700002 (non-IT), 700003 (expired), duplicate 700001.
+        self.assertEqual([n.external_id for n in notices], ["IE-ETENDERS-700001", "IE-ETENDERS-700004"])
+        self.assertEqual(notices[0].source, "IE_ETENDERS")
+        self.assertEqual(notices[0].country, "IRL")
+        self.assertEqual(notices[0].raw_language, "eng")
+        self.assertEqual(notices[1].deadline_date, "2027-02-05")
+
+        fit_score, reasons = score_tender(notices[0], today=REF_TODAY)
+        rec = normalize_notice(notices[0], fit_score=fit_score, score_reasons=reasons, today=REF_TODAY)
+        self.assertEqual(rec["source"], "ie_etenders")
+        self.assertEqual(rec["region"], "EU")
+        self.assertEqual(rec["country_code"], "IE")
+        self.assertEqual(rec["country_name"], "Ireland")
+        self.assertEqual(rec["language"], "en")
+        _validate_against_schema(rec)
 
 
 class TestAuAusTenderConnector(unittest.TestCase):
@@ -340,6 +566,7 @@ class TestAuAusTenderConnector(unittest.TestCase):
                 today=REF_TODAY,
                 enrich_details=True,
                 detail_cooldown=0.0,
+                max_atm_pages=0,
             )
 
         # RSS fetched once; detail pages fetched only for IT-matched in-window candidates (not INFRA or OLD)
@@ -368,6 +595,91 @@ class TestAuAusTenderConnector(unittest.TestCase):
         self.assertEqual(rec["country_name"], "Australia")
         self.assertEqual(rec["language"], "en")
         _validate_against_schema(rec)
+
+    def test_rss_and_atm_list_merge_dedup_and_max_detail_fetches_cap(self) -> None:
+        sig = inspect.signature(fetch_au_austender)
+        self.assertEqual(sig.parameters["days_back"].default, 60)
+        self.assertEqual(sig.parameters["limit"].default, 120)
+        self.assertEqual(sig.parameters["max_atm_pages"].default, 9)
+        self.assertEqual(sig.parameters["max_detail_fetches"].default, 40)
+
+        atm_list_page_1 = """
+<html><body>
+  <div class="box boxW boxY1">
+    <p class="lead"><a href="/Atm/Show/11111111-1111-1111-1111-111111111111">DTA-2026-001: National Cloud &amp; AI Analytics Platform</a></p>
+    <div class="list-desc"><span>ATM ID:</span><div class="list-desc-inner">DTA-2026-001</div></div>
+    <div class="list-desc"><span>Agency:</span><div class="list-desc-inner">Digital Transformation Agency</div></div>
+    <div class="list-desc"><span>Close Date &amp; Time:</span><div class="list-desc-inner">30-Jan-2027 2:00 pm (ACT Local Time)</div></div>
+    <div class="list-desc"><span>Description:</span><div class="list-desc-inner">Cloud AI platform from ATM list (duplicate of RSS).</div></div>
+  </div>
+  <div class="box boxW boxY1">
+    <p class="lead"><a href="/Atm/Show/66666666-6666-6666-6666-666666666666">ATO-2026-006: Enterprise DevOps &amp; Cloud Hosting</a></p>
+    <div class="list-desc"><span>ATM ID:</span><div class="list-desc-inner">ATO-2026-006</div></div>
+    <div class="list-desc"><span>Agency:</span><div class="list-desc-inner">Australian Taxation Office</div></div>
+    <div class="list-desc"><span>Close Date &amp; Time:</span><div class="list-desc-inner">15-Feb-2027 2:00 pm (ACT Local Time)</div></div>
+    <div class="list-desc"><span>Description:</span><div class="list-desc-inner">Managed DevOps and cloud hosting platform.</div></div>
+  </div>
+</body></html>
+"""
+        atm_list_page_2 = """
+<html><body>
+  <div class="box boxW boxY1">
+    <p class="lead"><a href="/Atm/Show/77777777-7777-7777-7777-777777777777">DEF-2026-007: Cyber Threat Intelligence Software</a></p>
+    <div class="list-desc"><span>ATM ID:</span><div class="list-desc-inner">DEF-2026-007</div></div>
+    <div class="list-desc"><span>Agency:</span><div class="list-desc-inner">Department of Defence</div></div>
+    <div class="list-desc"><span>Close Date &amp; Time:</span><div class="list-desc-inner">20-Feb-2027 2:00 pm (ACT Local Time)</div></div>
+    <div class="list-desc"><span>Description:</span><div class="list-desc-inner">Cybersecurity software and analytics suite.</div></div>
+  </div>
+</body></html>
+"""
+        parsed_list = _parse_austender_list_html(atm_list_page_1)
+        self.assertEqual(len(parsed_list), 2)
+        self.assertEqual(parsed_list[1]["external_id"], "ATO-2026-006")
+        self.assertEqual(parsed_list[1]["deadline_date"], "2027-02-15")
+        self.assertEqual(parsed_list[1]["buyer_name"], "Australian Taxation Office")
+
+        detail_fetches: list[str] = []
+
+        def fake_urlopen(req, timeout=25):
+            url = req.full_url
+            if url == AU_AUSTENDER_RSS_URL:
+                return _FakeTextResponse(self.SAMPLE_RSS)
+            if url == f"{AU_AUSTENDER_ATM_LIST_URL}?page=1":
+                return _FakeTextResponse(atm_list_page_1)
+            if url == f"{AU_AUSTENDER_ATM_LIST_URL}?page=2":
+                return _FakeTextResponse(atm_list_page_2)
+            if url == f"{AU_AUSTENDER_ATM_LIST_URL}?page=3":
+                return _FakeTextResponse("<html><body>No more ATMs</body></html>")
+            if "/Atm/Show/" in url:
+                detail_fetches.append(url)
+                if "44444444" in url:
+                    return _FakeTextResponse(self.DETAIL_HTML_EXPIRED)
+                return _FakeTextResponse(self.DETAIL_HTML_ACTIVE)
+            raise AssertionError(f"Unexpected URL: {url}")
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            notices = fetch_au_austender(
+                days_back=60,
+                limit=120,
+                today=REF_TODAY,
+                enrich_details=True,
+                detail_cooldown=0.0,
+                page_cooldown=0.0,
+                max_atm_pages=5,
+                max_detail_fetches=2,
+            )
+
+        # Detail fetches strictly capped at max_detail_fetches=2
+        self.assertEqual(len(detail_fetches), 2)
+        # Merged & deduplicated: DTA-2026-001 (merged RSS+list), 22222222 (RSS), SA-2026-004 (RSS, not detail-fetched due to cap=2),
+        # ATO-2026-006 (ATM page 1), DEF-2026-007 (ATM page 2).
+        ids = [n.external_id for n in notices]
+        self.assertEqual(ids.count("DTA-2026-001"), 1)
+        self.assertIn("ATO-2026-006", ids)
+        self.assertIn("DEF-2026-007", ids)
+        ato = next(n for n in notices if n.external_id == "ATO-2026-006")
+        self.assertEqual(ato.buyer_name, "Australian Taxation Office")
+        self.assertEqual(ato.deadline_date, "2027-02-15")
 
 
 class TestCaCanadaBuysConnector(unittest.TestCase):
@@ -442,17 +754,22 @@ class TestCaCanadaBuysConnector(unittest.TestCase):
         self.assertIn("ai-ml", rec["taxonomy"]["categories"])
         _validate_against_schema(rec)
 
+    def test_fetch_ca_canadabuys_scaled_defaults(self) -> None:
+        sig = inspect.signature(fetch_ca_canadabuys)
+        self.assertEqual(sig.parameters["days_back"].default, 60)
+        self.assertEqual(sig.parameters["limit"].default, 120)
+
 
 class TestPhase1PipelineWiring(unittest.TestCase):
-    def test_cli_phase_1_connectors_include_ie_ted_exclude_us_sam_and_track_source_counts(self) -> None:
+    def test_cli_phase_1_connectors_include_ie_ted_and_etenders_exclude_us_sam(self) -> None:
         connector_names = [name for name, _ in cli.PHASE_1_CONNECTORS]
         self.assertEqual(
             connector_names,
-            ["EU_TED", "IE_TED", "UK_FTS", "UK_CF", "AU_AUSTENDER", "CA_CANADABUYS"],
+            ["EU_TED", "IE_TED", "IE_ETENDERS", "UK_FTS", "UK_CF", "AU_AUSTENDER", "CA_CANADABUYS"],
         )
         self.assertNotIn("US_SAM", connector_names)
 
-        def failing_connector(days_back: int = 30, limit: int = 40):
+        def failing_connector(days_back: int = 60, limit: int = 120):
             raise urllib.error.URLError("network egress blocked")
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -460,19 +777,20 @@ class TestPhase1PipelineWiring(unittest.TestCase):
             patched = tuple((name, failing_connector) for name, _ in cli.PHASE_1_CONNECTORS)
             with mock.patch.object(cli, "PHASE_1_CONNECTORS", patched):
                 res = cli.run_pipeline(
-                    days_back=30,
-                    limit=40,
+                    days_back=60,
+                    limit=120,
                     db_path=tmp / "tenders.sqlite3",
                     out_dir=tmp / "output",
                 )
 
             self.assertEqual(res["fetched"], 0)
-            self.assertEqual(len(res["errors"]), 6)
+            self.assertEqual(len(res["errors"]), 7)
             self.assertEqual(
                 res["counts_by_source"],
                 {
                     "EU_TED": 0,
                     "IE_TED": 0,
+                    "IE_ETENDERS": 0,
                     "UK_FTS": 0,
                     "UK_CF": 0,
                     "AU_AUSTENDER": 0,
@@ -510,7 +828,9 @@ class TestPhase1PipelineWiring(unittest.TestCase):
             return _FakeTextResponse(au_detail)
 
         with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
-            au_notices = fetch_au_austender(days_back=30, limit=10, today=REF_TODAY, detail_cooldown=0.0)
+            au_notices = fetch_au_austender(
+                days_back=30, limit=10, today=REF_TODAY, detail_cooldown=0.0, max_atm_pages=0
+            )
 
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
