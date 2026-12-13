@@ -158,7 +158,7 @@ class TenderSniperV1Tests(unittest.TestCase):
             manifest = export_json_db(db_path=db, data_dir=data_dir)
             self.assertEqual(manifest["schema_version"], "1.0")
             self.assertEqual(manifest["total_active"], 3)
-            self.assertEqual(manifest["counts_by_region"], {"eu": 1, "uk": 1, "us": 1})
+            self.assertEqual(manifest["counts_by_region"], {"eu": 1, "uk": 1, "au": 0, "ca": 0, "us": 1})
 
             active = json.loads((data_dir / "v1" / "active.json").read_text(encoding="utf-8"))
             by_uid = {r["uid"]: r for r in active}
