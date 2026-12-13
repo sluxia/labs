@@ -1524,7 +1524,7 @@ export default {
 
       // 16b. Authenticated Subscriber Matched Tenders Feed (Trial & Pro)
       if (request.method === 'GET' && path === '/api/matched-tenders') {
-        const user = await requireAuth(request, env);
+        const user = await getAuthenticatedUser(request, env);
         if (!user) return jsonResponse(request, 401, { error: 'Unauthorized' });
         if (!['trial', 'trialing', 'pro'].includes(user.plan_status)) {
           return jsonResponse(request, 403, { error: 'Active trial or Pro subscription required.' });
@@ -1583,7 +1583,7 @@ export default {
 
       // 16c. Authenticated Subscriber Tender Qualification Brief (Trial & Pro)
       if (request.method === 'GET' && path.startsWith('/api/tenders/') && path.endsWith('/brief')) {
-        const user = await requireAuth(request, env);
+        const user = await getAuthenticatedUser(request, env);
         if (!user) return jsonResponse(request, 401, { error: 'Unauthorized' });
         if (!['trial', 'trialing', 'pro'].includes(user.plan_status)) {
           return jsonResponse(request, 403, { error: 'Active trial or Pro subscription required.' });
