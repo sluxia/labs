@@ -1,10 +1,10 @@
 """Official public procurement API connectors for Tender Sniper.
 
-Uses only Python standard library HTTP/JSON/CSV clients against official open government APIs:
-- EU TED Search API v3 (keyless; Phase 1 English-only & Ireland filter)
+Uses only Python standard library HTTP/JSON/CSV/XML clients against official open government feeds:
+- EU TED Search API v3 (keyless; Phase 1 English-only & dedicated Ireland filter)
 - UK Find a Tender Service (FTS) OCDS API v1.0 (keyless)
 - UK Contracts Finder OCDS API (keyless)
-- Australia AusTender OCDS API (keyless)
+- Australia AusTender Public RSS feed + detail pages (keyless)
 - Canada CanadaBuys Open Tender CSV feed (keyless)
 - US SAM.gov Opportunities API v2 (optional; disabled in Phase 1 default runs)
 """
@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import csv
 import datetime
+import email.utils
+import html
 import io
 import json
 import os
@@ -21,6 +23,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import Any, Iterator
 
@@ -28,7 +31,7 @@ USER_AGENT = "SluxiaTenderSniper/0.1 (+https://github.com/sluxia/labs)"
 UK_FTS_API_BASE = "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages"
 UK_FTS_KEEP_TAGS = frozenset({"tender", "tenderUpdate", "tenderAmendment"})
 UK_FTS_DROP_TAGS = frozenset({"tenderCancellation"})
-AU_AUSTENDER_API_BASE = "https://api.tenders.gov.au/ocds/findByDates/atmPublished"
+AU_AUSTENDER_RSS_URL = "https://www.tenders.gov.au/public_data/rss/rss.xml"
 CA_CANADABUYS_CSV_URL = "https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv"
 CPV_CHECK_DIGIT_RE = re.compile(r"^(\d{8})-\d$")
 ENGLISH_LANG_CODES = frozenset({"eng", "en"})
@@ -64,6 +67,45 @@ IT_KEYWORD_RE = re.compile(
     r"\b(?:" + "|".join(re.escape(k) for k in IT_KEYWORDS) + r")\b",
     re.IGNORECASE,
 )
+
+AU_IT_KEYWORDS = (
+    "cyber",
+    "ict",
+    "digital",
+    "software",
+    "cloud",
+    "data",
+    "analytics",
+    "network",
+    "application",
+    "applications",
+    "platform",
+    "erp",
+    "crm",
+    "ai",
+    "automation",
+    "information technology",
+    "saas",
+    "devops",
+    "technology",
+    "it support",
+    "it security",
+    "information security",
+    "it system",
+    "it systems",
+    "information system",
+    "information systems",
+    "systems integration",
+    "managed it",
+)
+
+AU_IT_KEYWORD_RE = re.compile(
+    r"(?:\b(?:" + "|".join(re.escape(k) for k in AU_IT_KEYWORDS) + r")\b|(?-i:\bIT\b))",
+    re.IGNORECASE,
+)
+AU_TITLE_ATM_ID_RE = re.compile(r"^([A-Z0-9][A-Z0-9._/\-]{1,40}):\s+(.+)$")
+AU_LINK_GUID_RE = re.compile(r"/Atm/Show/([^/?#]+)", re.IGNORECASE)
+AU_DATE_RE = re.compile(r"\b(\d{1,2})-([A-Za-z]{3})-(\d{4})\b")
 
 
 @dataclass(slots=True)
@@ -334,10 +376,11 @@ def _extract_ted_notice_languages(item: dict[str, Any]) -> set[str]:
 
 
 def fetch_eu_ted(
-    days_back: int = 14,
-    limit: int = 25,
+    days_back: int = 30,
+    limit: int = 40,
     timeout: int = 25,
     today: datetime.date | None = None,
+    buyer_country: str | None = None,
 ) -> list[TenderNotice]:
     """Fetch open English-language EU & Ireland IT/Software notices from official TED Search API v3.
 
@@ -347,10 +390,12 @@ def fetch_eu_ted(
     ref_today = today or datetime.date.today()
     since_str = (ref_today - datetime.timedelta(days=days_back)).strftime("%Y%m%d")
     query = (
-        f"(classification-cpv=72000000 OR classification-cpv=48000000) "
+        f"(classification-cpv=72* OR classification-cpv=48*) "
         f"AND publication-date>={since_str} AND notice-type=cn-standard"
     )
-    fetch_limit = min(max(limit * 4, 50), 100)
+    if buyer_country and buyer_country.strip():
+        query += f" AND buyer-country={buyer_country.strip().upper()}"
+    fetch_limit = min(max(limit * 5, 100), 250)
     payload = {
         "query": query,
         "fields": [
@@ -441,6 +486,22 @@ def fetch_eu_ted(
         if len(notices) >= limit:
             break
     return notices
+
+
+def fetch_ie_ted(
+    days_back: int = 45,
+    limit: int = 30,
+    timeout: int = 25,
+    today: datetime.date | None = None,
+) -> list[TenderNotice]:
+    """Fetch open English-language Irish IT/Software notices from official TED Search API v3."""
+    return fetch_eu_ted(
+        days_back=max(days_back, 45),
+        limit=limit,
+        timeout=timeout,
+        today=today,
+        buyer_country="IRL",
+    )
 
 
 def fetch_uk_contracts_finder(
@@ -688,106 +749,209 @@ def fetch_uk_find_a_tender(
     return notices
 
 
-def _extract_austender_buyer_name(rel: dict[str, Any]) -> str:
-    buyer = (rel.get("buyer") or {}).get("name")
-    if buyer and str(buyer).strip():
-        return str(buyer).strip()
-    for party in rel.get("parties") or []:
-        if not isinstance(party, dict):
-            continue
-        roles = set(party.get("roles") or [])
-        if (roles & {"buyer", "procuringEntity"}) and party.get("name") and str(party["name"]).strip():
-            return str(party["name"]).strip()
-    return "Australian Government Agency"
+def _strip_html(raw: str | None) -> str:
+    if not raw:
+        return ""
+    text = re.sub(r"<[^>]+>", " ", raw)
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
-def _extract_austender_url(rel: dict[str, Any], tender: dict[str, Any], ocid: str) -> str:
-    fallback_doc_url: str | None = None
-    for doc in tender.get("documents") or []:
-        if not isinstance(doc, dict):
+def _parse_austender_date(raw: str | None) -> str | None:
+    """Parse AusTender date strings like '30-Jan-2027 2:00 pm (ACT Local Time)' or ISO dates."""
+    if not raw:
+        return None
+    text = str(raw).strip()
+    match = AU_DATE_RE.search(text)
+    if match:
+        day, mon, year = match.groups()
+        try:
+            return datetime.datetime.strptime(f"{day}-{mon}-{year}", "%d-%b-%Y").date().isoformat()
+        except ValueError:
+            pass
+    return _normalize_iso_date(text)
+
+
+def _parse_austender_rss(xml_text: str) -> list[dict[str, Any]]:
+    """Parse AusTender public RSS XML into candidate opportunity dicts."""
+    root = ET.fromstring(xml_text)
+    items: list[dict[str, Any]] = []
+    for item_el in root.findall(".//item"):
+        raw_title = _strip_html(item_el.findtext("title"))
+        link = (item_el.findtext("link") or "").strip()
+        guid = (item_el.findtext("guid") or "").strip()
+        desc = _strip_html(item_el.findtext("description"))
+        pub_raw = (item_el.findtext("pubDate") or "").strip()
+
+        pub_date: str | None = None
+        if pub_raw:
+            try:
+                dt = email.utils.parsedate_to_datetime(pub_raw)
+                if dt.tzinfo is not None:
+                    dt = dt.astimezone(datetime.timezone.utc)
+                pub_date = dt.date().isoformat()
+            except (TypeError, ValueError, OverflowError):
+                pub_date = _normalize_iso_date(pub_raw)
+
+        ext_id = ""
+        title = raw_title
+        title_match = AU_TITLE_ATM_ID_RE.match(raw_title)
+        if title_match:
+            ext_id = title_match.group(1).strip()
+            title = title_match.group(2).strip()
+        else:
+            link_match = AU_LINK_GUID_RE.search(link)
+            if link_match:
+                ext_id = link_match.group(1).strip()
+            elif guid:
+                guid_match = AU_LINK_GUID_RE.search(guid)
+                ext_id = guid_match.group(1).strip() if guid_match else guid
+
+        if not ext_id:
             continue
-        raw_url = str(doc.get("url") or "").strip()
-        if not raw_url.startswith(("http://", "https://")):
-            continue
-        if "tenders.gov.au" in raw_url:
-            return raw_url
-        if fallback_doc_url is None:
-            fallback_doc_url = raw_url
-    if fallback_doc_url:
-        return fallback_doc_url
-    atm_id = str(tender.get("id") or rel.get("id") or ocid).strip()
-    return f"https://www.tenders.gov.au/Atm/Show/{urllib.parse.quote(atm_id)}"
+
+        items.append(
+            {
+                "external_id": ext_id,
+                "title": title or raw_title or f"AusTender {ext_id}",
+                "link": link,
+                "description": desc,
+                "published_date": pub_date,
+            }
+        )
+    return items
+
+
+def _extract_austender_html_field(html_text: str, label_pattern: str) -> str:
+    """Extract a field value following a label from an AusTender ATM detail HTML page."""
+    pattern = re.compile(
+        rf"<(?:dt|th|span|div|label|strong|p)[^>]*>\s*(?:<[^>]+>\s*)*"
+        rf"(?:{label_pattern})\s*:?\s*"
+        rf"(?:</[^>]+>\s*)*</(?:dt|th|span|div|label|strong|p)>\s*"
+        rf"<(?:dd|td|div|span|p)[^>]*>(.*?)</(?:dd|td|div|span|p)>",
+        re.IGNORECASE | re.DOTALL,
+    )
+    match = pattern.search(html_text)
+    if not match:
+        return ""
+    return _strip_html(match.group(1))
+
+
+def _parse_austender_detail_html(html_text: str) -> dict[str, Any]:
+    """Parse Agency, Category (UNSPSC), Close Date & Time, and Description from AusTender HTML."""
+    buyer_name = _extract_austender_html_field(html_text, r"Agency")
+    category_raw = _extract_austender_html_field(html_text, r"Category")
+    close_raw = _extract_austender_html_field(
+        html_text, r"Close\s+Date(?:\s*(?:&amp;|&)\s*Time)?"
+    )
+    description = _extract_austender_html_field(html_text, r"Description")
+
+    unspsc_codes = sorted(set(re.findall(r"\b(\d{8})\b", category_raw)))
+    deadline_date = _parse_austender_date(close_raw)
+
+    return {
+        "buyer_name": buyer_name or None,
+        "cpv_codes": unspsc_codes,
+        "deadline_date": deadline_date,
+        "description": description or None,
+    }
 
 
 def fetch_au_austender(
-    days_back: int = 14,
-    limit: int = 25,
+    days_back: int = 30,
+    limit: int = 40,
     timeout: int = 25,
     today: datetime.date | None = None,
+    enrich_details: bool = True,
+    detail_cooldown: float = 0.25,
 ) -> list[TenderNotice]:
-    """Fetch open Australian Government IT/Software ATMs from the official AusTender OCDS API."""
+    """Fetch open Australian Government IT/Software ATMs from AusTender's public RSS feed."""
     ref_today = today or datetime.date.today()
-    start_iso = (ref_today - datetime.timedelta(days=days_back)).isoformat() + "T00:00:00Z"
-    end_iso = ref_today.isoformat() + "T23:59:59Z"
-    url = f"{AU_AUSTENDER_API_BASE}/{start_iso}/{end_iso}"
-    data = _fetch_json_with_retry(url, timeout=timeout)
+    min_pub_date = ref_today - datetime.timedelta(days=days_back)
 
+    rss_req = urllib.request.Request(
+        AU_AUSTENDER_RSS_URL,
+        headers={
+            "Accept": "application/rss+xml, application/xml, text/xml, */*;q=0.8",
+            "User-Agent": USER_AGENT,
+        },
+    )
+    with urllib.request.urlopen(rss_req, timeout=timeout) as resp:
+        rss_xml = resp.read().decode("utf-8", errors="replace")
+
+    candidates = _parse_austender_rss(rss_xml)
     notices: list[TenderNotice] = []
     seen_ids: set[str] = set()
-    for rel in data.get("releases") or []:
-        if not isinstance(rel, dict):
-            continue
-        tender = rel.get("tender") or {}
-        ocid = str(rel.get("ocid") or tender.get("id") or rel.get("id") or "").strip()
-        if not ocid or ocid in seen_ids:
+    detail_requests = 0
+
+    for item in candidates:
+        ext_id = item["external_id"]
+        if ext_id in seen_ids:
             continue
 
-        tags = {str(t).strip() for t in (rel.get("tag") or []) if t}
-        if tags & UK_FTS_DROP_TAGS:
+        pub_date = item["published_date"]
+        if pub_date:
+            try:
+                if datetime.date.fromisoformat(pub_date) < min_pub_date:
+                    continue
+            except ValueError:
+                pass
+        else:
+            pub_date = ref_today.isoformat()
+
+        title = item["title"]
+        rss_desc = item["description"]
+        haystack = f"{title} {rss_desc}"
+        if not (IT_KEYWORD_RE.search(haystack) or AU_IT_KEYWORD_RE.search(haystack)):
             continue
 
-        status = str(tender.get("status") or "").strip().lower()
-        if status in INACTIVE_TENDER_STATUSES:
-            continue
+        link = item["link"]
+        buyer_name = "Australian Government Agency"
+        cpv_codes: list[str] = []
+        deadline: str | None = None
+        full_desc = rss_desc
 
-        deadline = _normalize_iso_date((tender.get("tenderPeriod") or {}).get("endDate"))
+        if enrich_details and link.startswith(("http://", "https://")):
+            if detail_requests > 0 and detail_cooldown > 0:
+                time.sleep(detail_cooldown)
+            detail_requests += 1
+            try:
+                detail_req = urllib.request.Request(
+                    link,
+                    headers={"Accept": "text/html, */*;q=0.8", "User-Agent": USER_AGENT},
+                )
+                with urllib.request.urlopen(detail_req, timeout=timeout) as detail_resp:
+                    detail_html = detail_resp.read().decode("utf-8", errors="replace")
+                parsed = _parse_austender_detail_html(detail_html)
+                if parsed["buyer_name"]:
+                    buyer_name = parsed["buyer_name"]
+                if parsed["cpv_codes"]:
+                    cpv_codes = parsed["cpv_codes"]
+                if parsed["deadline_date"]:
+                    deadline = parsed["deadline_date"]
+                if parsed["description"]:
+                    full_desc = parsed["description"]
+            except Exception:  # noqa: BLE001
+                # Fail-soft to RSS fields on any HTTP/timeout/parse error.
+                pass
+
         if _is_expired_deadline(deadline, ref_today):
             continue
 
-        codes = _extract_ocds_classifications(tender)
-        title = str(tender.get("title") or "").strip()
-        desc = str(tender.get("description") or "").strip()
-        haystack = f"{title} {desc}"
-        is_it_unspsc = any(c.startswith(("43", "81")) for c in codes)
-        is_it_kw = bool(IT_KEYWORD_RE.search(haystack))
-        if not (is_it_unspsc or is_it_kw):
-            continue
-
-        buyer_name = _extract_austender_buyer_name(rel)
-        pub_date = (
-            _normalize_iso_date(rel.get("date"))
-            or _normalize_iso_date((tender.get("tenderPeriod") or {}).get("startDate"))
-            or ref_today.isoformat()
-        )
-        val_obj = tender.get("value") or tender.get("minValue") or {}
-        est_val = _parse_float(val_obj.get("amount"))
-        currency = str(val_obj.get("currency") or "AUD").upper() if est_val is not None else None
-        source_url = _extract_austender_url(rel, tender, ocid)
-
-        seen_ids.add(ocid)
+        source_url = link or f"https://www.tenders.gov.au/Atm/Show/{urllib.parse.quote(ext_id)}"
+        seen_ids.add(ext_id)
         notices.append(
             TenderNotice(
                 source="AU_AUSTENDER",
-                external_id=ocid,
-                title=title or f"AusTender {ocid}",
+                external_id=ext_id,
+                title=title or f"AusTender {ext_id}",
                 buyer_name=buyer_name,
                 country="AUS",
                 published_date=pub_date,
                 deadline_date=deadline,
-                estimated_value=est_val,
-                currency=currency,
-                cpv_codes=codes,
-                summary=_truncate_words(desc or title, max_len=1200),
+                estimated_value=None,
+                currency=None,
+                cpv_codes=cpv_codes,
+                summary=_truncate_words(full_desc or title, max_len=1200),
                 source_url=source_url,
                 raw_language="eng",
             )
@@ -799,14 +963,14 @@ def fetch_au_austender(
 
 
 def fetch_ca_canadabuys(
-    days_back: int = 14,
-    limit: int = 25,
+    days_back: int = 30,
+    limit: int = 40,
     timeout: int = 30,
     today: datetime.date | None = None,
 ) -> list[TenderNotice]:
     """Fetch open English Canadian IT/Software tenders from the official CanadaBuys open CSV feed."""
     ref_today = today or datetime.date.today()
-    min_pub_date = ref_today - datetime.timedelta(days=days_back)
+    min_pub_date = ref_today - datetime.timedelta(days=max(days_back, 90))
     req = urllib.request.Request(
         CA_CANADABUYS_CSV_URL,
         headers={"Accept": "text/csv, */*;q=0.8", "User-Agent": USER_AGENT},
@@ -940,10 +1104,11 @@ def fetch_ca_canadabuys(
                     raw_language="eng",
                 )
             )
-            if len(notices) >= limit:
-                break
 
-    return notices
+    # Prefer newest open IT tenders first, breaking ties by soonest valid deadline.
+    notices.sort(key=lambda n: n.deadline_date or "9999-12-31")
+    notices.sort(key=lambda n: n.published_date or "", reverse=True)
+    return notices[:limit]
 
 
 def fetch_us_sam_gov(days_back: int = 14, limit: int = 25, timeout: int = 25) -> list[TenderNotice]:

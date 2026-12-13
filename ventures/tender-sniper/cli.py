@@ -17,6 +17,7 @@ from sniper.connectors import (
     fetch_au_austender,
     fetch_ca_canadabuys,
     fetch_eu_ted,
+    fetch_ie_ted,
     fetch_uk_contracts_finder,
     fetch_uk_find_a_tender,
 )
@@ -29,6 +30,7 @@ DEFAULT_OUT = BASE_DIR / "output"
 # US SAM.gov is intentionally excluded from default Phase 1 runs.
 PHASE_1_CONNECTORS = (
     ("EU_TED", fetch_eu_ted),
+    ("IE_TED", fetch_ie_ted),
     ("UK_FTS", fetch_uk_find_a_tender),
     ("UK_CF", fetch_uk_contracts_finder),
     ("AU_AUSTENDER", fetch_au_austender),
@@ -38,13 +40,16 @@ PHASE_1_CONNECTORS = (
 
 def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> dict:
     errors: list[str] = []
+    counts_by_source: dict[str, int] = {}
     all_notices = []
 
     for name, fn in PHASE_1_CONNECTORS:
         try:
             batch = fn(days_back=days_back, limit=limit)
+            counts_by_source[name] = len(batch)
             all_notices.extend(batch)
         except Exception as exc:  # noqa: BLE001
+            counts_by_source[name] = 0
             errors.append(f"{name}: {exc}")
 
     stats = upsert_tenders(all_notices, db_path=db_path)
@@ -60,6 +65,7 @@ def run_pipeline(days_back: int, limit: int, db_path: Path, out_dir: Path) -> di
 
     return {
         "fetched": len(all_notices),
+        "counts_by_source": counts_by_source,
         "stored": stats["stored"],
         "amended": stats["amended"],
         "skipped_expired": stats["skipped_expired"],
@@ -80,8 +86,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     run_p = sub.add_parser("run", help="Ingest live tenders, normalize to v1, export JSON DB & digests")
-    run_p.add_argument("--days-back", type=int, default=14)
-    run_p.add_argument("--limit", type=int, default=20)
+    run_p.add_argument("--days-back", type=int, default=30)
+    run_p.add_argument("--limit", type=int, default=40)
     run_p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
 
     briefs_p = sub.add_parser("briefs", help="Export backend-only 1-page Go/No-Go briefs from SQLite store")
