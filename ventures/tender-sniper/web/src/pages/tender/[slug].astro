@@ -114,7 +114,7 @@ const jsonLd = {
         </div>
 
         <p id="briefProfileHint" style="display: none; margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);">
-          Add your team size, revenue band, jurisdictions, and certifications in your <a href={withBase('/workspace/')}>Business Profile</a> to unlock turnover ratio and certification checks on every notice.
+          Add your team size, revenue band, jurisdictions, and certifications in your <a href={withBase('/workspace/?tab=profile')}>Business Profile</a> to unlock turnover ratio and certification checks on every notice.
         </p>
 
         <!-- Dynamic Deep Bid Intelligence (rendered automatically from D1 analysis_json when enriched) -->
@@ -138,7 +138,7 @@ const jsonLd = {
         <button id="saveTenderBtn" type="button" class="icon-btn" aria-pressed="false">
           Save tender
         </button>
-        <a class="icon-btn" href={withBase('/workspace/')}>Adjust match preferences</a>
+        <a class="icon-btn" href={withBase('/workspace/?tab=preferences')}>Adjust match preferences</a>
       </div>
     </div>
 
