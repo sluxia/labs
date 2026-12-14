@@ -1,0 +1,163 @@
+---
+import Layout from '../layouts/Layout.astro';
+import {
+  CATEGORY_SLUGS,
+  PHASE_1_MARKETS,
+  absUrl,
+  formatCategoryLabel,
+} from '../lib/discovery.js';
+import { withBase } from '../lib/tenders.js';
+
+const siteOrigin = (Astro.site ? Astro.site.origin : 'https://openittenders.com').replace(/\/$/, '');
+const pageUrl = absUrl(Astro.site, '/feeds/');
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Public IT Tender RSS Feeds for Slack and Readers',
+    url: pageUrl,
+    description:
+      'Subscribe to live public-sector software, cloud, cybersecurity, data, and AI tender RSS feeds by market or capability in Slack, Microsoft Teams, or any RSS reader.',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'All open tenders', item: absUrl(Astro.site, '/') },
+      { '@type': 'ListItem', position: 2, name: 'RSS Feeds', item: pageUrl },
+    ],
+  },
+];
+---
+<Layout
+  title="Public IT Tender RSS Feeds for Slack & Readers | Open IT Tenders"
+  description="Plug live UK, Ireland, Australia, Canada, and EU English public-sector IT tender RSS feeds directly into Slack, Microsoft Teams, or your RSS reader."
+  jsonLd={jsonLd}
+>
+  <style>
+    .feed-list {
+      list-style: none;
+      margin: 0 0 28px;
+      padding: 0;
+      border-top: 1px solid var(--border);
+    }
+    .feed-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .feed-label {
+      font-weight: 600;
+      color: var(--ink);
+      font-size: var(--text-sm);
+    }
+    .feed-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+      word-break: break-all;
+    }
+    .feed-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+  </style>
+
+  <nav class="breadcrumb" aria-label="Breadcrumb" style="margin: 0 0 18px; font-size: var(--text-sm); color: var(--ink-muted);">
+    <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+      <li><a href={withBase('/')} style="color: var(--ink-muted);">All open tenders</a></li>
+      <li aria-hidden="true" style="opacity: 0.55;">/</li>
+      <li aria-current="page" style="color: var(--ink);">RSS Feeds</li>
+    </ol>
+  </nav>
+
+  <article class="sheet">
+    <h1>Public IT Tender RSS Feeds</h1>
+    <p class="hero-subtitle" style="max-width: 72ch; margin-bottom: 24px;">
+      Plug live public-sector software, cloud, cybersecurity, data, and AI contract listings directly into a Slack channel, Microsoft Teams channel, or RSS reader. Each feed refreshes with active notices and links straight to the full tender page on openittenders.com.
+    </p>
+
+    <h2>How to add a feed to Slack</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 24px; max-width: 72ch;">
+      Open the Slack channel where you track pipeline opportunities (for example, <code>#public-tenders</code>), type <code>/feed subscribe https://openittenders.com/rss/uk.xml</code>, and press Enter. Slack posts newly published contracts automatically without any extra app setup.
+    </p>
+
+    <h2>All markets feed</h2>
+    <ul class="feed-list">
+      <li class="feed-row">
+        <div>
+          <div class="feed-label">All 5 English Markets (UK, Ireland, Australia, Canada, EU English)</div>
+          <div class="feed-url">{siteOrigin}/rss.xml</div>
+        </div>
+        <div class="feed-actions">
+          <button type="button" class="icon-btn copy-feed-btn" data-url={`${siteOrigin}/rss.xml`} style="padding: 6px 12px; font-size: var(--text-xs);">Copy URL</button>
+          <a class="icon-btn" href={withBase('/rss.xml')} style="padding: 6px 12px; font-size: var(--text-xs);">Open XML</a>
+        </div>
+      </li>
+    </ul>
+
+    <h2>Feeds by market</h2>
+    <ul class="feed-list">
+      {PHASE_1_MARKETS.map((m) => {
+        const u = `${siteOrigin}/rss/${m.slug}.xml`;
+        return (
+          <li class="feed-row">
+            <div>
+              <div class="feed-label">{m.fullName} IT Tenders</div>
+              <div class="feed-url">{u}</div>
+            </div>
+            <div class="feed-actions">
+              <button type="button" class="icon-btn copy-feed-btn" data-url={u} style="padding: 6px 12px; font-size: var(--text-xs);">Copy URL</button>
+              <a class="icon-btn" href={withBase(`/rss/${m.slug}.xml`)} style="padding: 6px 12px; font-size: var(--text-xs);">Open XML</a>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+
+    <h2>Feeds by IT capability</h2>
+    <ul class="feed-list">
+      {CATEGORY_SLUGS.map((cat) => {
+        const u = `${siteOrigin}/rss/${cat}.xml`;
+        return (
+          <li class="feed-row">
+            <div>
+              <div class="feed-label">{formatCategoryLabel(cat)}</div>
+              <div class="feed-url">{u}</div>
+            </div>
+            <div class="feed-actions">
+              <button type="button" class="icon-btn copy-feed-btn" data-url={u} style="padding: 6px 12px; font-size: var(--text-xs);">Copy URL</button>
+              <a class="icon-btn" href={withBase(`/rss/${cat}.xml`)} style="padding: 6px 12px; font-size: var(--text-xs);">Open XML</a>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+
+    <div style="padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <span style="font-size: var(--text-sm); color: var(--ink-muted);">
+        Need custom budget floors, lead-time filters, and structured qualification briefs in your private workspace?
+      </span>
+      <a class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+    </div>
+  </article>
+
+  <script is:inline>
+    document.querySelectorAll('.copy-feed-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const u = btn.getAttribute('data-url') || '';
+        try {
+          await navigator.clipboard.writeText(u);
+          const prev = btn.textContent;
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = prev; }, 1600);
+        } catch {}
+      });
+    });
+  </script>
+</Layout>
