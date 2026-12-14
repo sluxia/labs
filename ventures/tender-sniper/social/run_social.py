@@ -62,38 +62,29 @@ def _post_slack(channel_env: str, text: str, username: str | None = None) -> boo
         return False
 
 
-def _resolve_mgr_mention() -> str:
-    """Return a real Slack <@USER_ID> mention for the reviewing manager."""
-    explicit = os.environ.get("SLACK_MGR_REVIEWER_ID", "").strip()
-    if explicit:
-        cleaned = explicit.strip("<>@")
-        return f"<@{cleaned}>"
-    token = os.environ.get("SLACK_BOT_TOKEN", "").strip()
-    if token:
-        try:
-            req = urllib.request.Request(
-                "https://slack.com/api/users.list",
-                headers={"Authorization": f"Bearer {token}"},
-                method="GET",
-            )
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            for member in data.get("members") or []:
-                if member.get("deleted"):
-                    continue
-                haystack = " ".join(
-                    str(v or "").lower()
-                    for v in (
-                        member.get("name"),
-                        member.get("real_name"),
-                        (member.get("profile") or {}).get("display_name"),
-                    )
-                )
-                if "mgr-reviewer" in haystack or "reviewer" in haystack:
-                    return f"<@{member['id']}>"
-        except Exception as exc:
-            print(f"[slack] users.list lookup failed: {exc}", file=sys.stderr)
-    return "@mgr-reviewer"
+def _is_live_tender_page(url: str) -> bool:
+    """Verify the live URL renders a real tender page and not the homepage SPA fallback."""
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+            ),
+            "Accept": "text/html,application/xhtml+xml",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            if resp.status != 200:
+                return False
+            html = resp.read(32768).decode("utf-8", errors="ignore").lower()
+            if "open public it tenders, curated daily" in html:
+                return False
+            return "<h1" in html
+    except Exception:
+        return False
 
 
 def _upload_file_to_slack(channel_env: str, file_path: Path, title: str, initial_comment: str = "") -> bool:
@@ -237,8 +228,17 @@ def cmd_produce(args: argparse.Namespace) -> int:
     else:
         if not secret:
             raise RuntimeError("INTERNAL_DIGEST_SECRET is required when not using --local-json")
-        res = _api_request("GET", f"{api_base}/api/internal/social/next", secret)
-        tender = res.get("tender")
+        tender = None
+        for _attempt in range(8):
+            res = _api_request("GET", f"{api_base}/api/internal/social/next", secret)
+            cand = res.get("tender")
+            if not cand:
+                break
+            cand_url = f"{api_base}/tender/{cand['slug']}/"
+            if args.skip_media or _is_live_tender_page(cand_url):
+                tender = cand
+                break
+            print(f"[social] skipping {cand['slug']} (live page not yet published at {cand_url})", file=sys.stderr)
 
     if not tender:
         print(json.dumps({"ok": True, "skipped": True, "reason": "No unfilmed enriched tenders available"}))
@@ -298,12 +298,12 @@ def cmd_produce(args: argparse.Namespace) -> int:
 
     if not args.dry_run:
         run_url = os.environ.get("GITHUB_RUN_URL", str(out_dir))
+        task_id = f"SOC-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M')}"
         _submit_to_ops_board(slug, tender.get("title", slug), run_url)
         captions = copy_bundle["captions"]
-        mgr_mention = _resolve_mgr_mention()
         review_msg = (
-            f"🔎 {mgr_mention} — *[PENDING_REVIEW]* `@agent-social-media` · `{slug}`\n"
-            f"• *Tender:* {tender.get('title')}\n"
+            f"🔎 `@agent-social-media` submitted *{task_id}* for `@mgr-reviewer`: *{tender.get('title')}*\n"
+            f"• *Slug:* `{slug}`\n"
             f"• *URL:* {tender_url}\n"
             f"• *Artifacts:* {run_url}\n"
             f"• *Goal:* Grab attention & drive free-trial signups on openittenders.com\n"
@@ -380,7 +380,7 @@ def main() -> int:
     p_prod = sub.add_parser("produce", help="Select 1 random enriched tender, record 9:16 video + captions, submit for review")
     p_prod.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
     p_prod.add_argument("--local-json", help="Optional local active.json for offline/dry testing")
-    p_prod.add_argument("--voice", default="en-GB-RyanNeural")
+    p_prod.add_argument("--voice", default="en-US-AvaMultilingualNeural")
     p_prod.add_argument("--skip-media", action="store_true", help="Skip TTS/Playwright (copy generation only)")
     p_prod.add_argument("--dry-run", action="store_true", help="Do not update D1, Sheets, or Slack")
 
