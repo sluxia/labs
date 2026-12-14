@@ -159,6 +159,7 @@ jobs:
             npm ci
             npm run build
             npx --yes wrangler@3 pages deploy dist --project-name=open-it-tenders --branch=main --commit-dirty=true
+            python3 ../scripts/ping_indexnow.py --dist dist || true
           else
             echo "Skipping Cloudflare Pages deploy (CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID not set)"
           fi

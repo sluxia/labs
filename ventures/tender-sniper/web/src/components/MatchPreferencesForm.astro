@@ -230,6 +230,27 @@ const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
       return Array.from(form.querySelectorAll(`input[name="${name}"]:checked`)).map((el) => el.value);
     }
 
+    // Apply 1-click prefill from /tools/readiness-check/ when present
+    try {
+      const rawPrefill = localStorage.getItem('oit_readiness_prefill');
+      if (rawPrefill) {
+        const pf = JSON.parse(rawPrefill);
+        if (pf && Date.now() - Number(pf.ts || 0) < 30 * 60 * 1000) {
+          if (Array.isArray(pf.markets) && pf.markets.length) {
+            form.querySelectorAll('input[name="target_markets"]').forEach((cb) => {
+              cb.checked = pf.markets.includes(cb.value);
+            });
+          }
+          if (pf.category) {
+            form.querySelectorAll('input[name="categories"]').forEach((cb) => {
+              cb.checked = cb.value === pf.category;
+            });
+          }
+        }
+        localStorage.removeItem('oit_readiness_prefill');
+      }
+    } catch {}
+
     function updateRecap() {
       if (!recapBox) return;
       const markets = getSelected('target_markets');
