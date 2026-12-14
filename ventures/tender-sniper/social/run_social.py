@@ -37,22 +37,63 @@ def _api_request(method: str, url: str, secret: str, body: dict[str, Any] | None
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _post_slack(channel_env: str, text: str) -> bool:
+def _post_slack(channel_env: str, text: str, username: str | None = None) -> bool:
     token = os.environ.get("SLACK_BOT_TOKEN", "").strip()
     channel = os.environ.get(channel_env, "").strip()
     if not token or not channel:
         return False
+    payload: dict[str, Any] = {"channel": channel, "text": text}
+    if username:
+        payload["username"] = username
     req = urllib.request.Request(
         "https://slack.com/api/chat.postMessage",
-        data=json.dumps({"channel": channel, "text": text}).encode("utf-8"),
+        data=json.dumps(payload).encode("utf-8"),
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json; charset=utf-8"},
         method="POST",
     )
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
-            return bool(json.loads(resp.read().decode("utf-8")).get("ok"))
-    except Exception:
+            body = json.loads(resp.read().decode("utf-8"))
+            if not body.get("ok"):
+                print(f"[slack] chat.postMessage error: {body.get('error')}", file=sys.stderr)
+            return bool(body.get("ok"))
+    except Exception as exc:
+        print(f"[slack] chat.postMessage exception: {exc}", file=sys.stderr)
         return False
+
+
+def _resolve_mgr_mention() -> str:
+    """Return a real Slack <@USER_ID> mention for the reviewing manager."""
+    explicit = os.environ.get("SLACK_MGR_REVIEWER_ID", "").strip()
+    if explicit:
+        cleaned = explicit.strip("<>@")
+        return f"<@{cleaned}>"
+    token = os.environ.get("SLACK_BOT_TOKEN", "").strip()
+    if token:
+        try:
+            req = urllib.request.Request(
+                "https://slack.com/api/users.list",
+                headers={"Authorization": f"Bearer {token}"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            for member in data.get("members") or []:
+                if member.get("deleted"):
+                    continue
+                haystack = " ".join(
+                    str(v or "").lower()
+                    for v in (
+                        member.get("name"),
+                        member.get("real_name"),
+                        (member.get("profile") or {}).get("display_name"),
+                    )
+                )
+                if "mgr-reviewer" in haystack or "reviewer" in haystack:
+                    return f"<@{member['id']}>"
+        except Exception as exc:
+            print(f"[slack] users.list lookup failed: {exc}", file=sys.stderr)
+    return "@mgr-reviewer"
 
 
 def _upload_file_to_slack(channel_env: str, file_path: Path, title: str, initial_comment: str = "") -> bool:
@@ -60,20 +101,32 @@ def _upload_file_to_slack(channel_env: str, file_path: Path, title: str, initial
     token = os.environ.get("SLACK_BOT_TOKEN", "").strip()
     channel = os.environ.get(channel_env, "").strip()
     if not token or not channel or not file_path.exists():
+        print(
+            f"[slack] skipping upload: token={bool(token)} channel={bool(channel)} exists={file_path.exists()}",
+            file=sys.stderr,
+        )
         return False
     raw_bytes = file_path.read_bytes()
     try:
         import urllib.parse
 
-        qs = urllib.parse.urlencode({"filename": file_path.name, "length": len(raw_bytes)})
+        form = urllib.parse.urlencode({"filename": file_path.name, "length": len(raw_bytes)}).encode("utf-8")
         req1 = urllib.request.Request(
-            f"https://slack.com/api/files.getUploadURLExternal?{qs}",
-            headers={"Authorization": f"Bearer {token}"},
-            method="GET",
+            "https://slack.com/api/files.getUploadURLExternal",
+            data=form,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
+            method="POST",
         )
         with urllib.request.urlopen(req1, timeout=15) as resp1:
             info = json.loads(resp1.read().decode("utf-8"))
         if not info.get("ok"):
+            print(
+                f"[slack] files.getUploadURLExternal failed: {info.get('error')} needed={info.get('needed')}",
+                file=sys.stderr,
+            )
             return False
 
         req2 = urllib.request.Request(
@@ -84,6 +137,7 @@ def _upload_file_to_slack(channel_env: str, file_path: Path, title: str, initial
         )
         with urllib.request.urlopen(req2, timeout=60) as resp2:
             if resp2.status >= 400:
+                print(f"[slack] binary upload HTTP {resp2.status}", file=sys.stderr)
                 return False
 
         payload: dict[str, Any] = {
@@ -99,8 +153,12 @@ def _upload_file_to_slack(channel_env: str, file_path: Path, title: str, initial
             method="POST",
         )
         with urllib.request.urlopen(req3, timeout=15) as resp3:
-            return bool(json.loads(resp3.read().decode("utf-8")).get("ok"))
-    except Exception:
+            res3 = json.loads(resp3.read().decode("utf-8"))
+            if not res3.get("ok"):
+                print(f"[slack] files.completeUploadExternal failed: {res3.get('error')}", file=sys.stderr)
+            return bool(res3.get("ok"))
+    except Exception as exc:
+        print(f"[slack] file upload exception: {exc}", file=sys.stderr)
         return False
 
 
@@ -242,12 +300,14 @@ def cmd_produce(args: argparse.Namespace) -> int:
         run_url = os.environ.get("GITHUB_RUN_URL", str(out_dir))
         _submit_to_ops_board(slug, tender.get("title", slug), run_url)
         captions = copy_bundle["captions"]
+        mgr_mention = _resolve_mgr_mention()
         review_msg = (
-            f"*[PENDING_REVIEW] @agent-social-media* — `{slug}`\n"
+            f"🔎 {mgr_mention} — *[PENDING_REVIEW]* `@agent-social-media` · `{slug}`\n"
             f"• *Tender:* {tender.get('title')}\n"
             f"• *URL:* {tender_url}\n"
+            f"• *Artifacts:* {run_url}\n"
             f"• *Goal:* Grab attention & drive free-trial signups on openittenders.com\n"
-            f"• *@mgr-reviewer Rubric (1–5):* (1) 3s scroll-stopping hook, (2) clear signup CTA, "
+            f"• *Rubric (1–5):* (1) 3s scroll-stopping hook, (2) clear signup CTA, "
             f"(3) 9:16 mobile readability & audio sync, (4) OpSec & factual accuracy\n\n"
             f"*Voiceover Script:*\n```{copy_bundle['voiceover_script']}```\n"
             f"*LinkedIn:* ```{captions['linkedin']}```\n"
@@ -255,7 +315,7 @@ def cmd_produce(args: argparse.Namespace) -> int:
         )
         uploaded = _upload_file_to_slack("SLACK_CH_REVIEWS", mp4_path, f"{slug}.mp4", review_msg)
         if not uploaded:
-            _post_slack("SLACK_CH_REVIEWS", review_msg)
+            _post_slack("SLACK_CH_REVIEWS", review_msg, username="agent-social-media")
 
     print(json.dumps({"ok": True, "slug": slug, "out_dir": str(out_dir), "duration_sec": duration_sec}))
     return 0
