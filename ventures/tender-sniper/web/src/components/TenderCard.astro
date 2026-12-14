@@ -3,7 +3,7 @@ import { countryFlag, formatBudget, formatCategoryLabel, withBase } from '../lib
 
 const { tender } = Astro.props;
 const budgetText = formatBudget(tender.budget);
-const isGo = tender.verdict === 'STRONG_GO';
+const isUrgent = tender.days_remaining != null && Number(tender.days_remaining) <= 10;
 const cats = tender.taxonomy?.categories || [];
 const catsText = cats.map(formatCategoryLabel).join(', ');
 const flag = countryFlag(tender.country_code || tender.region);
@@ -26,6 +26,7 @@ const searchBlob = `${tender.title} ${tender.buyer.name} ${tender.country_name} 
 ---
 <article
   class="ledger-row"
+  data-slug={tender.slug}
   data-region={tender.region.toLowerCase()}
   data-country={(tender.country_code || '').toUpperCase()}
   data-categories={cats.join(',')}
@@ -34,8 +35,8 @@ const searchBlob = `${tender.title} ${tender.buyer.name} ${tender.country_name} 
   data-search={searchBlob}
 >
   <div>
-    <div class={`ledger-score ${isGo ? 'score-go' : 'score-review'}`}>
-      {isGo ? 'High fit' : 'Review'}
+    <div class="ledger-score" style={isUrgent ? 'color: var(--signal);' : 'color: var(--ink);'}>
+      {isUrgent ? 'Closing soon' : 'Open'}
     </div>
     <div class="ledger-meta">{flag ? `${flag} ` : ''}{tender.region} · {tender.country_code}</div>
   </div>
