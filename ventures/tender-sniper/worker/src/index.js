@@ -2037,18 +2037,20 @@ export default {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
         const limit = Math.min(250, Math.max(10, Number(url.searchParams.get('limit') || 200)));
         const { results } = await env.DB.prepare(
-          `SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at, roundup_featured_at
+          `SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, analysis_json, updated_at, roundup_featured_at
            FROM live_tenders
            WHERE title IS NOT NULL AND title != ''
              AND buyer_name IS NOT NULL AND buyer_name != ''
-           ORDER BY (roundup_featured_at IS NULL) DESC, roundup_featured_at ASC, score DESC, updated_at DESC
+           ORDER BY (roundup_featured_at IS NULL) DESC, (budget_eur > 0) DESC, (analysis_json IS NOT NULL AND analysis_json != '') DESC, roundup_featured_at ASC, score DESC
            LIMIT ?`
         )
           .bind(limit)
           .all();
         const tenders = (results || []).map((r) => {
           let payload = {};
+          let analysis = null;
           try { payload = JSON.parse(r.payload_json || '{}'); } catch {}
+          try { analysis = r.analysis_json ? JSON.parse(r.analysis_json) : null; } catch {}
           return {
             slug: r.slug,
             uid: r.uid,
@@ -2061,6 +2063,7 @@ export default {
             score: r.score,
             roundup_featured_at: r.roundup_featured_at || null,
             payload,
+            analysis,
           };
         });
         return jsonResponse(request, 200, { ok: true, count: tenders.length, tenders });
@@ -2087,29 +2090,38 @@ export default {
         const nowMs = Date.now();
         const minDl = new Date(nowMs + 7 * 86400_000).toISOString().slice(0, 10);
         const maxDl = new Date(nowMs + 60 * 86400_000).toISOString().slice(0, 10);
-        const { results } = await env.DB.prepare(
-          `SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at
+        const { results: enrichedRows } = await env.DB.prepare(
+          `SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, analysis_json, updated_at
            FROM live_tenders
            WHERE social_status IS NULL
              AND title IS NOT NULL AND title != ''
              AND buyer_name IS NOT NULL AND buyer_name != ''
+             AND analysis_json IS NOT NULL AND analysis_json != ''
              AND (deadline_at IS NULL OR deadline_at = '' OR (substr(deadline_at, 1, 10) >= ? AND substr(deadline_at, 1, 10) <= ?))
-           ORDER BY updated_at DESC, score DESC
-           LIMIT 25`
+           ORDER BY score DESC, updated_at DESC
+           LIMIT 40`
         )
           .bind(minDl, maxDl)
           .all();
 
-        const candidate = pickRandomSocialCandidate(results || []);
+        const pool = enrichedRows || [];
+        const priced = pool.filter((r) => Number(r.budget_eur || 0) > 0);
+        const unpriced = pool.filter((r) => !r.budget_eur || Number(r.budget_eur) <= 0);
+        let chosenPool = pool;
+        if (priced.length > 0 && unpriced.length > 0) {
+          chosenPool = Math.random() < 0.70 ? priced : unpriced;
+        } else if (priced.length > 0) {
+          chosenPool = priced;
+        }
+
+        const candidate = pickRandomSocialCandidate(chosenPool);
         if (!candidate) {
           return jsonResponse(request, 200, { ok: true, tender: null });
         }
         let payload = {};
-        try {
-          payload = JSON.parse(candidate.payload_json || '{}');
-        } catch {
-          payload = {};
-        }
+        let analysis = null;
+        try { payload = JSON.parse(candidate.payload_json || '{}'); } catch {}
+        try { analysis = candidate.analysis_json ? JSON.parse(candidate.analysis_json) : null; } catch {}
         return jsonResponse(request, 200, {
           ok: true,
           tender: {
@@ -2124,6 +2136,7 @@ export default {
             score: candidate.score,
             updated_at: candidate.updated_at,
             payload,
+            analysis,
           },
         });
       }

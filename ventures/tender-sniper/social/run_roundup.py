@@ -44,6 +44,7 @@ from social.script_and_captions import (  # noqa: E402
     _format_budget_spoken,
     _iso_date_to_words,
     normalize_voiceover_for_speech,
+    select_social_variant,
     validate_social_copy,
 )
 
@@ -365,9 +366,9 @@ def build_roundup_content(
             }
         )
 
-    cta_spoken = (
-        f"For these {count_word} contracts and hundreds of other open tenders available right now, "
-        f"take action today and start your free three-day trial at Open I T Tenders dot com."
+    cta_spoken = select_social_variant().get("closer") or (
+        "Go to Open I T Tenders dot com and start your free three-day trial to get the full tender details, "
+        "and share this video with your community for anyone looking for an opportunity like this."
     )
     segments.append(("cta", cta_spoken))
 
@@ -429,9 +430,30 @@ def build_roundup_content(
         }
     )
 
+    # Variant A combined-pot display when all roundup cards share a disclosed currency
+    currencies = set()
+    total_amt = 0.0
+    for t in tenders:
+        p = t.get("payload") or t
+        b = p.get("budget") or {}
+        amt = float(b.get("amount") or 0)
+        cur = str(b.get("currency") or "").strip().upper()
+        if amt > 0 and cur:
+            currencies.add(cur)
+            total_amt += amt
+        else:
+            currencies.clear()
+            total_amt = 0.0
+            break
+    combined_budget_disp = ""
+    if len(currencies) == 1 and total_amt > 0:
+        cur = next(iter(currencies))
+        combined_budget_disp = f"{cur} {total_amt / 1_000_000:.1f}M" if total_amt >= 1_000_000 else f"{cur} {round(total_amt / 1_000):,}k"
+
     return {
         "spec": spec,
         "headline": headline,
+        "combined_budget": combined_budget_disp,
         "kicker": c_meta["kicker"],
         "tag": m_meta["tag"],
         "pexels_queries": m_meta["pexels"],
@@ -735,23 +757,22 @@ def render_roundup_video(
     <div class="tag" id="topTag">{html.escape(content['tag'])}</div>
   </div>
   <div class="scene active" id="scene_cover">
-    <div style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;">
-      {html.escape(content['kicker'])}
-    </div>
-    <h1 style="font-size:40px;line-height:1.06;margin-bottom:14px;">{html.escape(content['headline'])}</h1>
-    <p style="font-size:15px;line-height:1.45;color:var(--ink-muted);margin-bottom:20px;">
+    {f'<div style="font-size:11px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:6px;">COMBINED CONTRACT VALUE</div><div style="font-family:Newsreader,Georgia,serif;font-size:54px;font-weight:700;line-height:0.98;letter-spacing:-0.03em;color:var(--signal);margin-bottom:14px;">{html.escape(content["combined_budget"])}</div>' if content.get("combined_budget") else f'<div style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;">{html.escape(content["kicker"])}</div>'}
+    <h1 style="font-size:{34 if content.get('combined_budget') else 40}px;line-height:1.06;margin-bottom:14px;">{html.escape(content['headline'])}</h1>
+    <p style="font-size:15px;line-height:1.45;color:var(--ink-muted);margin-bottom:18px;">
       Funded public contracts open for agency bids right now.
     </p>
     <div>{teaser_rows_html}</div>
   </div>
   {"".join(item_scenes_html)}
   <div class="scene" id="scene_cta">
-    <div class="reveal" data-step="kicker" style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;">DAILY MATCHED BRIEFINGS</div>
-    <h1 class="reveal" data-step="headline" style="font-size:38px;line-height:1.08;margin-bottom:16px;">Get matched public-sector briefs delivered daily</h1>
-    <p class="reveal" data-step="sub" style="font-size:15px;line-height:1.48;color:var(--ink-muted);margin-bottom:26px;">Structured requirements, buyer context, and deadlines across UK, Ireland, Canada, Australia, and Europe.</p>
+    <div class="reveal" data-step="kicker" style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;">FULL BRIEF &amp; DOCUMENTS</div>
+    <h1 class="reveal" data-step="headline" style="font-size:38px;line-height:1.08;margin-bottom:16px;">Access official documents &amp; bid criteria</h1>
+    <p class="reveal" data-step="sub" style="font-size:15px;line-height:1.48;color:var(--ink-muted);margin-bottom:24px;">Submission portal links, qualification checklists, and matched tenders across UK, Ireland, Canada, Australia, and Europe.</p>
     <div class="reveal" data-step="btn">
       <span class="btn-cta" id="ctaBtn">Start 3-day free trial</span>
       <div style="margin-top:16px;font-size:16px;font-weight:700;color:var(--ink);">openittenders.com</div>
+      <div style="margin-top:8px;font-size:13px;font-weight:600;color:var(--ink-muted);">Share with someone in your community who bids on contracts like this</div>
     </div>
   </div>
   <div class="caption-zone"><div class="caption-pill" id="captionPill" style="opacity:0;"></div></div>

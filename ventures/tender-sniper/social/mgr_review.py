@@ -204,10 +204,10 @@ def evaluate_bundle(bundle: dict[str, Any], *, check_media: bool = True, use_llm
     if use_llm:
         prompt = (
             "You are @mgr-reviewer for Open IT Tenders (openittenders.com). "
-            "Evaluate this 9:16 social reel deliverable against our 4-point rubric:\n"
-            "1. 3-second scroll-stopping hook for software/cloud/AI agencies\n"
-            "2. Clear 3-day free trial signup CTA to openittenders.com\n"
-            "3. Natural spoken flow (no awkward symbols, cutoffs, or repetition)\n"
+            "Evaluate this 9:16 social reel deliverable (4-scene 55-75s deep-dive or Top 3/5 roundup) against our 4-point rubric:\n"
+            "1. Scroll-stopping opening hook (bold monetary value when disclosed, or clear buyer/scope hook)\n"
+            "2. Clear 3-day free trial signup CTA to openittenders.com plus community share prompt\n"
+            "3. Natural spoken flow (complete sentences, clean English, spelled-out currencies/dates, no awkward raw codes or mid-word truncations)\n"
             "4. Strict OpSec & factual accuracy (no tech stack/backend leaks, no Go/No-Go verdicts)\n\n"
             f"Kind: {bundle.get('kind', 'single')}\n"
             f"Title: {bundle.get('title') or bundle.get('headline')}\n"
