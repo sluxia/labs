@@ -2033,6 +2033,38 @@ export default {
       }
 
       // 18. Internal Social Media Agent Endpoints (uses 2 columns on live_tenders)
+      if (request.method === 'GET' && path === '/api/internal/social/pool') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const limit = Math.min(200, Math.max(10, Number(url.searchParams.get('limit') || 150)));
+        const { results } = await env.DB.prepare(
+          `SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at
+           FROM live_tenders
+           WHERE title IS NOT NULL AND title != ''
+             AND buyer_name IS NOT NULL AND buyer_name != ''
+           ORDER BY score DESC, updated_at DESC
+           LIMIT ?`
+        )
+          .bind(limit)
+          .all();
+        const tenders = (results || []).map((r) => {
+          let payload = {};
+          try { payload = JSON.parse(r.payload_json || '{}'); } catch {}
+          return {
+            slug: r.slug,
+            uid: r.uid,
+            region: r.region,
+            country_code: r.country_code,
+            title: r.title,
+            buyer_name: r.buyer_name,
+            deadline_at: r.deadline_at,
+            budget_eur: r.budget_eur,
+            score: r.score,
+            payload,
+          };
+        });
+        return jsonResponse(request, 200, { ok: true, count: tenders.length, tenders });
+      }
+
       if (request.method === 'GET' && path === '/api/internal/social/next') {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
         const { results } = await env.DB.prepare(

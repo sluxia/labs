@@ -1,0 +1,68 @@
+name: Social Roundup Agent (Top 3 / Top 5 Reels)
+
+on:
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: "Visual theme (auto, light, or dark)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - light
+          - dark
+      count:
+        description: "Number of tenders in roundup (3 or 5)"
+        required: false
+        default: "3"
+        type: choice
+        options:
+          - "3"
+          - "5"
+
+permissions:
+  contents: read
+
+jobs:
+  produce-roundup-reel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright, edge-tts, ffmpeg & Chromium
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --upgrade pip
+          python3 -m pip install playwright edge-tts
+          python3 -m playwright install --with-deps chromium
+
+      - name: Produce 9:16 Roundup Reel (Continuous Pexels B-Roll + WordBoundary Karaoke Captions)
+        env:
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CH_REVIEWS: ${{ secrets.SLACK_CH_REVIEWS }}
+          GITHUB_RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          set -o pipefail
+          THEME="${{ github.event.inputs.theme || 'auto' }}"
+          COUNT="${{ github.event.inputs.count || '3' }}"
+          if ! PYTHONPATH=ventures/tender-sniper python3 ventures/tender-sniper/social/run_roundup.py --theme "$THEME" --count "$COUNT" 2>&1 | tee /tmp/roundup_run.log; then
+            ERR=$(tail -n 12 /tmp/roundup_run.log | tr '\n' ' ')
+            echo "::error::Roundup agent failed: $ERR"
+            exit 1
+          fi
+
+      - name: Upload produced roundup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: social-roundup-${{ github.run_id }}
+          path: ventures/tender-sniper/output/social_roundups/
+          retention-days: 14
