@@ -45,12 +45,20 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
     }
     .ws-tabs {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 4px;
       border-bottom: 1px solid var(--border);
       margin-bottom: 28px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .ws-tabs::-webkit-scrollbar {
+      display: none;
     }
     .ws-tab {
+      flex: 0 0 auto;
+      white-space: nowrap;
       background: transparent;
       border: 0;
       border-bottom: 2px solid transparent;

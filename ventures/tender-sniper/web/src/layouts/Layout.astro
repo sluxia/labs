@@ -1273,6 +1273,10 @@ const intlCategoryCombos = [
       html.oit-authed [data-anon-only] { display: none !important; }
       html:not(.oit-authed) [data-auth-only] { display: none !important; }
 
+      @media (max-width: 760px) {
+        #navSignOutDesktop { display: none !important; }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         html { scroll-behavior: auto; }
         * { transition-duration: 0.01ms !important; }
