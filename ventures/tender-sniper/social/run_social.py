@@ -251,7 +251,7 @@ def _submit_to_ops_board(slug: str, title: str, artifact_note: str) -> None:
 
 
 def cmd_produce(args: argparse.Namespace) -> int:
-    from social.record_video import record_screen_and_mux, synthesize_voiceover_with_timings
+    from social.record_video import render_single_editorial_video
     from social.script_and_captions import generate_social_copy
 
     api_base = os.environ.get("OIT_API_BASE", DEFAULT_API_BASE).rstrip("/")
@@ -262,20 +262,11 @@ def cmd_produce(args: argparse.Namespace) -> int:
     else:
         if not secret:
             raise RuntimeError("INTERNAL_DIGEST_SECRET is required when not using --local-json")
-        tender = None
-        for _attempt in range(8):
-            res = _api_request("GET", f"{api_base}/api/internal/social/next", secret)
-            cand = res.get("tender")
-            if not cand:
-                break
-            cand_url = f"{api_base}/tender/{cand['slug']}/"
-            if args.skip_media or _is_live_tender_page(cand_url):
-                tender = cand
-                break
-            print(f"[social] skipping {cand['slug']} (live page not yet published at {cand_url})", file=sys.stderr)
+        res = _api_request("GET", f"{api_base}/api/internal/social/next", secret)
+        tender = res.get("tender")
 
     if not tender:
-        print(json.dumps({"ok": True, "skipped": True, "reason": "No unfilmed enriched tenders available"}))
+        print(json.dumps({"ok": True, "skipped": True, "reason": "No unfilmed tenders available in 7-60d window"}))
         return 0
 
     slug = tender["slug"]
@@ -290,23 +281,18 @@ def cmd_produce(args: argparse.Namespace) -> int:
     mp4_path = out_dir / f"{slug}.mp4"
     meta_path = out_dir / "bundle.json"
 
-    script_path.write_text(copy_bundle["voiceover_script"], encoding="utf-8")
-    captions_path.write_text(json.dumps(copy_bundle["captions"], indent=2), encoding="utf-8")
-
     duration_sec = 0.0
     theme = copy_bundle.get("theme", "dark")
     if not args.skip_media:
-        duration_sec, cta_start_sec = synthesize_voiceover_with_timings(
-            copy_bundle["voiceover_script"], mp3_path, voice=args.voice
-        )
-        record_screen_and_mux(
-            tender_url=tender_url,
-            voiceover_mp3=mp3_path,
+        duration_sec = render_single_editorial_video(
+            tender,
+            copy_bundle=copy_bundle,
             output_mp4=mp4_path,
-            duration_sec=duration_sec,
-            theme=theme,
-            cta_start_sec=cta_start_sec,
+            voice=args.voice,
         )
+
+    script_path.write_text(copy_bundle["voiceover_script"], encoding="utf-8")
+    captions_path.write_text(json.dumps(copy_bundle["captions"], indent=2), encoding="utf-8")
 
     bundle = {
         "kind": "single",
