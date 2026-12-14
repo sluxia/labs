@@ -94,6 +94,26 @@ class SocialAgentTests(unittest.TestCase):
         self.assertNotEqual(select_social_variant(t1)["opener"], select_social_variant(t2)["opener"])
         self.assertNotEqual(select_social_variant(t1)["closer"], select_social_variant(t2)["closer"])
 
+    def test_omits_missing_budget_and_deadline_across_all_captions(self):
+        tender = {
+            "slug": "ca-canadabuys-ca-strategic-comms",
+            "uid": "ca-123",
+            "region": "CA",
+            "country_code": "CA",
+            "title": "Strategic Communications Network Modernization",
+            "buyer_name": "Public Services and Procurement Canada",
+            "deadline_at": "",
+            "budget_eur": None,
+            "payload": {
+                "summary": "Modernization of strategic communications infrastructure across northern regions. Multi-year delivery expected."
+            },
+        }
+        res = generate_social_copy(tender)
+        for name, text in [("voiceover", res["voiceover_script"]), *res["captions"].items()]:
+            self.assertNotIn("Undisclosed", text, f"Unexpected Undisclosed in {name}")
+            self.assertNotIn("Open deadline", text, f"Unexpected Open deadline in {name}")
+            self.assertNotIn("...", text, f"Unexpected mid-sentence ellipsis in {name}")
+
     def test_validate_social_copy_rejects_opsec_leaks(self):
         with self.assertRaises(ValueError):
             validate_social_copy(

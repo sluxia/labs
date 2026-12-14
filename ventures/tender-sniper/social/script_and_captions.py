@@ -306,22 +306,24 @@ def _format_budget(tender: dict[str, Any]) -> str:
     amount = budget.get("amount") or tender.get("budget_eur")
     currency = budget.get("currency") or ("EUR" if tender.get("budget_eur") else "")
     if not amount:
-        return "Undisclosed budget"
+        return ""
     try:
         val = float(amount)
+        if val <= 0:
+            return ""
         if val >= 1_000_000:
             return f"{currency} {val / 1_000_000:.1f}M".strip()
         if val >= 1_000:
             return f"{currency} {round(val / 1_000):,}k".strip()
         return f"{currency} {round(val):,}".strip()
     except Exception:
-        return "Undisclosed budget"
+        return ""
 
 
 def _format_deadline(tender: dict[str, Any]) -> str:
     dl = (tender.get("deadline_at") or (tender.get("payload") or {}).get("deadline_at") or "").strip()
     if not dl:
-        return "Open deadline"
+        return ""
     return dl[:10]
 
 
@@ -372,7 +374,7 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
     spoken_budget = _format_budget_spoken(tender)
     deadline_str = _format_deadline(tender)
     spoken_deadline = _iso_date_to_words(deadline_str)
-    summary = _clean_summary(payload.get("summary") or "", 180)
+    caption_summary = _clean_spoken_summary(payload.get("summary") or "", "", max_chars=240)
     spoken_summary = _clean_spoken_summary(payload.get("summary") or "", buyer, max_chars=230)
 
     variant = select_social_variant(now)
@@ -387,32 +389,47 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
     parts.append(variant["closer"])
     voiceover = normalize_voiceover_for_speech(" ".join(parts))
 
-    linkedin = (
-        f"{budget_str} {region} Public-Sector IT Opportunity: {title}\n\n"
-        f"Buyer: {buyer}\n"
-        f"Estimated Value: {budget_str}\n"
-        f"Deadline: {deadline_str}\n\n"
-        f"{summary}\n\n"
-        f"View the full brief & start a 3-day free trial for daily matched tenders: {url}\n\n"
-        f"#PublicSectorIT #GovTech #ITTenders #SoftwareAgencies"
-    )
+    # Build captions strictly from known fields (never print "Undisclosed budget" or "Open deadline")
+    headline_prefix = f"{budget_str} {region}" if budget_str else region
+    meta_lines = [f"Buyer: {buyer}"]
+    if budget_str:
+        meta_lines.append(f"Estimated Value: {budget_str}")
+    if deadline_str:
+        meta_lines.append(f"Deadline: {deadline_str}")
 
+    li_sections = [
+        f"{headline_prefix} Public-Sector IT Opportunity: {title}",
+        "\n".join(meta_lines),
+    ]
+    if caption_summary:
+        li_sections.append(caption_summary)
+    li_sections.append(f"View the full brief & start a 3-day free trial for daily matched tenders: {url}")
+    li_sections.append("#PublicSectorIT #GovTech #ITTenders #SoftwareAgencies")
+    linkedin = "\n\n".join(li_sections)
+
+    ig_head = f"{headline_prefix} IT tender just dropped: {title}"
+    if deadline_str:
+        ig_head += f" (due {deadline_str})."
+    else:
+        ig_head += "."
+    ig_body = f"Buyer: {buyer}. {caption_summary}".strip()
     instagram = (
-        f"{budget_str} {region} IT tender just dropped: {title} (due {deadline_str}).\n\n"
-        f"Buyer: {buyer}. {summary}\n\n"
+        f"{ig_head}\n\n"
+        f"{ig_body}\n\n"
         f"Get daily matched tender alerts — start your 3-day free trial at openittenders.com (link in bio).\n\n"
         f"#OpenITTenders #GovTech #PublicSectorIT #SoftwareAgency #TechTenders"
     )
 
-    facebook = (
-        f"{budget_str} {region} IT Tender: {title}\n"
-        f"Buyer: {buyer} | Deadline: {deadline_str}\n\n"
-        f"{summary}\n\n"
-        f"Read the structured brief and sign up for daily matched alerts (3-day free trial): {url}"
-    )
+    fb_meta = f"Buyer: {buyer}" + (f" | Deadline: {deadline_str}" if deadline_str else "")
+    fb_sections = [f"{headline_prefix} IT Tender: {title}\n{fb_meta}"]
+    if caption_summary:
+        fb_sections.append(caption_summary)
+    fb_sections.append(f"Read the structured brief and sign up for daily matched alerts (3-day free trial): {url}")
+    facebook = "\n\n".join(fb_sections)
 
-    x_base = f"{budget_str} {region} IT tender: {title[:80]} — {buyer[:40]} (due {deadline_str}). Get daily matched alerts: {url}"
-    x = x_base if len(x_base) <= 280 else f"{x_base[:245].rsplit(' ', 1)[0]}... {url}"[:280]
+    x_due = f" (due {deadline_str})" if deadline_str else ""
+    x_base = f"{headline_prefix} IT tender: {title[:80]} — {buyer[:40]}{x_due}. Get daily matched alerts: {url}"
+    x = x_base if len(x_base) <= 280 else f"{x_base[:245].rsplit(' ', 1)[0]} {url}"[:280]
 
     return validate_social_copy(
         {
