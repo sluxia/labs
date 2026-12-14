@@ -52,10 +52,7 @@ const jsonLd = {
   <article class="sheet">
     <h1>{tender.title}</h1>
     <p style="color: var(--ink-muted); margin-bottom: 24px;">
-      Buyer: <strong style="color: var(--ink);">{tender.buyer.name}</strong> · {tender.country_name} ({tender.country_code}) ·
-      <strong class={isGo ? 'score-go' : 'score-review'}>
-        {isGo ? 'High agency fit' : 'Worth review'}
-      </strong>
+      Buyer: <strong style="color: var(--ink);">{tender.buyer.name}</strong> · {tender.country_name} ({tender.country_code})<span id="authHeaderFit" data-auth-only style="display: none;"></span>
     </p>
 
     <dl
@@ -159,6 +156,18 @@ const jsonLd = {
           const r = b.readiness || {};
           const verdictEl = document.getElementById('briefVerdict');
           const vehicleEl = document.getElementById('briefVehicle');
+          const headerFit = document.getElementById('authHeaderFit');
+          if (headerFit) {
+            const label = r.verdict_label || 'Worth review';
+            const color =
+              r.verdict === 'GO'
+                ? 'var(--status-go)'
+                : r.verdict === 'NO_GO_BLOCKER'
+                ? 'var(--status-exclude)'
+                : 'var(--signal)';
+            headerFit.innerHTML = ` · <strong style="color:${color};">${label}</strong>`;
+            headerFit.style.display = '';
+          }
           if (verdictEl) {
             verdictEl.textContent = r.verdict_label || 'Worth review';
             if (r.verdict === 'GO') {
