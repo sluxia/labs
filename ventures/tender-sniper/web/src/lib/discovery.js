@@ -27,7 +27,7 @@ export const AEO_GUIDES = [
     href: '/guides/how-software-agencies-find-it-tenders/',
     title: 'How Software, Cloud, and AI Agencies Find and Qualify Public IT Tenders',
     summary:
-      'A practical qualification framework for software consultancies, cloud practices, and AI teams evaluating public and institutional technology tenders across English-speaking markets.',
+      'A practical qualification framework for software consultancies, cloud practices, and AI agencies evaluating public and institutional technology tenders across English-speaking markets.',
   },
   {
     slug: 'uk-it-tenders-guide',
@@ -39,16 +39,16 @@ export const AEO_GUIDES = [
   {
     slug: 'canada-and-australia-it-tenders-guide',
     href: '/guides/canada-and-australia-it-tenders-guide/',
-    title: 'Canada and Australia IT Tenders: Practical Guide for Software and Cloud Teams',
+    title: 'Canada and Australia IT Tenders: Practical Guide for Software and Cloud Agencies',
     summary:
-      'Key procurement structures, panel vs. open solicitation rules, security clearance signals, and budget benchmarks across Canadian federal/provincial and Australian federal/state ICT buyers.',
+      'Procurement structures, panel vs. open solicitation rules, security clearance signals, and budget benchmarks across Canadian federal/provincial and Australian federal/state ICT buyers.',
   },
   {
     slug: 'ireland-and-eu-english-it-tenders-guide',
     href: '/guides/ireland-and-eu-english-it-tenders-guide/',
     title: 'Ireland and English-Language European IT Tenders: Agency Briefing Guide',
     summary:
-      'How English-speaking technology teams evaluate Irish public-sector frameworks and English-language European institutional software, data, cybersecurity, and cloud tenders.',
+      'How English-speaking technology agencies evaluate Irish public-sector frameworks and English-language European institutional software, data, cybersecurity, and cloud tenders.',
   },
 ];
 
@@ -80,62 +80,67 @@ export const FAQ_ITEMS = [
   {
     question: 'What is Open IT Tenders?',
     answer:
-      'Open IT Tenders (openittenders.com) is a daily procurement intelligence directory and matched briefing service dedicated exclusively to software development, cloud infrastructure, data engineering, cybersecurity, CRM/ERP, and AI contracts across English-speaking markets.',
+      'Open IT Tenders (openittenders.com) is a procurement directory, structured bid-brief service, and subscriber workspace dedicated strictly to software development, cloud infrastructure, data engineering, cybersecurity, CRM/ERP, and AI contracts across English-speaking markets.',
   },
   {
     question: 'Which countries and procurement markets does Open IT Tenders cover?',
     answer:
-      'Open IT Tenders covers active public and institutional technology procurement across the United Kingdom, Ireland, Australia, Canada, and English-language European contracting authorities, consolidating federal, national, devolved, provincial, state, utility, education, and healthcare buyers into one normalized daily index.',
+      'Open IT Tenders covers active public and institutional technology procurement across the United Kingdom, Ireland, Australia, Canada, and English-language European contracting authorities, consolidating federal, national, devolved, provincial, state, utility, education, and healthcare buyers into one normalized index.',
+  },
+  {
+    question: 'What is included inside every structured bid brief?',
+    answer:
+      'Each qualifying notice is structured into plain English with executive scope, concrete deliverables, technical stack signals, evaluation weightings, mandatory certifications or clearances, direct submission portal instructions, copyable buyer reference codes, official tender documents, and suggested clarification questions.',
   },
   {
     question: 'How does Open IT Tenders filter out non-IT procurement noise?',
     answer:
-      'General procurement portals mix software contracts with construction, catering, medical supplies, fleet maintenance, and facilities hardware. Open IT Tenders isolates genuine software, cloud, data, cybersecurity, digital consulting, and AI opportunities, removes duplicate cross-listed notices, and organizes each listing into a clean qualification brief.',
+      'General procurement portals mix software contracts with construction, catering, medical supplies, fleet maintenance, and facilities hardware. Open IT Tenders isolates software, cloud, data, cybersecurity, digital consulting, and AI opportunities, merges duplicate cross-listed notices, and organizes each listing into a clean qualification brief.',
   },
   {
     question: 'Does Open IT Tenders make bid or no-bid decisions for our agency?',
     answer:
-      'No. Every agency has its own delivery capacity, security clearances, insurance thresholds, and minimum deal size. Open IT Tenders presents objective tender facts (scope summary, buyer name, estimated budget, submission deadline, and direct official notice link) ranked against the match preferences your team sets so your partners make the final decision.',
+      'No. Every agency holds its own delivery capacity, security clearances, insurance thresholds, and minimum deal floor. Open IT Tenders presents objective tender facts ranked against your Match Preferences and runs turnover, jurisdiction, and certification alignment checks against your optional Business Profile so your partners make the final call.',
   },
   {
-    question: 'How do custom Match Preferences work?',
+    question: 'How do Match Preferences, Saved Shortlists, and alerts work?',
     answer:
-      'When starting a trial or filtering on the site, your team selects target markets (UK, Ireland, Australia, Canada, or EU English), core IT capabilities, minimum contract value, minimum submission lead time, and optional must-have or excluded keywords. Your daily email digest includes only newly published opportunities matching those exact criteria.',
+      'Inside your private workspace, choose target markets (UK, Ireland, Australia, Canada, or EU English), core IT capabilities, minimum contract value, minimum submission lead time, and must-have or excluded keywords. Bookmark priority notices to your Saved shortlist and set your email alert schedule (daily, weekly, or paused) at any time.',
   },
   {
-    question: 'How much does Open IT Tenders cost and is there a free trial?',
+    question: 'How much does Open IT Tenders cost and how does the 3-day free trial work?',
     answer:
-      'Every agency can test Open IT Tenders with a 3-day free matched trial without entering a credit card. Continuing onto the Pro Plan costs $79 per month with anytime monthly cancellation and zero annual lock-in.',
+      'New accounts start with a 3-day free trial via secure checkout with $0 charged during the 3-day trial window and full access to matched alerts, structured bid briefs, and your private workspace. Cancel anytime in Account and Billing before day 3 ends to pay $0. After day 3, the Pro Plan is $79 per month with anytime monthly cancellation and zero annual lock-in.',
   },
   {
     question: 'How often are open tenders updated on openittenders.com?',
     answer:
-      'The tender directory and subscriber briefings refresh every day, adding newly published IT notices and removing expired deadlines so your bid team reviews only active opportunities.',
+      'The tender directory and subscriber briefings refresh daily, adding newly published IT notices and removing expired deadlines so your agency reviews only active opportunities.',
   },
   {
     question: 'Are links to the official contracting authority notice included on every tender?',
     answer:
-      'Yes. Every tender detail page and subscriber briefing links directly to the original contracting authority publication so your bid team can download the official specification pack, check addenda, and submit through the buyer portal.',
+      'Yes. Every tender detail page and subscriber briefing links directly to the originating contracting authority publication so your agency can download the official specification pack, check addenda, and submit through the buyer portal.',
   },
   {
     question: 'Can small and mid-sized software or AI agencies win public-sector IT tenders?',
     answer:
-      'Yes. Alongside large multi-year enterprise frameworks, local councils, universities, research bodies, utilities, healthcare trusts, and Crown agencies regularly publish direct software, data, cybersecurity, and AI engagements valued between $50,000 and $1,500,000 that specifically welcome specialist SMEs.',
+      'Yes. Alongside large multi-year enterprise frameworks, local councils, universities, research bodies, utilities, healthcare trusts, and Crown agencies regularly publish direct software, data, cybersecurity, and AI engagements valued between $50,000 and $1,500,000 open to specialist SMEs.',
   },
   {
-    question: 'How are contract budgets normalized across GBP, EUR, CAD, and AUD?',
+    question: 'How are contract budgets handled across GBP, EUR, CAD, and AUD?',
     answer:
-      'Whenever a contracting authority discloses an estimated value or framework ceiling, Open IT Tenders displays the original published currency alongside a reference conversion so multi-market agencies can filter by consistent minimum deal thresholds. When a buyer does not publish a figure, the budget is marked Undisclosed rather than guessed.',
+      'Whenever a contracting authority discloses an estimated value or framework ceiling, Open IT Tenders preserves the exact original currency alongside a reference comparison value so multi-market agencies can filter by consistent minimum deal thresholds. When a buyer omits a figure, the budget is marked Undisclosed rather than guessed.',
   },
   {
     question: 'Does Open IT Tenders sell subscriber data or run ad trackers?',
     answer:
-      'No. Open IT Tenders runs zero third-party advertising pixels, never sells or shares subscriber information for cross-context behavioral advertising, and uses your work email and match preferences solely to deliver your matched tender feed.',
+      'No. Open IT Tenders runs zero advertising pixels, never sells or shares subscriber information for cross-context behavioral advertising, and uses your work email, preferences, and Business Profile strictly to operate your workspace and matched alerts.',
   },
   {
     question: 'How can we contact Open IT Tenders for enterprise onboarding, DPA requests, or support?',
     answer:
-      'You can reach the Open IT Tenders team at support@openittenders.com (general support), billing@openittenders.com (subscriptions), editorial@openittenders.com (market coverage), or legal@openittenders.com (DPA and enterprise onboarding), or via https://openittenders.com/contact/.',
+      'Email support@openittenders.com (general support), billing@openittenders.com (subscriptions), editorial@openittenders.com (market coverage), or legal@openittenders.com (DPA and enterprise onboarding), or write via https://openittenders.com/contact/.',
   },
 ];
 

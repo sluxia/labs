@@ -23,6 +23,16 @@ export function getStaticPaths() {
 const { tender, relatedTenders } = Astro.props;
 const budgetText = formatBudget(tender.budget);
 const isGo = tender.verdict === 'STRONG_GO';
+const primaryCat = (tender.taxonomy?.categories || [])[0] || '';
+const marketLabelMap = {
+  UK: 'United Kingdom',
+  IE: 'Ireland',
+  AU: 'Australia',
+  CA: 'Canada',
+  EU: 'EU (English)',
+};
+const regionSlug = (tender.country_code === 'IE' ? 'ie' : (tender.region || 'uk').toLowerCase());
+const regionLabel = marketLabelMap[regionSlug.toUpperCase()] || tender.country_name || tender.region;
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'GovernmentService',
@@ -37,21 +47,23 @@ const jsonLd = {
   description={`${tender.buyer.name} (${tender.country_name}). Budget: ${budgetText}. Deadline: ${tender.deadline_at || 'See notice'}.`}
   jsonLd={jsonLd}
 >
-  <p style="font-size: var(--text-sm); margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
-    <a class="inline-link" href={withBase('/')}>
-      <svg class="arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m12 19-7-7 7-7"></path>
-        <path d="M19 12H5"></path>
-      </svg>
-      <span>All open tenders</span>
-    </a>
-    <span style="color: var(--ink-muted);">·</span>
-    <a href={withBase(`/region/${tender.region.toLowerCase()}/`)}>{tender.region} index</a>
-  </p>
+  <nav class="breadcrumb" aria-label="Breadcrumb" style="margin: 0 0 22px; font-size: var(--text-sm); color: var(--ink-muted);">
+    <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+      <li><a href={withBase('/')} style="color: var(--ink-muted);">All open tenders</a></li>
+      <li aria-hidden="true" style="opacity: 0.55;">/</li>
+      <li><a href={withBase(`/region/${regionSlug}/`)} style="color: var(--ink-muted);">{regionLabel}</a></li>
+      {primaryCat && (
+        <>
+          <li aria-hidden="true" style="opacity: 0.55;">/</li>
+          <li><a href={withBase(`/category/${primaryCat}/`)} style="color: var(--ink-muted);">{formatCategoryLabel(primaryCat)}</a></li>
+        </>
+      )}
+    </ol>
+  </nav>
 
-  <article class="sheet">
-    <h1>{tender.title}</h1>
-    <p style="color: var(--ink-muted); margin-bottom: 24px;">
+  <article class="tender-detail" style="margin-bottom: 36px;">
+    <h1 style="margin: 0 0 10px; font-family: var(--font-serif); font-size: clamp(1.75rem, 3.2vw, 2.35rem); line-height: 1.2; font-weight: 600;">{tender.title}</h1>
+    <p style="color: var(--ink-muted); margin: 0 0 24px;">
       Buyer: <strong style="color: var(--ink);">{tender.buyer.name}</strong> · {tender.country_name} ({tender.country_code})<span id="authHeaderFit" data-auth-only style="display: none;"></span>
     </p>
 
@@ -85,7 +97,7 @@ const jsonLd = {
     <div data-anon-only>
       <h2>Full qualification brief and compliance checklist</h2>
       <p style="color: var(--ink-muted); margin-bottom: 20px;">
-        Key eligibility requirements, buyer context, timeline milestones, and structured qualification briefs matched to your agency's criteria are delivered daily to trial and Pro subscribers.
+        Eligibility requirements, deliverables, evaluation weightings, clearances, buyer reference codes, and structured qualification briefs matched to your agency's criteria are included in your trial and Pro workspace.
       </p>
       <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
         <a class="btn-primary" href={withBase('/#access')}>Start 3-day free matched feed</a>
@@ -114,7 +126,7 @@ const jsonLd = {
         </div>
 
         <p id="briefProfileHint" style="display: none; margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);">
-          Add your team size, revenue band, jurisdictions, and certifications in your <a href={withBase('/workspace/?tab=profile')}>Business Profile</a> to unlock turnover ratio and certification checks on every notice.
+          Add your company size, revenue band, jurisdictions, and certifications in your <a href={withBase('/workspace/?tab=profile')}>Business Profile</a> to enable turnover ratio and certification checks on every notice.
         </p>
 
         <!-- Dynamic Deep Bid Intelligence (rendered automatically from D1 analysis_json when enriched) -->
