@@ -9,7 +9,7 @@
       "department": "Ops / Review",
       "role_type": "reviewer",
       "line_manager": "Founder",
-      "single_task_charter": "Pick up PENDING_REVIEW rows in Google Sheets, verify against Agents.md, Phase 1 lock, tests, and browser QA, score 1-5, mark APPROVED or REJECTED, and escalate PAYMENT/RECRUITMENT gates.",
+      "single_task_charter": "Pick up PENDING_REVIEW rows in Google Sheets, verify against Agents.md, Phase 1 lock, tests, and browser QA, score 1-5, mark APPROVED or REJECTED, and escalate PAYMENT/RECRUITMENT gates. For @agent-social-media: evaluate every 9:16 video + captions against the campaign goal (get attention & drive signups) on 4 criteria: (1) 3-sec scroll-stopping hook, (2) clear signup CTA to openittenders.com, (3) 9:16 mobile readability & voiceover sync, (4) strict OpSec & factual accuracy.",
       "owned_paths": [
         "company-core/governance/",
         "company-core/agents/"
@@ -179,6 +179,30 @@
         "send_unapproved_outreach",
         "omit_ai_disclosure",
         "edit_production_code",
+        "spend_money"
+      ]
+    },
+    {
+      "tag": "@agent-social-media",
+      "department": "Growth",
+      "role_type": "specialist",
+      "line_manager": "@mgr-reviewer",
+      "single_task_charter": "Every 4 hours, select 1 random latest enriched tender, record a 9:16 vertical screen walkthrough with AI voiceover and platform captions (LinkedIn, Instagram, Facebook, X), submit for @mgr-reviewer approval, push approved items to the dedicated Slack social channel, and update live_tenders when published.",
+      "owned_paths": [
+        "ventures/tender-sniper/social/"
+      ],
+      "allowed_tools": [
+        "repo_read_write_scoped",
+        "playwright_record",
+        "edge_tts_ffmpeg",
+        "gsheets_submit",
+        "slack_notify",
+        "worker_internal_social_api"
+      ],
+      "forbidden_actions": [
+        "divulge_tech_stack_or_backend_in_copy",
+        "publish_without_mgr_approval",
+        "edit_frontend_ui",
         "spend_money"
       ]
     }

@@ -8,7 +8,9 @@ import {
   hashPassword,
   hmacSha256Hex,
   isSafeWebhookUrl,
+  isValidSocialStatus,
   matchTendersForPrefs,
+  pickRandomSocialCandidate,
   renderDigestHtml,
   verifyPassword,
 } from '../src/index.js';
@@ -113,3 +115,18 @@ test('renderDigestHtml uses root domain openittenders.com links (no api subdomai
   assert.ok(html.includes('https://openittenders.com/api/unsubscribe?token=tok123'));
   assert.ok(!html.includes('api.openittenders.com'));
 });
+
+test('social_status validation and random candidate picker', () => {
+  assert.equal(isValidSocialStatus(null), true);
+  assert.equal(isValidSocialStatus('pending_review'), true);
+  assert.equal(isValidSocialStatus('approved'), true);
+  assert.equal(isValidSocialStatus('published'), true);
+  assert.equal(isValidSocialStatus('rejected'), true);
+  assert.equal(isValidSocialStatus('bogus'), false);
+
+  assert.equal(pickRandomSocialCandidate([]), null);
+  const rows = [{ slug: 'a' }, { slug: 'b' }, { slug: 'c' }];
+  assert.deepEqual(pickRandomSocialCandidate(rows, () => 0.0), { slug: 'a' });
+  assert.deepEqual(pickRandomSocialCandidate(rows, () => 0.99), { slug: 'c' });
+});
+

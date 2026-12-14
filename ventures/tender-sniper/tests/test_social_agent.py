@@ -1,0 +1,102 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+VENTURE_ROOT = Path(__file__).resolve().parents[1]
+if str(VENTURE_ROOT) not in sys.path:
+    sys.path.insert(0, str(VENTURE_ROOT))
+
+from social.run_social import main as run_social_main  # noqa: E402
+from social.script_and_captions import generate_social_copy, validate_social_copy  # noqa: E402
+
+
+class SocialAgentTests(unittest.TestCase):
+    def test_generate_social_copy_and_opsec_guard(self):
+        tender = {
+            "slug": "uk-nhs-cloud-modernization",
+            "uid": "uk-fts-123",
+            "region": "UK",
+            "country_code": "GB",
+            "title": "NHS Cloud Infrastructure Modernization & Managed Security",
+            "buyer_name": "NHS England",
+            "deadline_at": "2027-02-15T12:00:00Z",
+            "budget_eur": 450000,
+            "payload": {
+                "summary": "Delivery of resilient cloud hosting, zero-trust identity, and 24/7 managed security operations."
+            },
+        }
+        res = generate_social_copy(tender)
+        self.assertTrue(len(res["voiceover_script"]) >= 50)
+        for platform in ("linkedin", "instagram", "facebook", "x"):
+            self.assertIn(platform, res["captions"])
+            self.assertTrue(res["captions"][platform])
+        self.assertLessEqual(len(res["captions"]["x"]), 280)
+        self.assertIn("https://openittenders.com/tender/uk-nhs-cloud-modernization/", res["captions"]["linkedin"])
+
+    def test_validate_social_copy_rejects_opsec_leaks(self):
+        with self.assertRaises(ValueError):
+            validate_social_copy(
+                {
+                    "voiceover_script": "Built with Astro and Cloudflare D1.",
+                    "captions": {"linkedin": "ok", "instagram": "ok", "facebook": "ok", "x": "ok"},
+                }
+            )
+        with self.assertRaises(ValueError):
+            validate_social_copy(
+                {
+                    "voiceover_script": "Clean tender brief.",
+                    "captions": {"linkedin": "Go/No-Go verdict inside!", "instagram": "ok", "facebook": "ok", "x": "ok"},
+                }
+            )
+
+    def test_cli_produce_dry_run_with_local_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            active_json = tmp_path / "active.json"
+            active_json.write_text(
+                json.dumps(
+                    [
+                        {
+                            "slug": "ie-gov-cyber-audit",
+                            "uid": "ie-1",
+                            "region": "IE",
+                            "country_code": "IE",
+                            "title": "National Cyber Security Audit Services",
+                            "buyer": {"name": "Office of the Government CIO"},
+                            "budget": {"amount": 180000, "currency": "EUR", "amount_eur": 180000},
+                            "deadline_at": "2027-03-01T17:00:00Z",
+                            "summary": "Independent penetration testing and cloud compliance assessment.",
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            out_dir = tmp_path / "social_out"
+            argv_backup = sys.argv
+            try:
+                sys.argv = [
+                    "run_social.py",
+                    "produce",
+                    "--local-json",
+                    str(active_json),
+                    "--out-dir",
+                    str(out_dir),
+                    "--skip-media",
+                    "--dry-run",
+                ]
+                rc = run_social_main()
+                self.assertEqual(rc, 0)
+            finally:
+                sys.argv = argv_backup
+
+            bundle_path = out_dir / "ie-gov-cyber-audit" / "bundle.json"
+            self.assertTrue(bundle_path.exists())
+            bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+            self.assertEqual(bundle["aspect_ratio"], "9:16 (1080x1920)")
+            self.assertIn("linkedin", bundle["captions"])
+
+
+if __name__ == "__main__":
+    unittest.main()
