@@ -2112,6 +2112,61 @@ export default {
       return jsonResponse(request, 500, { error: 'Something went wrong. Please try again.' });
     }
   },
+
+  async scheduled(event, env, ctx) {
+    const cron = String(event?.cron || '').trim();
+    const token = String(env.GITHUB_DISPATCH_TOKEN || '').trim();
+    const repo = String(env.GITHUB_REPO || 'sluxia/labs').trim();
+    if (!token) {
+      console.error('[cron] GITHUB_DISPATCH_TOKEN is not configured');
+      return;
+    }
+
+    const dispatch = async (workflowFile, inputs = {}) => {
+      const url = `https://api.github.com/repos/${repo}/actions/workflows/${workflowFile}/dispatches`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'OpenITTenders-CronDispatcher/1.0',
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+        body: JSON.stringify({ ref: 'main', inputs }),
+      });
+      if (!res.ok) {
+        const body = await res.text();
+        console.error(`[cron] dispatch ${workflowFile} failed HTTP ${res.status}: ${body.slice(0, 300)}`);
+      } else {
+        console.log(`[cron] dispatched ${workflowFile} (${cron}) HTTP ${res.status}`);
+      }
+    };
+
+    const run = async () => {
+      if (cron === '7,37 * * * *') {
+        const row = await env.DB.prepare(
+          "SELECT COUNT(*) AS remaining FROM live_tenders WHERE analysis_json IS NULL OR analysis_json = ''"
+        ).first();
+        const remaining = Number(row?.remaining || 0);
+        if (remaining <= 0) {
+          console.log('[cron] enrichment backfill complete (0 remaining); skipping dispatch');
+          return;
+        }
+        await dispatch('tender-sniper-enrich-backfill.yml', { batch_size: '25' });
+      } else if (cron === '17 */2 * * *') {
+        await dispatch('social-media-agent.yml');
+      } else if (cron === '0 6 * * *') {
+        await dispatch('tender-sniper-daily.yml');
+      }
+    };
+
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(run());
+    } else {
+      await run();
+    }
+  },
 };
 
 const VALID_SOCIAL_STATUSES = new Set(['pending_review', 'approved', 'published', 'rejected']);
