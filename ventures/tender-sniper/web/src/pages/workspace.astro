@@ -454,17 +454,31 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         if (btn) btn.textContent = savedSlugs.size > 0 ? `Saved (${savedSlugs.size})` : 'Saved';
       }
 
-      // Tab switcher
+      // Tab switcher (supports ?tab=preferences|profile|saved|automation|account)
       const tabs = Array.from(document.querySelectorAll('.ws-tab'));
       const panels = Array.from(document.querySelectorAll('.ws-panel'));
+      function activateTab(target) {
+        const match = tabs.find((t) => t.getAttribute('data-tab') === target);
+        if (!match) return;
+        tabs.forEach((t) => t.setAttribute('aria-selected', t === match ? 'true' : 'false'));
+        panels.forEach((p) => p.classList.toggle('active', p.id === `panel-${target}`));
+        if (target === 'saved') loadSavedFeed(false);
+        match.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
       tabs.forEach((btn) => {
         btn.addEventListener('click', () => {
           const target = btn.getAttribute('data-tab');
-          tabs.forEach((t) => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
-          panels.forEach((p) => p.classList.toggle('active', p.id === `panel-${target}`));
-          if (target === 'saved') loadSavedFeed(false);
+          activateTab(target);
+          try {
+            const u = new URL(window.location.href);
+            if (target === 'matched') u.searchParams.delete('tab');
+            else u.searchParams.set('tab', target);
+            window.history.replaceState({}, '', u.toString());
+          } catch {}
         });
       });
+      const initialTab = new URLSearchParams(window.location.search).get('tab');
+      if (initialTab) activateTab(initialTab);
 
       // Reusable scalable Searchable Multi-Select Tag Picker (handles 5 to 500+ items cleanly)
       function createTagPicker({ inputId, dropdownId, tagsId, getOptions, allowCustom = false, emptyText = 'None selected yet.' }) {
