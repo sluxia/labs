@@ -1509,28 +1509,31 @@ export default {
                 const marketsText = markets.length ? escapeHtml(markets.join(', ')) : 'All covered English markets';
                 await sendResendEmail(env, {
                   to: userRow.email,
-                  subject: 'Welcome to Open IT Tenders — your 3-day free trial is active',
+                  subject: 'Welcome to Open IT Tenders: Your 3-day free trial is active',
                   html: `<div style="background:#F6F5F1;padding:28px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111827;">
                     <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;padding:28px;">
-                      <p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0B4F6C;">Open IT Tenders</p>
+                      <div style="margin:0 0 22px;">
+                        <img src="${appOrigin}/logo-email.png" alt="Open IT Tenders" width="210" style="display:block;height:auto;border:0;" />
+                      </div>
                       <h1 style="margin:0 0 14px;font-family:Georgia,serif;font-size:24px;font-weight:500;color:#111827;">Your 3-day free trial is active</h1>
                       <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#374151;">
-                        Welcome${companyGreeting}. Your daily matched IT tender feed is now live and scheduled for <strong>06:00 UTC</strong> each morning.
+                        Welcome to Open IT Tenders${companyGreeting}. Your matched IT tender feed is now active and scheduled by default for <strong>06:00 UTC</strong> each morning. You can change your preferred delivery schedule (daily, weekly, or paused) anytime inside your workspace under <strong>Match Preferences</strong>.
                       </p>
                       <table style="width:100%;border-collapse:collapse;margin:0 0 20px;font-size:14px;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;">
                         <tr><td style="padding:10px 0;color:#6B7280;">Account email</td><td style="padding:10px 0;text-align:right;font-weight:600;">${escapeHtml(userRow.email)}</td></tr>
                         <tr><td style="padding:10px 0;color:#6B7280;">Target markets</td><td style="padding:10px 0;text-align:right;font-weight:600;">${marketsText}</td></tr>
-                        <tr><td style="padding:10px 0;color:#6B7280;">Trial ends</td><td style="padding:10px 0;text-align:right;font-weight:600;">${escapeHtml(trialEndStr)} ($79/mo after; cancel anytime)</td></tr>
+                        <tr><td style="padding:10px 0;color:#6B7280;">Delivery schedule</td><td style="padding:10px 0;text-align:right;font-weight:600;">Daily at 06:00 UTC (adjustable in workspace)</td></tr>
+                        <tr><td style="padding:10px 0;color:#6B7280;">Trial ends</td><td style="padding:10px 0;text-align:right;font-weight:600;">${escapeHtml(trialEndStr)} ($79/month after; cancel anytime)</td></tr>
                       </table>
                       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#374151;">
-                        Use the button below to open your workspace from any device. Once inside, visit <strong>Account &amp; Billing</strong> to set a password for instant sign-in, and complete your <strong>Business Profile</strong> so every tender brief checks turnover ratios and certifications against your agency.
+                        Use the button below to open your workspace from any device. Once inside, visit <strong>Account &amp; Billing</strong> to set a password for instant future sign-ins, and complete your <strong>Business Profile</strong> so every tender brief checks turnover ratios, entity jurisdiction, and certifications against your agency.
                       </p>
                       <p style="margin:0 0 20px;">
                         <a href="${signInLink}" style="display:inline-block;background:#B45309;color:#FFFFFF;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Open your Workspace</a>
                       </p>
-                      <p style="margin:0;font-size:12px;color:#6B7280;line-height:1.5;">
-                        This one-time sign-in link stays valid for 30 minutes. You can also sign in anytime at <a href="${appOrigin}/signin/" style="color:#0B4F6C;">${appOrigin}/signin/</a>. Reply directly to this email if you need any help configuring your markets or criteria.<br/><br/>
-                        — Maria, Open IT Tenders
+                      <p style="margin:0;font-size:12px;color:#6B7280;line-height:1.6;">
+                        This one-time sign-in link stays valid for 30 minutes. You can sign in anytime at <a href="${appOrigin}/signin/" style="color:#0B4F6C;">${appOrigin}/signin/</a>. If you need assistance, visit <a href="${appOrigin}/contact/" style="color:#0B4F6C;">${appOrigin}/contact/</a>.<br/><br/>
+                        Open IT Tenders
                       </p>
                     </div>
                   </div>`,
