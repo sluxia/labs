@@ -1631,7 +1631,7 @@ export default {
           : null;
 
         const { results: rows } = await env.DB.prepare(
-          'SELECT payload_json, analysis_json, analyzed_at FROM live_tenders ORDER BY score DESC LIMIT 180'
+          'SELECT payload_json, analysis_json, analyzed_at FROM live_tenders ORDER BY score DESC LIMIT 500'
         ).all();
         const analysisBySlug = new Map();
         const allTenders = (rows || [])
@@ -1651,8 +1651,12 @@ export default {
           .filter(Boolean);
 
         const matched = matchTendersForPrefs(allTenders, prefs, null);
-        const limit = Math.min(40, Math.max(1, Number(url.searchParams.get('limit') || 20)));
-        const items = matched.slice(0, limit).map((t) => {
+        const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 20)));
+        const totalMatched = matched.length;
+        const totalPages = Math.max(1, Math.ceil(totalMatched / limit));
+        const page = Math.min(totalPages, Math.max(1, Number(url.searchParams.get('page') || 1)));
+        const start = (page - 1) * limit;
+        const items = matched.slice(start, start + limit).map((t) => {
           const brief = buildQualificationBrief(t, prefs, bp, userCreds || []);
           const enriched = analysisBySlug.get(t.slug);
           if (enriched) {
@@ -1667,7 +1671,10 @@ export default {
         return jsonResponse(request, 200, {
           ok: true,
           plan_status: user.plan_status,
-          total_matched: matched.length,
+          page,
+          limit,
+          total_pages: totalPages,
+          total_matched: totalMatched,
           items,
         });
       }
