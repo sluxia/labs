@@ -29,8 +29,21 @@ jobs:
           INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          RESP=$(curl -sS -H "Authorization: Bearer $INTERNAL_DIGEST_SECRET" "https://openittenders.com/api/internal/unenriched-tenders?limit=1")
-          REM=$(echo "$RESP" | python3 -c "import sys,json; print(int(json.load(sys.stdin).get('remaining_before', 0)))" 2>/dev/null || echo "0")
+          HTTP_CODE=$(curl -sS -o /tmp/preflight.json -w "%{http_code}" \
+            -H "Authorization: Bearer $INTERNAL_DIGEST_SECRET" \
+            -H "User-Agent: OpenITTenders-Backfill/1.0" \
+            "https://openittenders.com/api/internal/unenriched-tenders?limit=1")
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::error::Pre-flight check failed with HTTP $HTTP_CODE: $(head -c 300 /tmp/preflight.json)"
+            exit 1
+          fi
+          REM=$(python3 -c '
+          import json, sys
+          data = json.load(open("/tmp/preflight.json", encoding="utf-8"))
+          if not data.get("ok"):
+              sys.exit(2)
+          print(int(data["remaining_before"]))
+          ')
           echo "remaining=$REM" >> "$GITHUB_OUTPUT"
           echo "Un-enriched tenders remaining in D1: $REM"
           if [ "$REM" -le 0 ]; then
