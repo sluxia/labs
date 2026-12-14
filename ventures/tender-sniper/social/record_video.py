@@ -75,12 +75,21 @@ def record_screen_and_mux(
             context = browser.new_context(
                 viewport={"width": vp_w, "height": vp_h},
                 device_scale_factor=2,
+                locale="en-GB",
+                user_agent=(
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
+                    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+                ),
                 record_video_dir=str(tmp_path),
                 record_video_size={"width": VIDEO_WIDTH, "height": VIDEO_HEIGHT},
             )
             page = context.new_page()
-            page.goto(tender_url, wait_until="networkidle", timeout=45000)
-            page.wait_for_timeout(1800)
+            page.goto(tender_url, wait_until="domcontentloaded", timeout=45000)
+            try:
+                page.wait_for_selector("main h1", timeout=15000)
+            except Exception:
+                pass
+            page.wait_for_timeout(2000)
 
             # Smoothly scroll down the tender brief over the voiceover duration
             total_height = page.evaluate("() => Math.max(document.body.scrollHeight - window.innerHeight, 400)")
