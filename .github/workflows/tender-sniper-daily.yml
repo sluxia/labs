@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
   models: read
   pages: write
   id-token: write
@@ -139,6 +140,19 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
           python3 ventures/tender-sniper/sniper/dispatch_daily.py ventures/tender-sniper/output/data/v1/active.json
+
+      - name: Re-enable gradual backfill cron only if un-enriched tenders remain in D1
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RESP=$(curl -sS -H "Authorization: Bearer $INTERNAL_DIGEST_SECRET" "https://openittenders.com/api/internal/unenriched-tenders?limit=1")
+          REM=$(echo "$RESP" | python3 -c "import sys,json; print(int(json.load(sys.stdin).get('remaining_before', 0)))" 2>/dev/null || echo "0")
+          echo "Un-enriched tenders remaining after daily sync: $REM"
+          if [ "$REM" -gt 0 ]; then
+            gh workflow enable tender-sniper-enrich-backfill.yml --repo "${{ github.repository }}" || true
+          fi
 
       - name: Build & deploy production site to Cloudflare Pages (openittenders.com)
         working-directory: ventures/tender-sniper/web
