@@ -37,14 +37,22 @@ def _api_request(method: str, url: str, secret: str, body: dict[str, Any] | None
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _post_slack(channel_env: str, text: str, username: str | None = None) -> bool:
+def _post_slack(
+    channel_env: str,
+    text: str,
+    username: str | None = None,
+    thread_ts: str | None = None,
+) -> str | None:
+    """Post a Slack message and return its ts on success (truthy), or None on failure."""
     token = os.environ.get("SLACK_BOT_TOKEN", "").strip()
     channel = os.environ.get(channel_env, "").strip()
     if not token or not channel:
-        return False
+        return None
     payload: dict[str, Any] = {"channel": channel, "text": text}
     if username:
         payload["username"] = username
+    if thread_ts:
+        payload["thread_ts"] = thread_ts
     req = urllib.request.Request(
         "https://slack.com/api/chat.postMessage",
         data=json.dumps(payload).encode("utf-8"),
@@ -56,10 +64,11 @@ def _post_slack(channel_env: str, text: str, username: str | None = None) -> boo
             body = json.loads(resp.read().decode("utf-8"))
             if not body.get("ok"):
                 print(f"[slack] chat.postMessage error: {body.get('error')}", file=sys.stderr)
-            return bool(body.get("ok"))
+                return None
+            return str(body.get("ts") or "ok")
     except Exception as exc:
         print(f"[slack] chat.postMessage exception: {exc}", file=sys.stderr)
-        return False
+        return None
 
 
 def _is_live_tender_page(url: str) -> bool:
@@ -147,10 +156,35 @@ def _upload_file_to_slack(channel_env: str, file_path: Path, title: str, initial
             res3 = json.loads(resp3.read().decode("utf-8"))
             if not res3.get("ok"):
                 print(f"[slack] files.completeUploadExternal failed: {res3.get('error')}", file=sys.stderr)
-            return bool(res3.get("ok"))
+                return ""
+            # Try to extract the posted message ts for threaded @mgr-reviewer replies
+            try:
+                files_list = res3.get("files") or []
+                shares = (files_list[0].get("shares") or {}) if files_list else {}
+                for vis in ("public", "private"):
+                    ch_shares = (shares.get(vis) or {}).get(channel) or []
+                    if ch_shares and ch_shares[0].get("ts"):
+                        return str(ch_shares[0]["ts"])
+            except Exception:
+                pass
+            # Fallback: fetch the newest bot message ts in the channel
+            try:
+                hist_req = urllib.request.Request(
+                    f"https://slack.com/api/conversations.history?channel={channel}&limit=3",
+                    headers={"Authorization": f"Bearer {token}"},
+                    method="GET",
+                )
+                with urllib.request.urlopen(hist_req, timeout=10) as hresp:
+                    hdata = json.loads(hresp.read().decode("utf-8"))
+                msgs = hdata.get("messages") or []
+                if msgs and msgs[0].get("ts"):
+                    return str(msgs[0]["ts"])
+            except Exception:
+                pass
+            return "ok"
     except Exception as exc:
         print(f"[slack] file upload exception: {exc}", file=sys.stderr)
-        return False
+        return ""
 
 
 def _pick_local_tender(path: Path) -> dict[str, Any] | None:
@@ -275,6 +309,7 @@ def cmd_produce(args: argparse.Namespace) -> int:
         )
 
     bundle = {
+        "kind": "single",
         "slug": slug,
         "uid": tender.get("uid"),
         "title": tender.get("title"),
@@ -283,6 +318,7 @@ def cmd_produce(args: argparse.Namespace) -> int:
         "aspect_ratio": "9:16 (1080x1920)",
         "duration_sec": duration_sec,
         "voiceover_script": copy_bundle["voiceover_script"],
+        "caption": copy_bundle.get("caption") or copy_bundle["captions"]["x"],
         "captions": copy_bundle["captions"],
         "files": {
             "video_mp4": str(mp4_path),
@@ -292,7 +328,6 @@ def cmd_produce(args: argparse.Namespace) -> int:
         },
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
-    meta_path.write_text(json.dumps(bundle, indent=2), encoding="utf-8")
 
     if secret and not args.dry_run:
         _api_request(
@@ -306,24 +341,23 @@ def cmd_produce(args: argparse.Namespace) -> int:
         run_url = os.environ.get("GITHUB_RUN_URL", str(out_dir))
         task_id = f"SOC-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M')}"
         _submit_to_ops_board(slug, tender.get("title", slug), run_url)
-        captions = copy_bundle["captions"]
         review_msg = (
             f"🔎 `@agent-social-media` submitted *{task_id}* for `@mgr-reviewer`: *{tender.get('title')}*\n"
             f"• *Slug:* `{slug}`\n"
             f"• *URL:* {tender_url}\n"
-            f"• *Artifacts:* {run_url}\n"
-            f"• *Goal:* Grab attention & drive free-trial signups on openittenders.com\n"
-            f"• *Rubric (1–5):* (1) 3s scroll-stopping hook, (2) clear signup CTA, "
-            f"(3) 9:16 mobile readability & audio sync, (4) OpSec & factual accuracy\n\n"
-            f"*Voiceover Script:*\n```{copy_bundle['voiceover_script']}```\n"
-            f"*LinkedIn:* ```{captions['linkedin']}```\n"
-            f"*X:* ```{captions['x']}```"
+            f"• *Artifacts:* {run_url}\n\n"
+            f"*Unified Caption:*\n```{bundle['caption']}```"
         )
-        uploaded = _upload_file_to_slack("SLACK_CH_REVIEWS", mp4_path, f"{slug}.mp4", review_msg)
-        if not uploaded:
-            _post_slack("SLACK_CH_REVIEWS", review_msg, username="agent-social-media")
+        thread_ts = _upload_file_to_slack("SLACK_CH_REVIEWS", mp4_path, f"{slug}.mp4", review_msg)
+        if not thread_ts:
+            thread_ts = _post_slack("SLACK_CH_REVIEWS", review_msg, username="agent-social-media") or ""
+        if thread_ts and thread_ts != "ok":
+            bundle["review_thread_ts"] = thread_ts
+            bundle["task_id"] = task_id
 
-    print(json.dumps({"ok": True, "slug": slug, "out_dir": str(out_dir), "duration_sec": duration_sec}))
+    meta_path.write_text(json.dumps(bundle, indent=2), encoding="utf-8")
+
+    print(json.dumps({"ok": True, "slug": slug, "out_dir": str(out_dir), "bundle_path": str(meta_path), "duration_sec": duration_sec}))
     return 0
 
 

@@ -352,6 +352,7 @@ def validate_social_copy(bundle: dict[str, Any]) -> dict[str, Any]:
     return {
         "voiceover_script": normalize_voiceover_for_speech(script),
         "theme": str(bundle.get("theme") or "dark"),
+        "caption": str(bundle.get("caption") or captions.get("x") or "").strip(),
         "captions": {
             "linkedin": str(captions.get("linkedin") or "").strip(),
             "instagram": str(captions.get("instagram") or "").strip(),
@@ -431,10 +432,21 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
     x_base = f"{headline_prefix} IT tender: {title[:80]} — {buyer[:40]}{x_due}. Get daily matched alerts: {url}"
     x = x_base if len(x_base) <= 280 else f"{x_base[:245].rsplit(' ', 1)[0]} {url}"[:280]
 
+    # Single unified publish-ready caption (<= 260 chars, works across LinkedIn, IG, FB, X, TikTok, Shorts & Buffer/Make)
+    uni_tags = "#GovTech #ITTenders #PublicSectorIT"
+    uni_title = title if len(title) <= 68 else title[:68].rsplit(" ", 1)[0].rstrip(",;:-")
+    uni_core = f"{headline_prefix} IT Tender: {uni_title} ({buyer[:36]}{', due ' + deadline_str if deadline_str else ''})."
+    unified = f"{uni_core} 3-day free trial: {url} {uni_tags}"
+    if len(unified) > 260:
+        avail = max(40, 260 - len(f" 3-day free trial: {url} {uni_tags}"))
+        uni_core = uni_core[:avail].rsplit(" ", 1)[0].rstrip(",;:-(") + "."
+        unified = f"{uni_core} 3-day free trial: {url} {uni_tags}"
+
     return validate_social_copy(
         {
             "voiceover_script": voiceover,
             "theme": variant["theme"],
+            "caption": unified,
             "captions": {
                 "linkedin": linkedin,
                 "instagram": instagram,

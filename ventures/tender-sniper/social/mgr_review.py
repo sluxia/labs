@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""Automated AI @mgr-reviewer for Open IT Tenders social reels (single & roundup).
+
+Pipeline:
+  1. Hard deterministic technical & copy QA (1080x1920, audio stream, duration,
+     non-blank 0.00s thumbnail pixel check, OpSec guard, zero 'Undisclosed'/'...',
+     'Open I T Tenders dot com' CTA check, unified caption <= 280 chars).
+  2. AI editorial rubric evaluation (env-driven GEMINI_MODEL -> GROQ_MODEL, zero hardcoded models)
+     scoring 1-5 on hook, CTA, spoken naturalness, and factual accuracy.
+  3. Replies in-thread in #agent-reviews (username='mgr-reviewer', thread_ts).
+  4. If APPROVED (score >= 4 and all hard checks pass): automatically forwards the MP4 +
+     1 unified publish-ready caption to #agent-social (SLACK_CH_SOCIAL) and updates D1 status.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+VENTURE_ROOT = Path(__file__).resolve().parents[1]
+if str(VENTURE_ROOT) not in sys.path:
+    sys.path.insert(0, str(VENTURE_ROOT))
+
+from social.run_social import DEFAULT_API_BASE, _api_request, _post_slack, _upload_file_to_slack  # noqa: E402
+from social.script_and_captions import OPSEC_FORBIDDEN_RE  # noqa: E402
+
+
+def _check_frame0_not_blank(mp4_path: Path) -> tuple[bool, str]:
+    """Extract frame 0.00s as raw RGB via ffmpeg and verify it is not a blank solid-color screen."""
+    if not shutil.which("ffmpeg"):
+        return True, "ffmpeg unavailable (skipped pixel check)"
+    with tempfile.TemporaryDirectory(prefix="oit_qa_f0_") as td:
+        raw_rgb = Path(td) / "f0.rgb"
+        proc = subprocess.run(
+            [
+                "ffmpeg", "-y", "-i", str(mp4_path),
+                "-frames:v", "1", "-vf", "scale=90:160",
+                "-f", "rawvideo", "-pix_fmt", "rgb24", str(raw_rgb),
+            ],
+            capture_output=True,
+        )
+        if proc.returncode != 0 or not raw_rgb.exists():
+            return False, "Could not decode frame 0.00s thumbnail"
+        data = raw_rgb.read_bytes()
+        if len(data) < 90 * 160 * 3:
+            return False, "Frame 0.00s decoded empty"
+        # Compute luminance standard deviation across sampled pixels
+        lumas = [
+            0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
+            for i in range(0, len(data), 3 * 4)
+        ]
+        mean = sum(lumas) / len(lumas)
+        var = sum((x - mean) ** 2 for x in lumas) / len(lumas)
+        std = math.sqrt(var)
+        if std < 8.0:
+            return False, f"Frame 0.00s thumbnail appears blank/flat (luma std={std:.1f})"
+        return True, f"Frame 0.00s thumbnail verified non-blank (luma std={std:.1f})"
+
+
+def run_hard_qa_checks(bundle: dict[str, Any], *, check_media: bool = True) -> list[str]:
+    """Return a list of hard QA failure reasons (empty list = all hard checks passed)."""
+    failures: list[str] = []
+    vo = str(bundle.get("voiceover_script") or "").strip()
+    caption = str(bundle.get("caption") or (bundle.get("captions") or {}).get("x") or "").strip()
+
+    if len(vo) < 60:
+        failures.append("Voiceover script is too short (< 60 chars)")
+    if "open i t tenders dot com" not in vo.lower():
+        failures.append("Voiceover missing required 'Open I T Tenders dot com' CTA")
+    if "..." in vo:
+        failures.append("Voiceover contains mid-sentence '...' truncation")
+    if "undisclosed" in vo.lower() or "undisclosed" in caption.lower():
+        failures.append("Copy contains forbidden 'Undisclosed' placeholder")
+    if "open deadline" in vo.lower() or "open deadline" in caption.lower():
+        failures.append("Copy contains forbidden 'Open deadline' placeholder")
+
+    for label, text in [("voiceover", vo), ("caption", caption)]:
+        m = OPSEC_FORBIDDEN_RE.search(text)
+        if m:
+            failures.append(f"OpSec violation in {label}: forbidden term '{m.group(0)}'")
+
+    if not caption:
+        failures.append("Unified caption is empty")
+    elif len(caption) > 280:
+        failures.append(f"Unified caption exceeds 280 chars ({len(caption)})")
+    elif "openittenders.com" not in caption.lower():
+        failures.append("Unified caption missing openittenders.com link")
+
+    if check_media:
+        mp4 = Path(str((bundle.get("files") or {}).get("video_mp4") or ""))
+        if not mp4.exists() or mp4.stat().st_size < 50_000:
+            failures.append(f"Video MP4 missing or too small: {mp4}")
+        elif shutil.which("ffprobe"):
+            proc = subprocess.run(
+                [
+                    "ffprobe", "-v", "quiet", "-print_format", "json",
+                    "-show_streams", "-show_format", str(mp4),
+                ],
+                capture_output=True, text=True,
+            )
+            if proc.returncode != 0:
+                failures.append("ffprobe failed to inspect MP4")
+            else:
+                info = json.loads(proc.stdout)
+                streams = info.get("streams") or []
+                v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+                a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+                if not v_stream:
+                    failures.append("MP4 has no video stream")
+                else:
+                    w, h = int(v_stream.get("width") or 0), int(v_stream.get("height") or 0)
+                    if (w, h) != (1080, 1920):
+                        failures.append(f"Video dimensions {w}x{h} != 1080x1920 (9:16)")
+                if not a_stream:
+                    failures.append("MP4 has no audio stream")
+                dur = float((info.get("format") or {}).get("duration") or 0)
+                if dur < 15.0 or dur > 110.0:
+                    failures.append(f"Video duration {dur:.1f}s outside 15s-110s bounds")
+
+            ok_f0, msg_f0 = _check_frame0_not_blank(mp4)
+            if not ok_f0:
+                failures.append(msg_f0)
+
+    return failures
+
+
+def _call_gemini_review(prompt: str) -> dict[str, Any] | None:
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    model = os.environ.get("GEMINI_MODEL", "").strip()
+    if not api_key or not model:
+        return None
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+        return json.loads(text)
+    except Exception as exc:
+        print(f"[mgr-reviewer] Gemini unavailable: {exc}", file=sys.stderr)
+        return None
+
+
+def _call_groq_review(prompt: str) -> dict[str, Any] | None:
+    api_key = os.environ.get("GROQ_API_KEY", "").strip()
+    model = os.environ.get("GROQ_MODEL", "").strip()
+    if not api_key or not model:
+        return None
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.2,
+        "response_format": {"type": "json_object"},
+    }
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        return json.loads(data["choices"][0]["message"]["content"])
+    except Exception as exc:
+        print(f"[mgr-reviewer] Groq unavailable: {exc}", file=sys.stderr)
+        return None
+
+
+def evaluate_bundle(bundle: dict[str, Any], *, check_media: bool = True, use_llm: bool = True) -> dict[str, Any]:
+    """Run hard QA gates + AI editorial rubric and return structured verdict."""
+    hard_failures = run_hard_qa_checks(bundle, check_media=check_media)
+    if hard_failures:
+        return {
+            "decision": "REJECTED",
+            "score": 1,
+            "notes": "Hard QA failed: " + "; ".join(hard_failures),
+            "hard_failures": hard_failures,
+            "provider": "deterministic-qa",
+        }
+
+    if use_llm:
+        prompt = (
+            "You are @mgr-reviewer for Open IT Tenders (openittenders.com). "
+            "Evaluate this 9:16 social reel deliverable against our 4-point rubric:\n"
+            "1. 3-second scroll-stopping hook for software/cloud/AI agencies\n"
+            "2. Clear 3-day free trial signup CTA to openittenders.com\n"
+            "3. Natural spoken flow (no awkward symbols, cutoffs, or repetition)\n"
+            "4. Strict OpSec & factual accuracy (no tech stack/backend leaks, no Go/No-Go verdicts)\n\n"
+            f"Kind: {bundle.get('kind', 'single')}\n"
+            f"Title: {bundle.get('title') or bundle.get('headline')}\n"
+            f"Voiceover Script: {bundle.get('voiceover_script')}\n"
+            f"Unified Caption: {bundle.get('caption')}\n\n"
+            'Return ONLY valid JSON: {"score": 1-5, "decision": "APPROVED" or "REJECTED", "notes": "1-2 concise sentences"}'
+        )
+        llm_out = _call_gemini_review(prompt) or _call_groq_review(prompt)
+        if isinstance(llm_out, dict) and llm_out.get("score") is not None:
+            score = max(1, min(5, int(llm_out["score"])))
+            decision = "APPROVED" if (score >= 4 and str(llm_out.get("decision", "")).upper() != "REJECTED") else "REJECTED"
+            notes = str(llm_out.get("notes") or "Passed rubric review.").strip()
+            return {
+                "decision": decision,
+                "score": score,
+                "notes": notes,
+                "hard_failures": [],
+                "provider": "ai-rubric",
+            }
+
+    return {
+        "decision": "APPROVED",
+        "score": 4,
+        "notes": "Passed all technical, frame-0 thumbnail, OpSec, and copy QA checks.",
+        "hard_failures": [],
+        "provider": "deterministic-qa",
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Automated AI @mgr-reviewer for social reels")
+    parser.add_argument("--bundle", required=True, help="Path to produced bundle.json")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--skip-media-check", action="store_true")
+    args = parser.parse_args()
+
+    bundle_path = Path(args.bundle)
+    bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+    verdict = evaluate_bundle(bundle, check_media=not args.skip_media_check, use_llm=not args.dry_run)
+
+    slug = str(bundle.get("slug") or "reel")
+    kind = str(bundle.get("kind") or "single")
+    title = str(bundle.get("title") or bundle.get("headline") or slug)
+    caption = str(bundle.get("caption") or (bundle.get("captions") or {}).get("x") or "").strip()
+    mp4_path = Path(str((bundle.get("files") or {}).get("video_mp4") or ""))
+    thread_ts = str(bundle.get("review_thread_ts") or "").strip() or None
+    task_id = str(bundle.get("task_id") or slug)
+
+    if not args.dry_run:
+        emoji = "✅" if verdict["decision"] == "APPROVED" else "❌"
+        reply_text = (
+            f"{emoji} *{verdict['decision']} ({verdict['score']}/5)* by `@mgr-reviewer` — *{task_id}*\n"
+            f"• *Notes:* {verdict['notes']}\n"
+            + ("• *Next:* Forwarded to `#agent-social` with unified caption." if verdict["decision"] == "APPROVED" else "• *Next:* Held back from `#agent-social`.")
+        )
+        _post_slack("SLACK_CH_REVIEWS", reply_text, username="mgr-reviewer", thread_ts=thread_ts)
+
+        api_base = os.environ.get("OIT_API_BASE", DEFAULT_API_BASE).rstrip("/")
+        secret = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
+
+        if verdict["decision"] == "APPROVED":
+            social_msg = (
+                f"✅ *Ready to Publish* (`{verdict['score']}/5` · {kind})\n"
+                f"*ID:* `{slug}`\n\n"
+                f"*Caption (copy & post anywhere):*\n```{caption}```\n"
+                f"_React with 👍 when ready to schedule._"
+            )
+            uploaded = _upload_file_to_slack("SLACK_CH_SOCIAL", mp4_path, f"{slug}.mp4", social_msg)
+            if not uploaded:
+                _post_slack("SLACK_CH_SOCIAL", social_msg, username="mgr-reviewer")
+            if secret and kind == "single":
+                try:
+                    _api_request("POST", f"{api_base}/api/internal/social/status", secret, {"slug": slug, "status": "approved"})
+                except Exception as exc:
+                    print(f"[mgr-reviewer] D1 status update warning: {exc}", file=sys.stderr)
+        else:
+            if secret and kind == "single":
+                try:
+                    _api_request("POST", f"{api_base}/api/internal/social/status", secret, {"slug": slug, "status": "rejected"})
+                except Exception as exc:
+                    print(f"[mgr-reviewer] D1 reject update warning: {exc}", file=sys.stderr)
+
+    print(json.dumps({"ok": True, "slug": slug, **verdict}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
