@@ -311,25 +311,61 @@ const jsonLd = {
               `);
             }
 
+            const tech = Array.isArray(a.tech_stack_signals) ? a.tech_stack_signals : [];
+            if (tech.length) {
+              parts.push(`
+                <div style="margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--border);">
+                  <h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Tech stack &amp; standards mentioned</h3>
+                  <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    ${tech
+                      .map(
+                        (s) =>
+                          `<span style="font-size: var(--text-xs); padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink);">${esc(s)}</span>`
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              `);
+            }
+
+            const strat = a.bid_strategy || {};
+            const qs = Array.isArray(strat.clarification_questions) ? strat.clarification_questions : [];
+            if (strat.ideal_agency_profile || strat.pricing_and_scoring_angle || qs.length) {
+              parts.push(`
+                <div style="margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--border);">
+                  <h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Bid &amp; win strategy</h3>
+                  ${strat.ideal_agency_profile ? `<p style="margin: 0 0 8px; font-size: var(--text-sm); color: var(--ink);"><strong>Best-fit agency:</strong> ${esc(strat.ideal_agency_profile)}</p>` : ''}
+                  ${strat.pricing_and_scoring_angle ? `<p style="margin: 0 0 ${qs.length ? '12px' : '0'}; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.55;">${esc(strat.pricing_and_scoring_angle)}</p>` : ''}
+                  ${
+                    qs.length
+                      ? `<div><div style="font-size: var(--text-xs); color: var(--ink-muted); margin-bottom: 6px;">High-impact clarification questions to ask before Q&amp;A cutoff</div><ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: var(--text-sm); color: var(--ink);">${qs
+                          .map((q) => `<li>${esc(q)}</li>`)
+                          .join('')}</ul></div>`
+                      : ''
+                  }
+                </div>
+              `);
+            }
+
             const facts = Array.isArray(a.extracted_facts) ? a.extracted_facts : [];
             const mand = Array.isArray(a.mandatory_requirements) ? a.mandatory_requirements : [];
             if (facts.length || mand.length) {
               parts.push(`
                 <div style="margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--border);">
-                  <h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Key facts &amp; requirements</h3>
+                  <h3 style="margin: 0 0 12px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Additional scope details &amp; requirements</h3>
                   ${
                     facts.length
-                      ? `<dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; margin: 0 0 ${mand.length ? '14px' : '0'}; font-size: var(--text-sm);">${facts
+                      ? `<dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 32px; margin: 0 0 ${mand.length ? '16px' : '0'}; font-size: var(--text-sm);">${facts
                           .map(
                             (f) =>
-                              `<div><dt style="font-size: var(--text-xs); color: var(--ink-muted);">${esc(f.label)}</dt><dd style="margin: 3px 0 0; color: var(--ink); font-weight: 500;">${esc(f.value)}</dd></div>`
+                              `<div style="min-width: 0;"><dt style="font-size: var(--text-xs); color: var(--ink-muted);">${esc(f.label)}</dt><dd style="margin: 4px 0 0; color: var(--ink); font-weight: 500; overflow-wrap: anywhere; word-break: break-word; line-height: 1.45;">${esc(f.value)}</dd></div>`
                           )
                           .join('')}</dl>`
                       : ''
                   }
                   ${
                     mand.length
-                      ? `<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: var(--text-sm); color: var(--ink);">${mand
+                      ? `<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); color: var(--ink);">${mand
                           .map((m) => `<li>${esc(m)}</li>`)
                           .join('')}</ul>`
                       : ''
