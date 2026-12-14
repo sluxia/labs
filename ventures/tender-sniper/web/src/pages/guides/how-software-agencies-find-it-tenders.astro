@@ -28,6 +28,8 @@ const jsonLd = [
     headline: 'How Software, Cloud, and AI Agencies Find and Qualify Public IT Tenders',
     description:
       'A practical five-point qualification playbook for software, cloud, data, cybersecurity, and AI agencies triaging public and institutional technology tenders.',
+    datePublished: '2026-12-13',
+    dateModified: '2026-12-14',
     author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
     publisher: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
     mainEntityOfPage: absUrl(Astro.site, '/guides/how-software-agencies-find-it-tenders/'),
@@ -41,12 +43,22 @@ const jsonLd = [
       acceptedAnswer: { '@type': 'Answer', text: item.a },
     })),
   },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: absUrl(Astro.site, '/') },
+      { '@type': 'ListItem', position: 2, name: 'Agency Guides', item: absUrl(Astro.site, '/guides/') },
+      { '@type': 'ListItem', position: 3, name: 'Qualification Playbook', item: absUrl(Astro.site, '/guides/how-software-agencies-find-it-tenders/') },
+    ],
+  },
 ];
 ---
 <Layout
   title="How Software, Cloud & AI Agencies Qualify Public IT Tenders | Open IT Tenders"
   description="Practical five-step qualification framework for software consultancies, cloud engineering firms, and AI agencies evaluating public and institutional technology tenders."
   jsonLd={jsonLd}
+  ogType="article"
 >
   <article class="sheet">
     <p style="font-size: var(--text-sm); margin: 0 0 14px;">

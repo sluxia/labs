@@ -26,6 +26,8 @@ const jsonLd = [
     headline: 'UK Software, Cloud, and AI Tenders: Agency Qualification Guide',
     description:
       'How digital, software, cloud, and AI consultancies qualify UK public-sector technology tenders across central departments, NHS trusts, councils, and devolved administrations.',
+    datePublished: '2026-12-13',
+    dateModified: '2026-12-14',
     author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
     publisher: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
     mainEntityOfPage: absUrl(Astro.site, '/guides/uk-it-tenders-guide/'),
@@ -39,12 +41,22 @@ const jsonLd = [
       acceptedAnswer: { '@type': 'Answer', text: item.a },
     })),
   },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: absUrl(Astro.site, '/') },
+      { '@type': 'ListItem', position: 2, name: 'Agency Guides', item: absUrl(Astro.site, '/guides/') },
+      { '@type': 'ListItem', position: 3, name: 'UK IT Tenders Guide', item: absUrl(Astro.site, '/guides/uk-it-tenders-guide/') },
+    ],
+  },
 ];
 ---
 <Layout
   title="UK Software, Cloud & AI Tenders Guide for Agencies | Open IT Tenders"
   description="Practical guide for software, cloud, cybersecurity, and AI consultancies bidding on UK public-sector technology contracts across central, devolved, NHS, and local buyers."
   jsonLd={jsonLd}
+  ogType="article"
 >
   <article class="sheet">
     <p style="font-size: var(--text-sm); margin: 0 0 14px;">

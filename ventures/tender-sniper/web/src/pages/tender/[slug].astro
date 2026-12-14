@@ -33,19 +33,49 @@ const marketLabelMap = {
 };
 const regionSlug = (tender.country_code === 'IE' ? 'ie' : (tender.region || 'uk').toLowerCase());
 const regionLabel = marketLabelMap[regionSlug.toUpperCase()] || tender.country_name || tender.region;
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'GovernmentService',
-  name: tender.title,
-  provider: { '@type': 'Organization', name: tender.buyer.name },
-  areaServed: tender.country_name,
-  url: tender.portal_url,
-};
+const siteOrigin = (Astro.site ? Astro.site.origin : 'https://openittenders.com').replace(/\/$/, '');
+const hasDisclosedBudget = budgetText && !/undisclosed|see notice|not specified/i.test(budgetText);
+const pageTitle = hasDisclosedBudget
+  ? `${tender.title} (${budgetText} · ${regionLabel}) | Open IT Tenders`
+  : `${tender.title} (${regionLabel}) | Open IT Tenders`;
+const breadcrumbItems = [
+  { '@type': 'ListItem', position: 1, name: 'All open tenders', item: `${siteOrigin}${withBase('/')}` },
+  { '@type': 'ListItem', position: 2, name: regionLabel, item: `${siteOrigin}${withBase(`/region/${regionSlug}/`)}` },
+];
+if (primaryCat) {
+  breadcrumbItems.push({
+    '@type': 'ListItem',
+    position: 3,
+    name: formatCategoryLabel(primaryCat),
+    item: `${siteOrigin}${withBase(`/category/${primaryCat}/`)}`,
+  });
+}
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'GovernmentService',
+    name: tender.title,
+    description: tender.summary || `${tender.buyer.name} (${tender.country_name}) public IT procurement notice.`,
+    provider: { '@type': 'Organization', name: tender.buyer.name },
+    areaServed: tender.country_name,
+    serviceType: (tender.taxonomy?.categories || []).map(formatCategoryLabel).join(', ') || 'IT Services',
+    ...(tender.published_at ? { datePosted: tender.published_at } : {}),
+    ...(tender.deadline_at ? { validThrough: tender.deadline_at } : {}),
+    url: `${siteOrigin}${withBase(`/tender/${tender.slug}/`)}`,
+    sameAs: tender.portal_url,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: breadcrumbItems,
+  },
+];
 ---
 <Layout
-  title={`${tender.title} | Open IT Tenders`}
+  title={pageTitle}
   description={`${tender.buyer.name} (${tender.country_name}). Budget: ${budgetText}. Deadline: ${tender.deadline_at || 'See notice'}.`}
   jsonLd={jsonLd}
+  ogType="article"
 >
   <nav class="breadcrumb" aria-label="Breadcrumb" style="margin: 0 0 22px; font-size: var(--text-sm); color: var(--ink-muted);">
     <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">

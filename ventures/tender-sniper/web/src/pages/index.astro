@@ -22,10 +22,49 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
   ...m,
   count: filterTendersByMarket(ledgerTenders, m).length,
 }));
+const siteOrigin = (Astro.site ? Astro.site.origin : 'https://openittenders.com').replace(/\/$/, '');
+const homeJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Open IT Tenders — Public Software, Cloud, and AI Contracts',
+    description:
+      'Active public-sector software, cloud, data, cybersecurity, and AI tenders across the UK, Ireland, Australia, Canada, and English-language EU.',
+    url: `${siteOrigin}${withBase('/')}`,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: ledgerTenders.length,
+      itemListElement: ledgerTenders.slice(0, 20).map((t, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: t.title,
+        url: `${siteOrigin}${withBase(`/tender/${t.slug}/`)}`,
+      })),
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Open IT Tenders',
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    url: `${siteOrigin}${withBase('/')}`,
+    description:
+      'Public-sector IT tender directory, structured bid briefs, Business Profile alignment checks, and matched daily alerts for software, cloud, and AI agencies.',
+    offers: {
+      '@type': 'Offer',
+      price: '79',
+      priceCurrency: 'USD',
+      description: '3-day free trial ($0 for 3 days), then $79/month Pro Plan with anytime cancellation.',
+      url: `${siteOrigin}${withBase('/#access')}`,
+    },
+  },
+];
 ---
 <Layout
   title="Open IT Tenders: Public Software, Cloud, and AI Contracts Across English Markets"
   description="Browse open public-sector software, cloud, and AI tenders across the UK, Ireland, Australia, Canada, and English-language EU with structured bid briefs, official submission links, and a 3-day free trial."
+  jsonLd={homeJsonLd}
 >
   <section style="margin-bottom: 12px;">
     <h1>Public-sector IT tenders, structured for agency bids</h1>

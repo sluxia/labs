@@ -8,9 +8,11 @@
   Cache-Control: public, max-age=0, must-revalidate
 
 /workspace/*
+  X-Robots-Tag: noindex, nofollow, noarchive
   Cache-Control: private, no-cache
 
 /signin/*
+  X-Robots-Tag: noindex, nofollow, noarchive
   Cache-Control: private, no-cache
 
 /_assets/*

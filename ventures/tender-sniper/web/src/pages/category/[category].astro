@@ -14,7 +14,7 @@ export function getStaticPaths() {
       params: { category },
       props: {
         category,
-        tenders: matched.slice(0, 12),
+        tenders: matched,
         totalInCategory: matched.length,
       },
     };
@@ -26,15 +26,52 @@ const manifest = loadManifest();
 const categories = Object.entries(manifest.counts_by_category || {});
 const regions = Object.entries(manifest.counts_by_region || {}).filter(([reg]) => reg !== 'us');
 const label = formatCategoryLabel(category);
+const siteOrigin = (Astro.site ? Astro.site.origin : 'https://openittenders.com').replace(/\/$/, '');
+const pageUrl = `${siteOrigin}${withBase(`/category/${category}/`)}`;
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `${label} Public IT Tenders`,
+    description: `Explore ${totalInCategory} active ${label} government procurement contracts curated for software, cloud, and AI agencies.`,
+    url: pageUrl,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: totalInCategory,
+      itemListElement: tenders.slice(0, 20).map((t, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: t.title,
+        url: `${siteOrigin}${withBase(`/tender/${t.slug}/`)}`,
+      })),
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'All open tenders', item: `${siteOrigin}${withBase('/')}` },
+      { '@type': 'ListItem', position: 2, name: `${label} Tenders`, item: pageUrl },
+    ],
+  },
+];
 ---
 <Layout
   title={`${label} Tenders | Open IT Tenders`}
   description={`Explore active ${label} government procurement contracts curated for software and AI agencies.`}
+  jsonLd={jsonLd}
 >
+  <nav class="breadcrumb" aria-label="Breadcrumb" style="margin: 0 0 18px; font-size: var(--text-sm); color: var(--ink-muted);">
+    <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+      <li><a href={withBase('/')} style="color: var(--ink-muted);">All open tenders</a></li>
+      <li aria-hidden="true" style="opacity: 0.55;">/</li>
+      <li aria-current="page" style="color: var(--ink);">{label}</li>
+    </ol>
+  </nav>
   <section style="margin-bottom: 12px;">
     <h1>{label} public tenders</h1>
     <p class="hero-subtitle">
-      {totalInCategory} active contracts tracked in {label}. Showing latest public highlights.
+      {totalInCategory} active contracts tracked in {label}. Browse open opportunities across UK, Ireland, Australia, Canada, and English-language EU.
     </p>
     <div class="filter-bar" role="search" aria-label="Filter category tenders">
       <div class="search-field">

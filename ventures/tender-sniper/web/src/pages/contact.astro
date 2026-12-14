@@ -6,10 +6,29 @@ const BRAND_NAME = 'Open IT Tenders';
 const SUPPORT_EMAIL = 'support@openittenders.com';
 const signupEndpoint = '/api/contact';
 const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
+const siteOrigin = (Astro.site ? Astro.site.origin : 'https://openittenders.com').replace(/\/$/, '');
+const contactJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ContactPage',
+    name: `Contact ${BRAND_NAME}`,
+    url: `${siteOrigin}${withBase('/contact/')}`,
+    description: `Get in touch with ${BRAND_NAME} for trial questions, custom market coverage requests, billing help, or agency partnerships.`,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteOrigin}${withBase('/')}` },
+      { '@type': 'ListItem', position: 2, name: 'Contact', item: `${siteOrigin}${withBase('/contact/')}` },
+    ],
+  },
+];
 ---
 <Layout
   title={`Contact | ${BRAND_NAME}`}
   description={`Get in touch with ${BRAND_NAME} for trial questions, custom market coverage requests, billing help, or agency partnerships.`}
+  jsonLd={contactJsonLd}
 >
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer is:inline></script>
   <article class="sheet">

@@ -6,6 +6,9 @@ const {
   title = 'Open IT Tenders: Daily Software, Cloud & AI Contracts Across English Markets',
   description = 'Curated daily index of open public-sector software, cloud, and AI tenders across the UK, Ireland, Australia, Canada, and English-language EU.',
   jsonLd = null,
+  noindex = false,
+  ogType = 'website',
+  ogImageAlt = 'Open IT Tenders — Public-sector software, cloud, and AI tenders across English-speaking markets',
 } = Astro.props;
 
 const siteOrigin = (Astro.site ? Astro.site.origin : 'https://openittenders.com').replace(/\/$/, '');
@@ -16,6 +19,12 @@ const globalJsonLd = [
     '@type': 'Organization',
     name: 'Open IT Tenders',
     url: `${siteOrigin}${withBase('/')}`,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${siteOrigin}${withBase('/apple-touch-icon.png')}`,
+      width: 180,
+      height: 180,
+    },
     email: 'support@openittenders.com',
     contactPoint: {
       '@type': 'ContactPoint',
@@ -68,21 +77,25 @@ const intlCategoryCombos = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={canonicalUrl} />
     <link rel="sitemap" type="application/xml" href={withBase('/sitemap-index.xml')} />
     <link rel="alternate" type="text/plain" href={withBase('/llms.txt')} title="Open IT Tenders Reference" />
     <meta property="og:site_name" content="Open IT Tenders" />
-    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={`${siteOrigin}${withBase('/og-image.png')}`} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={`${siteOrigin}${withBase('/og-image.png')}`} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
     <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
     <link rel="icon" href={withBase('/favicon.ico')} sizes="any" />
     <link rel="alternate icon" type="image/png" href={withBase('/favicon-32.png')} sizes="32x32" />
