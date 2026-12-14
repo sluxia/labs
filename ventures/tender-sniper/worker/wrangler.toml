@@ -18,3 +18,10 @@ SUPPORT_EMAIL = "support@openittenders.com"
 binding = "DB"
 database_name = "open-it-tenders-db"
 database_id = "aa332334-25d4-4764-9361-0c657abd4430"
+
+[triggers]
+crons = [
+  "7,37 * * * *",
+  "17 */2 * * *",
+  "0 6 * * *"
+]
