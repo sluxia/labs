@@ -120,6 +120,9 @@ const jsonLd = {
           Add your team size, revenue band, jurisdictions, and certifications in your <a href={withBase('/workspace/')}>Business Profile</a> to unlock turnover ratio and certification checks on every notice.
         </p>
 
+        <!-- Dynamic Deep Bid Intelligence (rendered automatically from D1 analysis_json when enriched) -->
+        <div id="deepAnalysisMount" style="display: none; margin-bottom: 24px;"></div>
+
         <div style="margin-bottom: 20px;">
           <h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Readiness &amp; criteria checks</h3>
           <ul id="briefChecks" style="list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--border);"></ul>
@@ -203,6 +206,168 @@ const jsonLd = {
               li.textContent = step;
               listEl.appendChild(li);
             });
+          }
+
+          // Render Deep Bid Intelligence (dynamic analysis_json) when available
+          const deepMount = document.getElementById('deepAnalysisMount');
+          const a = b.analysis;
+          if (deepMount && a && typeof a === 'object') {
+            const esc = (s) =>
+              String(s || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+
+            const parts = [];
+
+            if (a.executive_summary) {
+              parts.push(`
+                <div style="margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--border);">
+                  <h3 style="margin: 0 0 8px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Executive scope</h3>
+                  <p style="margin: 0; font-size: var(--text-body); color: var(--ink); line-height: 1.6;">${esc(a.executive_summary)}</p>
+                  ${
+                    Array.isArray(a.deliverables) && a.deliverables.length
+                      ? `<ul style="margin: 12px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm); color: var(--ink-muted);">${a.deliverables
+                          .map((d) => `<li>${esc(d)}</li>`)
+                          .join('')}</ul>`
+                      : ''
+                  }
+                </div>
+              `);
+            }
+
+            const h = a.how_to_bid || {};
+            const docs = Array.isArray(a.documents) ? a.documents : [];
+            if (h.buyer_reference || h.submission_portal_url || h.contact_email || docs.length) {
+              parts.push(`
+                <div style="margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--border);">
+                  <h3 style="margin: 0 0 12px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Where &amp; how to bid</h3>
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 24px; margin-bottom: ${docs.length ? '16px' : '0'}; font-size: var(--text-sm);">
+                    ${
+                      h.buyer_reference
+                        ? `<div><div style="font-size: var(--text-xs); color: var(--ink-muted);">Buyer reference</div><div style="margin-top: 4px; display: flex; align-items: center; gap: 8px;"><strong id="oitBuyerRefVal" style="color: var(--ink); font-family: ui-monospace, monospace;">${esc(h.buyer_reference)}</strong><button type="button" id="oitCopyRefBtn" class="icon-btn" style="padding: 3px 8px; font-size: 0.72rem;">Copy</button></div></div>`
+                        : ''
+                    }
+                    ${
+                      h.submission_portal_url
+                        ? `<div><div style="font-size: var(--text-xs); color: var(--ink-muted);">Submission portal</div><div style="margin-top: 4px;"><a href="${esc(h.submission_portal_url)}" target="_blank" rel="noopener noreferrer">${esc(h.portal_name || h.submission_portal_url)} &nearr;</a></div></div>`
+                        : ''
+                    }
+                    ${
+                      h.contact_email || h.contact_name
+                        ? `<div><div style="font-size: var(--text-xs); color: var(--ink-muted);">Procurement contact</div><div style="margin-top: 4px; color: var(--ink);">${h.contact_name ? `${esc(h.contact_name)} · ` : ''}${h.contact_email ? `<a href="mailto:${esc(h.contact_email)}">${esc(h.contact_email)}</a>` : ''}</div></div>`
+                        : ''
+                    }
+                  </div>
+                  ${h.instructions ? `<p style="margin: 0 0 12px; font-size: var(--text-sm); color: var(--ink-muted);">${esc(h.instructions)}</p>` : ''}
+                  ${
+                    docs.length
+                      ? `<div><div style="font-size: var(--text-xs); color: var(--ink-muted); margin-bottom: 8px;">Direct tender documents (${docs.length})</div><div style="display: flex; flex-wrap: wrap; gap: 8px;">${docs
+                          .map(
+                            (d) =>
+                              `<a class="icon-btn" style="font-size: var(--text-xs); padding: 6px 10px;" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.title)} &nearr;</a>`
+                          )
+                          .join('')}</div></div>`
+                      : ''
+                  }
+                </div>
+              `);
+            }
+
+            const weights = Array.isArray(a.award_criteria) ? a.award_criteria : [];
+            const kd = a.key_dates || {};
+            const dateEntries = [
+              ['Enquiry / Q&A cutoff', kd.enquiry_deadline],
+              ['Submission deadline', kd.submission_deadline],
+              ['Estimated award', kd.award_date],
+              ['Contract duration', kd.contract_duration || (kd.contract_start && kd.contract_end ? `${kd.contract_start.slice(0, 10)} to ${kd.contract_end.slice(0, 10)}` : '')],
+            ].filter(([, v]) => Boolean(v));
+
+            if (weights.length || dateEntries.length) {
+              parts.push(`
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 32px; margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--border);">
+                  ${
+                    weights.length
+                      ? `<div><h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Award scoring split</h3><ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm);">${weights
+                          .map(
+                            (w) =>
+                              `<li style="display: flex; justify-content: space-between; gap: 12px;"><span style="color: var(--ink);">${esc(w.name)}</span><strong style="color: var(--ink);">${w.weight_pct != null ? `${esc(w.weight_pct)}%` : esc(w.type || '')}</strong></li>`
+                          )
+                          .join('')}</ul></div>`
+                      : ''
+                  }
+                  ${
+                    dateEntries.length
+                      ? `<div><h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Key dates</h3><ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm);">${dateEntries
+                          .map(
+                            ([lbl, val]) =>
+                              `<li style="display: flex; justify-content: space-between; gap: 12px;"><span style="color: var(--ink-muted);">${esc(lbl)}</span><strong style="color: var(--ink);">${esc(val)}</strong></li>`
+                          )
+                          .join('')}</ul></div>`
+                      : ''
+                  }
+                </div>
+              `);
+            }
+
+            const facts = Array.isArray(a.extracted_facts) ? a.extracted_facts : [];
+            const mand = Array.isArray(a.mandatory_requirements) ? a.mandatory_requirements : [];
+            if (facts.length || mand.length) {
+              parts.push(`
+                <div style="margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--border);">
+                  <h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Key facts &amp; requirements</h3>
+                  ${
+                    facts.length
+                      ? `<dl style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; margin: 0 0 ${mand.length ? '14px' : '0'}; font-size: var(--text-sm);">${facts
+                          .map(
+                            (f) =>
+                              `<div><dt style="font-size: var(--text-xs); color: var(--ink-muted);">${esc(f.label)}</dt><dd style="margin: 3px 0 0; color: var(--ink); font-weight: 500;">${esc(f.value)}</dd></div>`
+                          )
+                          .join('')}</dl>`
+                      : ''
+                  }
+                  ${
+                    mand.length
+                      ? `<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: var(--text-sm); color: var(--ink);">${mand
+                          .map((m) => `<li>${esc(m)}</li>`)
+                          .join('')}</ul>`
+                      : ''
+                  }
+                </div>
+              `);
+            }
+
+            const flags = Array.isArray(a.red_flags) ? a.red_flags : [];
+            if (flags.length || a.incumbent_signals) {
+              parts.push(`
+                <div style="margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--border);">
+                  <h3 style="margin: 0 0 8px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--status-exclude);">Cautions &amp; incumbent clues</h3>
+                  ${a.incumbent_signals ? `<p style="margin: 0 0 8px; font-size: var(--text-sm); color: var(--ink);">${esc(a.incumbent_signals)}</p>` : ''}
+                  ${
+                    flags.length
+                      ? `<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: var(--text-sm); color: var(--ink-muted);">${flags
+                          .map((fl) => `<li>${esc(fl)}</li>`)
+                          .join('')}</ul>`
+                      : ''
+                  }
+                </div>
+              `);
+            }
+
+            if (parts.length) {
+              deepMount.innerHTML = parts.join('');
+              deepMount.style.display = '';
+              const copyBtn = document.getElementById('oitCopyRefBtn');
+              const refVal = document.getElementById('oitBuyerRefVal');
+              copyBtn?.addEventListener('click', () => {
+                if (!refVal) return;
+                navigator.clipboard?.writeText(refVal.textContent || '').then(() => {
+                  copyBtn.textContent = 'Copied';
+                  setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1600);
+                });
+              });
+            }
           }
 
           const content = document.getElementById('briefContent');

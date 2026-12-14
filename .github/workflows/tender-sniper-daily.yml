@@ -10,6 +10,11 @@ on:
       - "ventures/tender-sniper/**"
       - ".github/workflows/tender-sniper-daily.yml"
   workflow_dispatch:
+    inputs:
+      deep_enrich_limit:
+        description: "Max uncached tenders to deep-enrich with AI on this run"
+        required: false
+        default: "15"
 
 permissions:
   contents: read
@@ -102,6 +107,30 @@ jobs:
         run: |
           (cd ventures/tender-sniper/mcp && npm ci && npm test)
           node --test ventures/tender-sniper/worker/tests/worker.test.mjs
+
+      - name: Restore & persist deep enrichment SQLite cache
+        uses: actions/cache@v4
+        with:
+          path: ventures/tender-sniper/output/deep_enrich_cache.sqlite3
+          key: tender-sniper-deep-enrich-${{ github.run_id }}
+          restore-keys: |
+            tender-sniper-deep-enrich-
+
+      - name: Deep-enrich top uncached IT tenders (Gemini -> Groq fallback, env-driven models)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          PYTHONPATH: ventures/tender-sniper
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+        run: |
+          LIMIT="${{ github.event.inputs.deep_enrich_limit || '15' }}"
+          python3 -m sniper.deep_enricher \
+            --input ventures/tender-sniper/output/data/v1/active.json \
+            --cache-db ventures/tender-sniper/output/deep_enrich_cache.sqlite3 \
+            --limit "$LIMIT" \
+            --pace 1.5
 
       - name: Dispatch daily matched tender digests & webhooks via watermarks (2 Worker reqs/day)
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
