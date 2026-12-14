@@ -50,7 +50,8 @@ from social.script_and_captions import (  # noqa: E402
 DEFAULT_OUT_DIR = VENTURE_ROOT / "output" / "social_roundups"
 NON_ENGLISH_RE = re.compile(
     r"\b(mae|wedi|gwasanaethau|cyffredin|chwaraeon|dangosfwrdd|oplossing|overheidsopdracht|"
-    r"dienstverlening|levering|beschaffung|ausschreibung|marché|fourniture)\b",
+    r"dienstverlening|levering|beschaffung|ausschreibung|wartung|betrieb|weiterentwicklung|"
+    r"kanton|dienstleistungen|softwareentwicklung|marché|fourniture|prestation)\b",
     re.IGNORECASE,
 )
 
@@ -180,9 +181,11 @@ def _tender_budget_val(tender: dict[str, Any]) -> float:
 
 
 def clean_full_roundup_title(raw_title: str, buyer: str = "") -> str:
-    """Preserve the complete meaningful title (never chop mid-phrase); strip only noisy ref prefixes."""
+    """Preserve the complete meaningful title (never chop mid-phrase); strip only noisy ref prefixes/suffixes."""
     t = _clean_spoken_title(raw_title, buyer)
     t = re.sub(r"^(?:Tender|RFP|RFT|ITT|RFQ)\s+[\w/-]+\s*[-–—:]\s*", "", t, flags=re.IGNORECASE)
+    # Strip trailing or parenthesized numeric procurement ref codes like "210901/8077" or "(210901-8077)"
+    t = re.sub(r"\s*\(?\b\d{4,}[/-]\d{2,}\b\)?", "", t)
     t = t.replace('"', "").replace("'", "").strip(" -:;")
     return t or "Public Sector IT Opportunity"
 

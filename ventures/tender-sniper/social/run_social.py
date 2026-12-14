@@ -262,8 +262,18 @@ def cmd_produce(args: argparse.Namespace) -> int:
     else:
         if not secret:
             raise RuntimeError("INTERNAL_DIGEST_SECRET is required when not using --local-json")
-        res = _api_request("GET", f"{api_base}/api/internal/social/next", secret)
-        tender = res.get("tender")
+        from social.run_roundup import _is_english_tender
+
+        tender = None
+        for _attempt in range(6):
+            res = _api_request("GET", f"{api_base}/api/internal/social/next", secret)
+            cand = res.get("tender")
+            if not cand:
+                break
+            if _is_english_tender(cand):
+                tender = cand
+                break
+            print(f"[social] skipping non-English tender {cand.get('slug')}", file=sys.stderr)
 
     if not tender:
         print(json.dumps({"ok": True, "skipped": True, "reason": "No unfilmed tenders available in 7-60d window"}))

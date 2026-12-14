@@ -435,7 +435,8 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
     # Single unified publish-ready caption (<= 260 chars, works across LinkedIn, IG, FB, X, TikTok, Shorts & Buffer/Make)
     uni_tags = "#GovTech #ITTenders #PublicSectorIT"
     uni_title = title if len(title) <= 68 else title[:68].rsplit(" ", 1)[0].rstrip(",;:-")
-    uni_core = f"{headline_prefix} IT Tender: {uni_title} ({buyer[:36]}{', due ' + deadline_str if deadline_str else ''})."
+    uni_buyer = buyer if len(buyer) <= 42 else buyer[:42].rsplit(" ", 1)[0].rstrip(",;:-")
+    uni_core = f"{headline_prefix} IT Tender: {uni_title} ({uni_buyer}{', due ' + deadline_str if deadline_str else ''})."
     unified = f"{uni_core} 3-day free trial: {url} {uni_tags}"
     if len(unified) > 260:
         avail = max(40, 260 - len(f" 3-day free trial: {url} {uni_tags}"))
