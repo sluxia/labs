@@ -189,6 +189,9 @@ def _clean_spoken_summary(text: str, buyer: str = "", max_chars: int = 230) -> s
     cleaned = re.sub(r"\s+", " ", (text or "").strip())
     if not cleaned:
         return ""
+    # Strip raw alphanumeric procurement ref codes like "TRCD3068", "FSCS586", "BPM026968"
+    cleaned = re.sub(r"\b[A-Z]{2,6}[-/]?\d{3,6}\b\s*[-:–—]?\s*", "", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
     # Replace leading repeated buyer name with natural pronoun
     if buyer and len(buyer.strip()) >= 4:
         escaped_buyer = re.escape(buyer.strip())
@@ -434,7 +437,7 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
 
     # Single unified publish-ready caption (<= 260 chars, works across LinkedIn, IG, FB, X, TikTok, Shorts & Buffer/Make)
     uni_tags = "#GovTech #ITTenders #PublicSectorIT"
-    uni_title = title if len(title) <= 68 else title[:68].rsplit(" ", 1)[0].rstrip(",;:-")
+    uni_title = spoken_title if len(spoken_title) <= 68 else spoken_title[:68].rsplit(" ", 1)[0].rstrip(",;:-")
     uni_buyer = buyer if len(buyer) <= 42 else buyer[:42].rsplit(" ", 1)[0].rstrip(",;:-")
     uni_core = f"{headline_prefix} IT Tender: {uni_title} ({uni_buyer}{', due ' + deadline_str if deadline_str else ''})."
     unified = f"{uni_core} 3-day free trial: {url} {uni_tags}"
