@@ -166,14 +166,57 @@ def record_screen_and_mux(
                     f"Target URL {tender_url} rendered homepage fallback instead of tender brief (h1={h1_text!r})"
                 )
 
-            # Subtle non-layout-shifting glow strictly on the yellow trial CTA button
+            # Clean visible pointer cursor + single click-ripple ring (zero glow/zoom/layout effects)
             page.add_style_tag(
                 content="""
-                .oit-reel-cta-glow {
-                    box-shadow: 0 0 0 3px rgba(245, 184, 46, 0.35), 0 0 22px rgba(245, 184, 46, 0.55) !important;
-                    transition: box-shadow 0.5s ease;
+                #oitReelCursor {
+                    position: fixed;
+                    left: 0;
+                    top: 0;
+                    width: 40px;
+                    height: 40px;
+                    pointer-events: none;
+                    z-index: 99999;
+                    opacity: 0;
+                    transform: translate(340px, 760px);
+                    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+                    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+                }
+                #oitReelRipple {
+                    position: fixed;
+                    width: 24px;
+                    height: 24px;
+                    margin-left: -12px;
+                    margin-top: -12px;
+                    border-radius: 9999px;
+                    border: 3px solid #f5b82e;
+                    pointer-events: none;
+                    z-index: 99998;
+                    opacity: 0;
+                    transform: scale(0.4);
+                }
+                @keyframes oitRipplePulse {
+                    0% { opacity: 0.95; transform: scale(0.4); }
+                    100% { opacity: 0; transform: scale(2.8); }
+                }
+                .oit-ripple-go {
+                    animation: oitRipplePulse 0.85s ease-out forwards;
                 }
                 """
+            )
+            page.evaluate(
+                """() => {
+                    const cur = document.createElement('div');
+                    cur.id = 'oitReelCursor';
+                    cur.innerHTML = `<svg viewBox="0 0 28 28" width="40" height="40" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M4 2 L4 23 L9.8 17.8 L13.8 26 L17.1 24.4 L13.1 16.2 L21 16.2 Z"
+                            fill="#ffffff" stroke="#111111" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>`;
+                    const rip = document.createElement('div');
+                    rip.id = 'oitReelRipple';
+                    document.body.appendChild(rip);
+                    document.body.appendChild(cur);
+                }"""
             )
 
             def _smooth_scroll(start_y: int, end_y: int, seconds: float) -> None:
@@ -190,7 +233,7 @@ def record_screen_and_mux(
                     page.evaluate(f"window.scrollTo(0, {y})")
                     page.wait_for_timeout(frame_ms)
 
-            # Beat 1 (0–5s): Hold completely static & unboxed on the primary title / hero
+            # Beat 1 (0–5s): Hold completely static & clean on the primary title / hero
             page.evaluate("window.scrollTo(0, 0)")
             page.wait_for_timeout(int(HERO_HOLD_SECONDS * 1000))
 
@@ -203,7 +246,6 @@ def record_screen_and_mux(
                             || document.querySelector('a.btn-primary');
                         if (!cta) return Math.min(480, maxScroll);
                         const absTop = cta.getBoundingClientRect().top + window.scrollY;
-                        // Position the yellow button comfortably in the lower-middle third
                         return Math.min(Math.max(0, Math.round(absTop - window.innerHeight * 0.60)), maxScroll);
                     }"""
                 )
@@ -216,15 +258,38 @@ def record_screen_and_mux(
             scroll_sec = max(upsell_start - HERO_HOLD_SECONDS, 3.5)
             _smooth_scroll(0, cta_y, scroll_sec)
 
-            # Beat 3: Soft glow on the yellow trial CTA button and hold static through the upsell
+            # Beat 3: Glide the big pointer cursor onto the yellow CTA button + single click ripple during upsell
             page.evaluate(
                 """() => {
                     const cta = document.querySelector('a.btn-primary[href*="#access"]')
                         || document.querySelector('a.btn-primary');
-                    if (cta) cta.classList.add('oit-reel-cta-glow');
+                    const cur = document.getElementById('oitReelCursor');
+                    if (!cta || !cur) return;
+                    const r = cta.getBoundingClientRect();
+                    const cx = Math.round(r.left + r.width * 0.55);
+                    const cy = Math.round(r.top + r.height * 0.55);
+                    cur.style.opacity = '1';
+                    requestAnimationFrame(() => {
+                        cur.style.transform = `translate(${cx}px, ${cy}px)`;
+                    });
                 }"""
             )
-            remaining_hold = max(duration_sec - (HERO_HOLD_SECONDS + scroll_sec) + 1.2, 4.0)
+            page.wait_for_timeout(850)
+            page.evaluate(
+                """() => {
+                    const cta = document.querySelector('a.btn-primary[href*="#access"]')
+                        || document.querySelector('a.btn-primary');
+                    const rip = document.getElementById('oitReelRipple');
+                    if (!cta || !rip) return;
+                    const r = cta.getBoundingClientRect();
+                    const cx = Math.round(r.left + r.width * 0.55);
+                    const cy = Math.round(r.top + r.height * 0.55);
+                    rip.style.left = `${cx}px`;
+                    rip.style.top = `${cy}px`;
+                    rip.classList.add('oit-ripple-go');
+                }"""
+            )
+            remaining_hold = max(duration_sec - (HERO_HOLD_SECONDS + scroll_sec) + 0.4, 3.2)
             page.wait_for_timeout(int(remaining_hold * 1000))
             video = page.video
             context.close()
