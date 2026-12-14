@@ -1,0 +1,71 @@
+---
+import { AEO_GUIDES } from '../lib/discovery.js';
+import { loadWeeklyDigests } from '../lib/digests.js';
+import { withBase } from '../lib/tenders.js';
+
+const { currentHref = '', limit = 3 } = Astro.props;
+
+const norm = (href) => String(href || '').replace(/\/+$/, '') || '/';
+const currentNorm = norm(currentHref);
+
+// Dynamically build the unified editorial pool (newest weekly digests + all guides) with zero per-page hardcoding
+const digestPool = loadWeeklyDigests().map((d) => ({
+  kind: `Weekly Digest · ${d.date_label || d.date}`,
+  title: d.headline,
+  summary: d.intro || '',
+  href: `/digest/${d.slug}/`,
+  isDigest: true,
+}));
+
+const guidePool = AEO_GUIDES.map((g) => ({
+  kind: 'Agency Guide',
+  title: g.title,
+  summary: g.summary || '',
+  href: g.href,
+  isDigest: false,
+}));
+
+const isCurrentDigest = currentNorm.startsWith('/digest/');
+const orderedPool = isCurrentDigest
+  ? [...digestPool, ...guidePool]
+  : [...digestPool.slice(0, 1), ...guidePool, ...digestPool.slice(1)];
+
+const relatedItems = orderedPool
+  .filter((item) => norm(item.href) !== currentNorm)
+  .slice(0, limit);
+
+function trimSummary(text, maxLen = 130) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const cut = clean.lastIndexOf(' ', maxLen);
+  const head = (cut > 60 ? clean.slice(0, cut) : clean.slice(0, maxLen)).replace(/[,;:-]+$/, '');
+  return `${head}...`;
+}
+---
+{relatedItems.length > 0 && (
+  <section aria-label="Related digests and guides" style="margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border);">
+    <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px;">
+      <h2 style="margin: 0; font-size: 1.25rem;">More digests and agency guides</h2>
+      <div style="display: flex; gap: 14px; font-size: var(--text-sm);">
+        <a href={withBase('/digest/')}>All digests &rarr;</a>
+        <a href={withBase('/guides/')}>All guides &rarr;</a>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px;">
+      {relatedItems.map((rel) => (
+        <a
+          href={withBase(rel.href)}
+          style="display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); text-decoration: none;"
+        >
+          <span style="font-size: var(--text-xs); color: var(--ink-muted);">{rel.kind}</span>
+          <span style="font-family: var(--font-serif); font-size: 1.05rem; font-weight: 600; color: var(--ink); line-height: 1.3;">
+            {rel.title}
+          </span>
+          <span style="font-size: var(--text-xs); color: var(--ink-muted); line-height: 1.5;">
+            {trimSummary(rel.summary)}
+          </span>
+        </a>
+      ))}
+    </div>
+  </section>
+)}

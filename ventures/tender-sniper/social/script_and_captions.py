@@ -172,8 +172,8 @@ def _clean_spoken_title(title: str, buyer: str = "") -> str:
     t = (title or "").replace("_", " ").strip()
     # Strip country-city prefix like "GB-Middlesbrough: " or "UK-London: "
     t = re.sub(r"^[A-Z]{2}-[A-Za-z\s]{2,28}:\s*", "", t)
-    # Strip leading procurement ref codes like "CPT 26 25 - ", "CPT-26-25 ", "9F008-260063 - ", "TII517 - "
-    t = re.sub(r"^(?:[A-Z]{1,6}[-/\s]?\d[\w/-]*|\d[\w/-]{3,})\s*(?:[-:/–—]\s*|\s+)", "", t)
+    # Strip leading procurement ref codes like "CPT 26 25 - ", "CPT-26-25 ", "9F008-260063 - ", "TII517 - ", "Tii517 "
+    t = re.sub(r"^(?:[A-Za-z]{1,6}[-/\s]?\d[\w/-]*|\d[\w/-]{3,})\s*(?:[-:/–—]\s*|\s+)", "", t)
     # Strip redundant trailing " for <Buyer>" or " - <Buyer>" when buyer is already spoken in opener
     if buyer and len(buyer.strip()) >= 4:
         escaped_buyer = re.escape(buyer.strip())

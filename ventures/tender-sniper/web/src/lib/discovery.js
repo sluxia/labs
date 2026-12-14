@@ -5,6 +5,7 @@ import {
   loadActiveTenders,
   loadManifest,
 } from './tenders.js';
+import { loadWeeklyDigests } from './digests.js';
 
 export const CATEGORY_SLUGS = [
   'software-dev',
@@ -55,6 +56,7 @@ export const AEO_GUIDES = [
 export const CORE_PAGES = [
   { href: '/', label: 'Open IT Tenders Directory', priority: '1.0', changefreq: 'daily' },
   { href: '/tools/readiness-check/', label: 'Public IT Tender Readiness Checker', priority: '0.9', changefreq: 'daily' },
+  { href: '/digest/', label: 'Weekly Public IT Tenders Digest', priority: '0.9', changefreq: 'weekly' },
   { href: '/feeds/', label: 'Public IT Tender RSS Feeds', priority: '0.8', changefreq: 'daily' },
   { href: '/how-matching-works/', label: 'How Preference-Matched Briefings Work', priority: '0.9', changefreq: 'weekly' },
   { href: '/guides/', label: 'Agency IT Tender Guides', priority: '0.9', changefreq: 'weekly' },
@@ -210,6 +212,15 @@ export function collectStaticPageEntries(site) {
       loc: absUrl(site, g.href),
       lastmod: today,
       changefreq: 'weekly',
+      priority: '0.8',
+    });
+  }
+
+  for (const d of loadWeeklyDigests()) {
+    entries.push({
+      loc: absUrl(site, `/digest/${d.slug}/`),
+      lastmod: d.date || today,
+      changefreq: 'monthly',
       priority: '0.8',
     });
   }

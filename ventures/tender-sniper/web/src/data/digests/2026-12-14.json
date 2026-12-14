@@ -1,0 +1,113 @@
+{
+  "slug": "2026-12-14",
+  "date": "2026-12-14",
+  "date_label": "14 December 2026",
+  "headline": "This Week in Public IT Tenders (14 December 2026): EUR 33.8M in Disclosed Software, Cloud, and AI Contracts",
+  "pot_str": "EUR 33.8M",
+  "priced_count": 4,
+  "intro": "Public buyers across the United Kingdom, Ireland, Australia, Canada, and English-language European institutions opened 10 notable technology contracts closing in the coming weeks. Disclosed budgets across 4 of these notices total EUR 33.8M, with submission windows open for agency bids.",
+  "items": [
+    {
+      "rank": 1,
+      "slug": "uk-fts-gb-unified-customer-contact-and-force-control-room-ee3497e8",
+      "title": "Unified Customer Contact and Force Control Room Solution",
+      "buyer": "York and North Yorkshire Combined Authority",
+      "market": "United Kingdom",
+      "budget": "GBP 15.0M",
+      "deadline": "2027-01-15",
+      "summary": "York and North Yorkshire Combined Authority on behalf of itself and the Chief Constable for North Yorkshire Police is seeking to award a Contract for the provision of a Unified Customer Contact and Force Control Room Solution."
+    },
+    {
+      "rank": 2,
+      "slug": "uk-fts-gb-real-time-information-hardware-and-software-single-f6c2b206",
+      "title": "Real Time Information Hardware and Software Single Party Framework",
+      "buyer": "Merseytravel",
+      "market": "United Kingdom",
+      "budget": "GBP 8.0M",
+      "deadline": "2027-01-22",
+      "summary": "A new single supplier for both RTI hardware and software is sought to continue with the delivery of real time information and static messaging across existing bus station and bus stop screens and QR codes, and to expand and enhance the RTI offer across the Liverpool City Region."
+    },
+    {
+      "rank": 3,
+      "slug": "uk-fts-gb-national-non-domestic-rates-nndr-service-9fae769e",
+      "title": "National Non-Domestic Rates (NNDR) Service",
+      "buyer": "London Borough of Brent",
+      "market": "United Kingdom",
+      "budget": "GBP 3.7M",
+      "deadline": "2027-01-15",
+      "summary": "The London Borough of Brent is seeking a suitably experienced supplier to deliver the National Non-Domestic Rates (NNDR) service."
+    },
+    {
+      "rank": 4,
+      "slug": "uk-fts-gb-provision-of-clinical-coding-encoder-and-audit-18bc5d8a",
+      "title": "Provision of Clinical Coding Encoder and Audit Software",
+      "buyer": "Somerset NHS Foundation Trust",
+      "market": "United Kingdom",
+      "budget": "GBP 2.0M",
+      "deadline": "2027-01-08",
+      "summary": "Somerset NHS Foundation Trust opened this United Kingdom public-sector IT tender with a 2027-01-08 submission deadline."
+    },
+    {
+      "rank": 5,
+      "slug": "ca-canadabuys-ca-cloud-based-command-and-control-cbc2-bf732430",
+      "title": "Cloud Based Command and Control (CBC2)",
+      "buyer": "Department of National Defence (DND)",
+      "market": "Canada",
+      "budget": "Budget not disclosed",
+      "deadline": "2027-01-04",
+      "summary": "This requirement is only open to the below list of pre-qualified suppliers under the Task-Based Informatics Professional Services (TBIPS)."
+    },
+    {
+      "rank": 6,
+      "slug": "eu-ted-ie-tii517-single-saas-commercial-product-platform-for-b7e78e7a",
+      "title": "Single SAAS Commercial Product Platform For An Enterprise Risk Management System \u2013 (Erms)",
+      "buyer": "Transport Infrastructure Ireland (TII)",
+      "market": "Ireland",
+      "budget": "Budget not disclosed",
+      "deadline": "2027-01-27",
+      "summary": "Transport Infrastructure Ireland (TII) opened this Ireland public-sector IT tender with a 2027-01-27 submission deadline."
+    },
+    {
+      "rank": 7,
+      "slug": "eu-ted-ie-renewal-and-support-of-the-darktrace-cybersecurity-65ed0fe8",
+      "title": "Renewal and Support of the Darktrace Cybersecurity Platform",
+      "buyer": "Tusla Child and Family Agency",
+      "market": "Ireland",
+      "budget": "Budget not disclosed",
+      "deadline": "2027-01-08",
+      "summary": "Tusla Child and Family Agency opened this Ireland public-sector IT tender with a 2027-01-08 submission deadline."
+    },
+    {
+      "rank": 8,
+      "slug": "ca-canadabuys-ca-bpm026968-containerized-hpc-and-ai-module-for-3f21b630",
+      "title": "Containerized HPC and AI Module for the NRC",
+      "buyer": "Shared Services Canada",
+      "market": "Canada",
+      "budget": "Budget not disclosed",
+      "deadline": "2027-01-27",
+      "summary": "Shared Services Canada opened this Canada public-sector IT tender with a 2027-01-27 submission deadline."
+    },
+    {
+      "rank": 9,
+      "slug": "ca-canadabuys-ca-request-for-information-rfi-ai-enabled-narrative-a901af91",
+      "title": "Request for Information (RFI) - AI-Enabled Narrative Risk Analysis and Assessment Platform",
+      "buyer": "Department of National Defence (DND)",
+      "market": "Canada",
+      "budget": "Budget not disclosed",
+      "deadline": "2026-12-30",
+      "summary": "Department of National Defence (DND) opened this Canada public-sector IT tender with a 2026-12-30 submission deadline."
+    },
+    {
+      "rank": 10,
+      "slug": "ca-canadabuys-ca-artificial-intelligence-enabled-regulatory-intelligence-software-solution-30e985fa",
+      "title": "Artificial Intelligence-enabled regulatory intelligence software solution",
+      "buyer": "Privy Council Office (PCO)",
+      "market": "Canada",
+      "budget": "Budget not disclosed",
+      "deadline": "2026-12-31",
+      "summary": "This contract seeks to provide the Major Projects Office (MPO) with an enterprise subscription providing access to a consolidated corpus of regulatory records from Canadian federal, provincial and territorial regulatory, assessment and co-management bodies."
+    }
+  ],
+  "markdown": "# This Week in Public IT Tenders (14 December 2026): EUR 33.8M in Disclosed Software, Cloud, and AI Contracts\n\nPublic buyers across the United Kingdom, Ireland, Australia, Canada, and English-language European institutions opened 10 notable technology contracts closing in the coming weeks. Disclosed budgets across 4 of these notices total EUR 33.8M, with submission windows open for agency bids.\n\nEach contract links directly to its summary page on openittenders.com, where subscribers read the full structured bid brief, deliverables, evaluation weightings, mandatory certifications, buyer reference codes, and official submission portal details.\n\n## 1. Unified Customer Contact and Force Control Room Solution\nBuyer: York and North Yorkshire Combined Authority (United Kingdom) | Budget: GBP 15.0M | Deadline: 2027-01-15\nYork and North Yorkshire Combined Authority on behalf of itself and the Chief Constable for North Yorkshire Police is seeking to award a Contract for the provision of a Unified Customer Contact and Force Control Room Solution.\nRead brief and official notice link: https://openittenders.com/tender/uk-fts-gb-unified-customer-contact-and-force-control-room-ee3497e8/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 2. Real Time Information Hardware and Software Single Party Framework\nBuyer: Merseytravel (United Kingdom) | Budget: GBP 8.0M | Deadline: 2027-01-22\nA new single supplier for both RTI hardware and software is sought to continue with the delivery of real time information and static messaging across existing bus station and bus stop screens and QR codes, and to expand and enhance the RTI offer across the Liverpool City Region.\nRead brief and official notice link: https://openittenders.com/tender/uk-fts-gb-real-time-information-hardware-and-software-single-f6c2b206/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 3. National Non-Domestic Rates (NNDR) Service\nBuyer: London Borough of Brent (United Kingdom) | Budget: GBP 3.7M | Deadline: 2027-01-15\nThe London Borough of Brent is seeking a suitably experienced supplier to deliver the National Non-Domestic Rates (NNDR) service.\nRead brief and official notice link: https://openittenders.com/tender/uk-fts-gb-national-non-domestic-rates-nndr-service-9fae769e/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 4. Provision of Clinical Coding Encoder and Audit Software\nBuyer: Somerset NHS Foundation Trust (United Kingdom) | Budget: GBP 2.0M | Deadline: 2027-01-08\nSomerset NHS Foundation Trust opened this United Kingdom public-sector IT tender with a 2027-01-08 submission deadline.\nRead brief and official notice link: https://openittenders.com/tender/uk-fts-gb-provision-of-clinical-coding-encoder-and-audit-18bc5d8a/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 5. Cloud Based Command and Control (CBC2)\nBuyer: Department of National Defence (DND) (Canada) | Budget: Budget not disclosed | Deadline: 2027-01-04\nThis requirement is only open to the below list of pre-qualified suppliers under the Task-Based Informatics Professional Services (TBIPS).\nRead brief and official notice link: https://openittenders.com/tender/ca-canadabuys-ca-cloud-based-command-and-control-cbc2-bf732430/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 6. Single SAAS Commercial Product Platform For An Enterprise Risk Management System \u2013 (Erms)\nBuyer: Transport Infrastructure Ireland (TII) (Ireland) | Budget: Budget not disclosed | Deadline: 2027-01-27\nTransport Infrastructure Ireland (TII) opened this Ireland public-sector IT tender with a 2027-01-27 submission deadline.\nRead brief and official notice link: https://openittenders.com/tender/eu-ted-ie-tii517-single-saas-commercial-product-platform-for-b7e78e7a/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 7. Renewal and Support of the Darktrace Cybersecurity Platform\nBuyer: Tusla Child and Family Agency (Ireland) | Budget: Budget not disclosed | Deadline: 2027-01-08\nTusla Child and Family Agency opened this Ireland public-sector IT tender with a 2027-01-08 submission deadline.\nRead brief and official notice link: https://openittenders.com/tender/eu-ted-ie-renewal-and-support-of-the-darktrace-cybersecurity-65ed0fe8/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 8. Containerized HPC and AI Module for the NRC\nBuyer: Shared Services Canada (Canada) | Budget: Budget not disclosed | Deadline: 2027-01-27\nShared Services Canada opened this Canada public-sector IT tender with a 2027-01-27 submission deadline.\nRead brief and official notice link: https://openittenders.com/tender/ca-canadabuys-ca-bpm026968-containerized-hpc-and-ai-module-for-3f21b630/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 9. Request for Information (RFI) - AI-Enabled Narrative Risk Analysis and Assessment Platform\nBuyer: Department of National Defence (DND) (Canada) | Budget: Budget not disclosed | Deadline: 2026-12-30\nDepartment of National Defence (DND) opened this Canada public-sector IT tender with a 2026-12-30 submission deadline.\nRead brief and official notice link: https://openittenders.com/tender/ca-canadabuys-ca-request-for-information-rfi-ai-enabled-narrative-a901af91/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 10. Artificial Intelligence-enabled regulatory intelligence software solution\nBuyer: Privy Council Office (PCO) (Canada) | Budget: Budget not disclosed | Deadline: 2026-12-31\nThis contract seeks to provide the Major Projects Office (MPO) with an enterprise subscription providing access to a consolidated corpus of regulatory records from Canadian federal, provincial and territorial regulatory, assessment and co-management bodies.\nRead brief and official notice link: https://openittenders.com/tender/ca-canadabuys-ca-artificial-intelligence-enabled-regulatory-intelligence-software-solution-30e985fa/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## Check how many live public IT tenders fit your agency\nUse the free Public IT Tender Readiness and Turnover Checker to see your aligned contract count across all five English markets: https://openittenders.com/tools/readiness-check/?utm_source=linkedin_newsletter&utm_medium=organic\n\nStart a 3-day free trial ($0 for 3 days, cancel anytime) for matched alerts and structured bid briefs inside your private workspace: https://openittenders.com/#access",
+  "linkedin_post": "This Week in Public IT Tenders (14 December 2026): EUR 33.8M in Disclosed Software, Cloud, and AI Contracts\n\n1. Unified Customer Contact and Force Control Room Solution (York and North Yorkshire Combined Authority | GBP 15.0M)\n2. Real Time Information Hardware and Software Single Party Framework (Merseytravel | GBP 8.0M)\n3. National Non-Domestic Rates (NNDR) Service (London Borough of Brent | GBP 3.7M)\n4. Provision of Clinical Coding Encoder and Audit Software (Somerset NHS Foundation Trust | GBP 2.0M)\n5. Cloud Based Command and Control (CBC2) (Department of National Defence (DND) | Budget not disclosed)\n\nFull Top 10 breakdown and direct links: https://openittenders.com/digest/2026-12-14/\nCheck your agency alignment in 15 seconds: https://openittenders.com/tools/readiness-check/\n#GovTech #ITTenders #PublicSectorIT"
+}

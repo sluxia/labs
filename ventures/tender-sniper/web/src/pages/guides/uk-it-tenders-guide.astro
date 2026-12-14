@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
+import RelatedReading from '../../components/RelatedReading.astro';
 import { PHASE_1_MARKETS, absUrl, loadActiveTenders } from '../../lib/discovery.js';
 import { filterTendersByMarket, withBase } from '../../lib/tenders.js';
 
@@ -108,4 +109,5 @@ const jsonLd = [
       </div>
     </section>
   )}
+  <RelatedReading currentHref="/guides/uk-it-tenders-guide/" />
 </Layout>

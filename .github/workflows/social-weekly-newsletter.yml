@@ -1,4 +1,4 @@
-name: Social Weekly LinkedIn Newsletter (Mondays 07:45 UTC)
+name: Social Weekly Digest & Blog Publish (Mondays 07:45 UTC)
 
 on:
   workflow_dispatch:
@@ -9,10 +9,10 @@ on:
         default: "10"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  produce-weekly-newsletter:
+  produce-weekly-digest:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -23,18 +23,48 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Generate & post Monday LinkedIn Newsletter edition to #social-ready
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generate Monday Weekly Digest JSON + Markdown & post to #social-ready
         env:
           INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CH_SOCIAL: ${{ secrets.SLACK_CH_SOCIAL }}
         run: |
           COUNT="${{ inputs.count || '10' }}"
-          PYTHONPATH=ventures/tender-sniper python3 ventures/tender-sniper/social/run_weekly_newsletter.py --count "$COUNT"
+          PYTHONPATH=ventures/tender-sniper python3 ventures/tender-sniper/social/run_weekly_newsletter.py --count "$COUNT" --write-web-digest
 
-      - name: Upload Markdown newsletter artifact
+      - name: Commit new weekly digest JSON to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ventures/tender-sniper/web/src/data/digests/
+          if ! git diff --cached --quiet; then
+            git commit -m "content(digest): publish weekly public IT tenders digest ($(date -u +%Y-%m-%d))"
+            git push origin HEAD:main
+          fi
+
+      - name: Build & deploy updated site + /digest/rss.xml to Cloudflare Pages + ping IndexNow
+        working-directory: ventures/tender-sniper/web
+        env:
+          ASTRO_SITE: "https://openittenders.com"
+          ASTRO_BASE: "/"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            npm ci
+            npm run build
+            npx --yes wrangler@3 pages deploy dist --project-name=open-it-tenders --branch=main --commit-dirty=true
+            python3 ../scripts/ping_indexnow.py --dist dist || true
+          fi
+
+      - name: Upload Markdown digest artifact
         uses: actions/upload-artifact@v4
         with:
-          name: weekly-linkedin-newsletter-${{ github.run_id }}
+          name: weekly-digest-${{ github.run_id }}
           path: ventures/tender-sniper/output/weekly_newsletter/
           retention-days: 30

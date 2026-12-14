@@ -9,6 +9,8 @@ const {
   noindex = false,
   ogType = 'website',
   ogImageAlt = 'Open IT Tenders — Public-sector software, cloud, and AI tenders across English-speaking markets',
+  rssHref = null,
+  rssTitle = null,
 } = Astro.props;
 
 const siteOrigin = (Astro.site ? Astro.site.origin : 'https://openittenders.com').replace(/\/$/, '');
@@ -82,6 +84,7 @@ const intlCategoryCombos = [
     <link rel="canonical" href={canonicalUrl} />
     <link rel="sitemap" type="application/xml" href={withBase('/sitemap-index.xml')} />
     <link rel="alternate" type="application/rss+xml" title="Open IT Tenders RSS Feed" href={withBase('/rss.xml')} />
+    {rssHref && <link rel="alternate" type="application/rss+xml" title={rssTitle || `${title} RSS`} href={rssHref} />}
     <link rel="alternate" type="text/plain" href={withBase('/llms.txt')} title="Open IT Tenders Reference" />
     <meta property="og:site_name" content="Open IT Tenders" />
     <meta property="og:locale" content="en_US" />
@@ -1422,6 +1425,7 @@ const intlCategoryCombos = [
             <h2 class="footer-heading">Guides &amp; Discovery</h2>
             <div style="display: flex; flex-wrap: wrap; gap: 6px 14px;">
               <a href={withBase('/tools/readiness-check/')}>Readiness checker</a>
+              <a href={withBase('/digest/')}>Weekly digest</a>
               <a href={withBase('/feeds/')}>RSS feeds</a>
               <a href={withBase('/how-matching-works/')}>How matching works</a>
               <a href={withBase('/guides/')}>Agency guides</a>
