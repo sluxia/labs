@@ -9,15 +9,34 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-DEFAULT_VOICE = "en-GB-RyanNeural"
+DEFAULT_VOICE = "en-US-AvaMultilingualNeural"
+DEFAULT_VOICE_RATE = "-4%"
+DEFAULT_VOICE_PITCH = "-2Hz"
+HERO_HOLD_SECONDS = 5.0
 VIDEO_WIDTH = 1080
 VIDEO_HEIGHT = 1920
 
 
-async def _synthesize_edge_tts(script_text: str, mp3_path: Path, voice: str) -> None:
+def _polish_script_for_tts(script_text: str) -> str:
+    """Make spoken text sound natural and conversational instead of robotic."""
+    text = " ".join((script_text or "").split())
+    text = text.replace("openittenders.com", "Open I T Tenders dot com")
+    text = text.replace(" — ", ", ").replace(" – ", ", ")
+    text = text.replace(" / ", " or ")
+    return text
+
+
+async def _synthesize_edge_tts(
+    script_text: str,
+    mp3_path: Path,
+    voice: str,
+    rate: str = DEFAULT_VOICE_RATE,
+    pitch: str = DEFAULT_VOICE_PITCH,
+) -> None:
     import edge_tts
 
-    communicate = edge_tts.Communicate(script_text, voice)
+    spoken = _polish_script_for_tts(script_text)
+    communicate = edge_tts.Communicate(spoken, voice, rate=rate, pitch=pitch)
     await communicate.save(str(mp3_path))
 
 
@@ -89,18 +108,49 @@ def record_screen_and_mux(
                 page.wait_for_selector("main h1", timeout=15000)
             except Exception:
                 pass
-            page.wait_for_timeout(2000)
 
-            # Smoothly scroll down the tender brief over the voiceover duration
-            total_height = page.evaluate("() => Math.max(document.body.scrollHeight - window.innerHeight, 400)")
-            steps = max(20, int(duration_sec * 2))
-            step_ms = int((max(duration_sec - 2.5, 8.0) * 1000) / steps)
-            for i in range(1, steps + 1):
-                y = int((total_height * i) / steps)
-                page.evaluate(f"window.scrollTo({{ top: {y}, behavior: 'smooth' }})")
-                page.wait_for_timeout(step_ms)
+            # Guard against Cloudflare Pages SPA fallback serving the homepage instead of the tender
+            h1_text = (page.evaluate("() => (document.querySelector('main h1')?.innerText || '').trim()") or "")
+            if not h1_text or "open public it tenders, curated daily" in h1_text.lower():
+                context.close()
+                browser.close()
+                raise RuntimeError(
+                    f"Target URL {tender_url} rendered homepage fallback instead of tender brief (h1={h1_text!r})"
+                )
 
-            page.wait_for_timeout(1200)
+            # Hold static on the primary title / hero for the first 5 seconds (zero scrolling)
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(int(HERO_HOLD_SECONDS * 1000))
+
+            # Cap scroll depth to the tender brief (stop before Related Tenders / footer)
+            scroll_target = int(
+                page.evaluate(
+                    """() => {
+                        const footer = document.querySelector('footer');
+                        const related = document.querySelector('#relatedTendersSection, .related-tenders, [data-related-tenders]');
+                        const stopEl = related || footer;
+                        const maxBriefY = stopEl
+                            ? Math.max(stopEl.offsetTop - window.innerHeight + 120, 300)
+                            : Math.max(document.body.scrollHeight - window.innerHeight, 300);
+                        return Math.min(maxBriefY, 2200);
+                    }"""
+                )
+            )
+
+            # Calm, linear, human-readable scroll over the remaining voiceover duration
+            scroll_duration = max(duration_sec - HERO_HOLD_SECONDS - 1.5, 8.0)
+            fps = 24
+            total_frames = max(int(scroll_duration * fps), 60)
+            frame_ms = int((scroll_duration * 1000) / total_frames)
+            for i in range(1, total_frames + 1):
+                progress = i / total_frames
+                # Gentle ease-in-out so start/stop feel natural
+                eased = progress * progress * (3.0 - 2.0 * progress)
+                y = int(scroll_target * eased)
+                page.evaluate(f"window.scrollTo(0, {y})")
+                page.wait_for_timeout(frame_ms)
+
+            page.wait_for_timeout(1500)
             video = page.video
             context.close()
             browser.close()
@@ -109,6 +159,12 @@ def record_screen_and_mux(
         if not shutil.which("ffmpeg"):
             raise RuntimeError("ffmpeg is required to mux screen recording and voiceover MP3")
 
+        audio_filter = (
+            "highpass=f=80,"
+            "lowpass=f=12500,"
+            "acompressor=threshold=-18dB:ratio=2.4:attack=15:release=140,"
+            "loudnorm=I=-14:TP=-1.5:LRA=9"
+        )
         cmd = [
             "ffmpeg",
             "-y",
@@ -119,6 +175,8 @@ def record_screen_and_mux(
             "-vf",
             f"scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:force_original_aspect_ratio=decrease,"
             f"pad={VIDEO_WIDTH}:{VIDEO_HEIGHT}:(ow-iw)/2:(oh-ih)/2",
+            "-af",
+            audio_filter,
             "-c:v",
             "libx264",
             "-preset",
@@ -130,7 +188,7 @@ def record_screen_and_mux(
             "-c:a",
             "aac",
             "-b:a",
-            "160k",
+            "192k",
             "-shortest",
             "-movflags",
             "+faststart",

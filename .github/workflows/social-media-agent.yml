@@ -38,7 +38,6 @@ jobs:
           SLACK_CH_TASKS: ${{ secrets.SLACK_CH_TASKS }}
           SLACK_CH_REVIEWS: ${{ secrets.SLACK_CH_REVIEWS }}
           SLACK_CH_SOCIAL: ${{ secrets.SLACK_CH_SOCIAL }}
-          SLACK_MGR_REVIEWER_ID: ${{ vars.SLACK_MGR_REVIEWER_ID }}
           GITHUB_RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: |
           set -o pipefail
