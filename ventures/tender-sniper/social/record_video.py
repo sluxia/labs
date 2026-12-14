@@ -410,7 +410,15 @@ def render_single_editorial_video(
 
     # Build crisp 3-scene spoken beats synced to Hook -> Brief -> CTA
     hook_spoken = _prep_spoken_text(variant["opener"])
-    brief_parts = [f"{buyer} in {m_meta['spoken']}"]
+    region_loc = {
+        "UK": "in the United Kingdom",
+        "GB": "in the United Kingdom",
+        "IE": "in Ireland",
+        "CA": "in Canada",
+        "AU": "in Australia",
+        "EU": "across Europe",
+    }.get(region, "in the public sector")
+    brief_parts = [f"{buyer} {region_loc}"]
     if budget_spoken:
         brief_parts.append(f"just opened a {budget_spoken} contract for {full_title}")
     else:
