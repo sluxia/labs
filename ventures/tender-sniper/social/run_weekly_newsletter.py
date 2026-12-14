@@ -191,7 +191,12 @@ def format_newsletter_markdown(
         market_label = MARKET_NAMES.get(mk, mk)
         budget = _budget_display(t)
         deadline = str(t.get("deadline_at") or payload.get("deadline_at") or "See official notice")[:10]
-        summary = _clean_spoken_summary(str(payload.get("summary") or ""), "", max_chars=210)
+        analysis = t.get("analysis") or {}
+        raw_summary = str(analysis.get("executive_summary") or payload.get("summary") or "").strip()
+        raw_summary = re.sub(r"^NOTICE OF PROPOSED PROCUREMENT\s*", "", raw_summary, flags=re.IGNORECASE)
+        summary = _clean_spoken_summary(raw_summary, "", max_chars=210)
+        if not summary:
+            summary = f"{buyer} opened this {market_label} public-sector IT tender with a {deadline} submission deadline."
         url = f"{site_base.rstrip('/')}/tender/{t['slug']}/?utm_source=linkedin_newsletter&utm_medium=organic"
 
         lines.append(f"## {idx}. {clean_title}")
@@ -214,13 +219,84 @@ def format_newsletter_markdown(
     if OPSEC_RE.search(body):
         body = OPSEC_RE.sub("platform", body)
 
-    return {"headline": headline, "markdown": body}
+    stamp = now.strftime("%Y-%m-%d")
+    digest_url = f"{site_base.rstrip('/')}/digest/{stamp}/"
+    top_lines = []
+    for idx, t in enumerate(tenders[:5], start=1):
+        payload = t.get("payload") or {}
+        buyer = str(t.get("buyer_name") or (payload.get("buyer") or {}).get("name") or "Public Authority").strip()
+        raw_title = str(t.get("title") or payload.get("title") or "Public IT Tender").strip()
+        clean_title = _clean_spoken_title(raw_title, buyer)
+        budget = _budget_display(t)
+        top_lines.append(f"{idx}. {clean_title} ({buyer} | {budget})")
+    linkedin_post = (
+        f"{headline}\n\n"
+        + "\n".join(top_lines)
+        + f"\n\nFull Top {len(tenders)} breakdown and direct links: {digest_url}\n"
+        + f"Check your agency alignment in 15 seconds: {site_base.rstrip('/')}/tools/readiness-check/\n"
+        + "#GovTech #ITTenders #PublicSectorIT"
+    )
+    if len(linkedin_post) > 1250:
+        linkedin_post = linkedin_post[:1240].rsplit(" ", 1)[0]
+
+    structured_items = []
+    for idx, t in enumerate(tenders, start=1):
+        payload = t.get("payload") or {}
+        buyer = str(t.get("buyer_name") or (payload.get("buyer") or {}).get("name") or "Public Authority").strip()
+        raw_title = str(t.get("title") or payload.get("title") or "Public IT Tender").strip()
+        clean_title = _clean_spoken_title(raw_title, buyer)
+        mk = _market_code(t)
+        market_label = MARKET_NAMES.get(mk, mk)
+        budget = _budget_display(t)
+        deadline = str(t.get("deadline_at") or payload.get("deadline_at") or "See official notice")[:10]
+        analysis = t.get("analysis") or {}
+        raw_summary = str(analysis.get("executive_summary") or payload.get("summary") or "").strip()
+        raw_summary = re.sub(r"^NOTICE OF PROPOSED PROCUREMENT\s*", "", raw_summary, flags=re.IGNORECASE)
+        summary = _clean_spoken_summary(raw_summary, "", max_chars=240)
+        if not summary:
+            summary = f"{buyer} opened this {market_label} public-sector IT tender with a {deadline} submission deadline."
+        if OPSEC_RE.search(summary):
+            summary = OPSEC_RE.sub("platform", summary)
+        structured_items.append(
+            {
+                "rank": idx,
+                "slug": t["slug"],
+                "title": clean_title,
+                "buyer": buyer,
+                "market": market_label,
+                "budget": budget,
+                "deadline": deadline,
+                "summary": summary.replace("—", "-").replace("!", "."),
+            }
+        )
+
+    return {
+        "slug": stamp,
+        "date": stamp,
+        "date_label": date_label,
+        "headline": headline,
+        "pot_str": pot_str,
+        "priced_count": priced_count,
+        "intro": (
+            f"Public buyers across the United Kingdom, Ireland, Australia, Canada, and English-language European institutions opened {len(tenders)} notable technology contracts closing in the coming weeks. "
+            + (
+                f"Disclosed budgets across {priced_count} of these notices total {pot_str}, with submission windows open for agency bids."
+                if pot_str
+                else "Each notice below has an active submission window open for agency bids."
+            )
+        ),
+        "items": structured_items,
+        "markdown": body,
+        "linkedin_post": linkedin_post,
+    }
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate weekly LinkedIn Newsletter edition from active IT tenders")
+    parser = argparse.ArgumentParser(description="Generate weekly digest article & LinkedIn/Substack edition from active IT tenders")
     parser.add_argument("--local-json", help="Optional local active.json for offline testing")
     parser.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
+    parser.add_argument("--web-digests-dir", default=str(REPO_ROOT / "web" / "src" / "data" / "digests"))
+    parser.add_argument("--write-web-digest", action="store_true", help="Write structured JSON into web/src/data/digests/ for Astro /digest/ blog")
     parser.add_argument("--count", type=int, default=10)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -262,8 +338,21 @@ def main() -> int:
     md_path = out_dir / f"linkedin-newsletter-{stamp}.md"
     md_path.write_text(edition["markdown"], encoding="utf-8")
 
+    web_json_path = None
+    if args.write_web_digest:
+        web_dir = Path(args.web_digests_dir)
+        web_dir.mkdir(parents=True, exist_ok=True)
+        web_json_path = web_dir / f"{stamp}.json"
+        web_json_path.write_text(json.dumps(edition, indent=2), encoding="utf-8")
+
     if not args.dry_run:
-        slack_preview = f"*Weekly LinkedIn Newsletter Ready ({stamp})*\n*{edition['headline']}*\n\n" + edition["markdown"][:3400]
+        slack_preview = (
+            f"*Weekly Digest Published ({stamp})*\n"
+            f"Canonical URL: {api_base}/digest/{stamp}/\n"
+            f"Syndication RSS (Dev.to / Hashnode): {api_base}/digest/rss.xml\n\n"
+            f"*LinkedIn Feed Post (ready for Buffer/Make):*\n{edition['linkedin_post']}\n\n"
+            f"*Full Substack / Medium Markdown:*\n" + edition["markdown"][:2200]
+        )
         _post_slack("SLACK_CH_SOCIAL", slack_preview, username="agent-social-media")
 
     print(
@@ -273,6 +362,7 @@ def main() -> int:
                 "count": len(chosen),
                 "headline": edition["headline"],
                 "markdown_path": str(md_path),
+                "web_json_path": str(web_json_path) if web_json_path else None,
             }
         )
     )

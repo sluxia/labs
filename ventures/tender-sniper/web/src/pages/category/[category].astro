@@ -60,14 +60,19 @@ const jsonLd = [
   title={`${label} Tenders | Open IT Tenders`}
   description={`Explore active ${label} government procurement contracts curated for software and AI agencies.`}
   jsonLd={jsonLd}
+  rssHref={withBase(`/rss/${category}.xml`)}
+  rssTitle={`Open IT Tenders — ${label} RSS Feed`}
 >
-  <nav class="breadcrumb" aria-label="Breadcrumb" style="margin: 0 0 18px; font-size: var(--text-sm); color: var(--ink-muted);">
-    <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
-      <li><a href={withBase('/')} style="color: var(--ink-muted);">All open tenders</a></li>
-      <li aria-hidden="true" style="opacity: 0.55;">/</li>
-      <li aria-current="page" style="color: var(--ink);">{label}</li>
-    </ol>
-  </nav>
+  <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 18px;">
+    <nav class="breadcrumb" aria-label="Breadcrumb" style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
+      <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+        <li><a href={withBase('/')} style="color: var(--ink-muted);">All open tenders</a></li>
+        <li aria-hidden="true" style="opacity: 0.55;">/</li>
+        <li aria-current="page" style="color: var(--ink);">{label}</li>
+      </ol>
+    </nav>
+    <a href={withBase(`/rss/${category}.xml`)} style="font-size: var(--text-xs); color: var(--ink-muted);">RSS / Slack feed &rarr;</a>
+  </div>
   <section style="margin-bottom: 12px;">
     <h1>{label} public tenders</h1>
     <p class="hero-subtitle">

@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import TenderCard from '../../components/TenderCard.astro';
+import RelatedReading from '../../components/RelatedReading.astro';
 import { absUrl, loadActiveTenders } from '../../lib/discovery.js';
 import { withBase } from '../../lib/tenders.js';
 
@@ -117,4 +118,5 @@ const jsonLd = [
       </div>
     </section>
   )}
+  <RelatedReading currentHref="/guides/how-software-agencies-find-it-tenders/" />
 </Layout>

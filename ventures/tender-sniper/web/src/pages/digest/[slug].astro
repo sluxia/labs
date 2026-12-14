@@ -1,0 +1,106 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import RelatedReading from '../../components/RelatedReading.astro';
+import { absUrl } from '../../lib/discovery.js';
+import { loadWeeklyDigests } from '../../lib/digests.js';
+import { withBase } from '../../lib/tenders.js';
+
+export function getStaticPaths() {
+  return loadWeeklyDigests().map((digest) => ({
+    params: { slug: digest.slug },
+    props: { digest },
+  }));
+}
+
+const { digest } = Astro.props;
+const pageUrl = absUrl(Astro.site, `/digest/${digest.slug}/`);
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: digest.headline,
+    description: digest.intro,
+    datePublished: digest.date,
+    dateModified: digest.date,
+    author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    publisher: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    mainEntityOfPage: pageUrl,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'All open tenders', item: absUrl(Astro.site, '/') },
+      { '@type': 'ListItem', position: 2, name: 'Weekly Digest', item: absUrl(Astro.site, '/digest/') },
+      { '@type': 'ListItem', position: 3, name: digest.date_label || digest.date, item: pageUrl },
+    ],
+  },
+];
+---
+<Layout
+  title={`${digest.headline} | Open IT Tenders`}
+  description={digest.intro}
+  jsonLd={jsonLd}
+  ogType="article"
+  rssHref={withBase('/digest/rss.xml')}
+  rssTitle="Open IT Tenders — Weekly Digest RSS Feed"
+>
+  <nav class="breadcrumb" aria-label="Breadcrumb" style="margin: 0 0 18px; font-size: var(--text-sm); color: var(--ink-muted);">
+    <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+      <li><a href={withBase('/')} style="color: var(--ink-muted);">All open tenders</a></li>
+      <li aria-hidden="true" style="opacity: 0.55;">/</li>
+      <li><a href={withBase('/digest/')} style="color: var(--ink-muted);">Weekly Digest</a></li>
+      <li aria-hidden="true" style="opacity: 0.55;">/</li>
+      <li aria-current="page" style="color: var(--ink);">{digest.date_label || digest.date}</li>
+    </ol>
+  </nav>
+
+  <article class="sheet">
+    <h1>{digest.headline}</h1>
+    <p style="font-size: var(--text-sm); color: var(--ink-muted); margin: 0 0 18px;">
+      Published {digest.date_label || digest.date} · {(digest.items || []).length} open public IT contracts{digest.pot_str ? ` · ${digest.pot_str} in disclosed budgets` : ''}
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 18px; max-width: 74ch;">
+      {digest.intro}
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 28px; max-width: 74ch;">
+      Each contract below links directly to its summary page on openittenders.com, where trial and Pro subscribers read the full structured bid brief, deliverables, evaluation weightings, mandatory certifications, buyer reference codes, and official submission portal instructions.
+    </p>
+
+    <div style="border-top: 1px solid var(--border); margin-bottom: 32px;">
+      {(digest.items || []).map((item) => (
+        <section style="padding: 20px 0; border-bottom: 1px solid var(--border);">
+          <h2 style="margin: 0 0 6px; font-size: 1.25rem; line-height: 1.3;">
+            <a href={withBase(`/tender/${item.slug}/`)} style="color: var(--ink); text-decoration: none;">
+              {item.rank}. {item.title}
+            </a>
+          </h2>
+          <p style="margin: 0 0 10px; font-size: var(--text-xs); color: var(--ink-muted);">
+            Buyer: <strong style="color: var(--ink);">{item.buyer}</strong> ({item.market}) · Budget: <strong style="color: var(--ink);">{item.budget}</strong> · Deadline: <strong style="color: var(--ink);">{item.deadline}</strong>
+          </p>
+          <p style="margin: 0 0 10px; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.6;">
+            {item.summary}
+          </p>
+          <a href={withBase(`/tender/${item.slug}/`)} style="font-size: var(--text-sm); font-weight: 600;">
+            Open tender brief and official notice link &rarr;
+          </a>
+        </section>
+      ))}
+    </div>
+
+    <div style="padding: 20px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+      <div style="max-width: 56ch;">
+        <h2 style="margin: 0 0 6px; font-size: 1.15rem;">Check how many live tenders fit your agency</h2>
+        <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Run the free Readiness and Turnover Checker across all five English markets, or start a 3-day free trial ($0 for 3 days) for full structured bid briefs.
+        </p>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+        <a class="icon-btn" href={withBase('/tools/readiness-check/')}>Readiness checker</a>
+        <a class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+      </div>
+    </div>
+
+    <RelatedReading currentHref={`/digest/${digest.slug}/`} />
+  </article>
+</Layout>

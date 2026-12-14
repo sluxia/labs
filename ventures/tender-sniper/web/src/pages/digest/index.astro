@@ -1,0 +1,83 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { absUrl } from '../../lib/discovery.js';
+import { loadWeeklyDigests } from '../../lib/digests.js';
+import { withBase } from '../../lib/tenders.js';
+
+const digests = loadWeeklyDigests();
+const pageUrl = absUrl(Astro.site, '/digest/');
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Weekly Public IT Tenders Digest Archive',
+    url: pageUrl,
+    description:
+      'Weekly Monday roundups of notable public-sector software, cloud, cybersecurity, data, and AI contracts across the United Kingdom, Ireland, Australia, Canada, and English-language EU.',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'All open tenders', item: absUrl(Astro.site, '/') },
+      { '@type': 'ListItem', position: 2, name: 'Weekly Digest', item: pageUrl },
+    ],
+  },
+];
+---
+<Layout
+  title="Weekly Public IT Tenders Digest | Open IT Tenders"
+  description="Read weekly Monday roundups of active public-sector software, cloud, cybersecurity, data, and AI contracts across the UK, Ireland, Australia, Canada, and English-language EU."
+  jsonLd={jsonLd}
+  rssHref={withBase('/digest/rss.xml')}
+  rssTitle="Open IT Tenders — Weekly Digest RSS Feed"
+>
+  <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 18px;">
+    <nav class="breadcrumb" aria-label="Breadcrumb" style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
+      <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+        <li><a href={withBase('/')} style="color: var(--ink-muted);">All open tenders</a></li>
+        <li aria-hidden="true" style="opacity: 0.55;">/</li>
+        <li aria-current="page" style="color: var(--ink);">Weekly Digest</li>
+      </ol>
+    </nav>
+    <a href={withBase('/digest/rss.xml')} style="font-size: var(--text-xs); color: var(--ink-muted);">Digest RSS feed &rarr;</a>
+  </div>
+
+  <article class="sheet">
+    <h1>Weekly Public IT Tenders Digest</h1>
+    <p class="hero-subtitle" style="max-width: 72ch; margin-bottom: 28px;">
+      Every Monday, Open IT Tenders publishes a roundup of notable active software, cloud, cybersecurity, data, and AI contracts across the United Kingdom, Ireland, Australia, Canada, and English-language European institutions.
+    </p>
+
+    <div style="border-top: 1px solid var(--border); margin-bottom: 28px;">
+      {digests.map((d) => (
+        <article style="padding: 20px 0; border-bottom: 1px solid var(--border);">
+          <div style="font-size: var(--text-xs); color: var(--ink-muted); margin-bottom: 6px;">
+            {d.date_label || d.date} · {(d.items || []).length} featured contracts{d.pot_str ? ` · ${d.pot_str} disclosed` : ''}
+          </div>
+          <h2 style="margin: 0 0 8px; font-size: 1.3rem; line-height: 1.3;">
+            <a href={withBase(`/digest/${d.slug}/`)} style="color: var(--ink); text-decoration: none;">
+              {d.headline}
+            </a>
+          </h2>
+          <p style="margin: 0 0 10px; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.6;">
+            {d.intro}
+          </p>
+          <a href={withBase(`/digest/${d.slug}/`)} style="font-size: var(--text-sm); font-weight: 600;">
+            Read full weekly digest &rarr;
+          </a>
+        </article>
+      ))}
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <span style="font-size: var(--text-sm); color: var(--ink-muted);">
+        Want matched contracts filtered to your markets, turnover band, and certifications?
+      </span>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+        <a class="icon-btn" href={withBase('/tools/readiness-check/')}>Check agency readiness</a>
+        <a class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+      </div>
+    </div>
+  </article>
+</Layout>
