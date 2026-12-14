@@ -9,7 +9,7 @@
       "department": "Ops / Review",
       "role_type": "reviewer",
       "line_manager": "Founder",
-      "single_task_charter": "Pick up PENDING_REVIEW rows in Google Sheets, verify against Agents.md, Phase 1 lock, tests, and browser QA, score 1-5, mark APPROVED or REJECTED, and escalate PAYMENT/RECRUITMENT gates.",
+      "single_task_charter": "Pick up PENDING_REVIEW rows in Google Sheets, verify against Agents.md, Phase 1 lock, tests, and browser QA, score 1-5, mark APPROVED or REJECTED, and escalate PAYMENT/RECRUITMENT gates. For @agent-social-media: evaluate every 9:16 video + captions against the campaign goal (get attention & drive signups) on 4 criteria: (1) 3-sec scroll-stopping hook, (2) clear signup CTA to openittenders.com, (3) 9:16 mobile readability & voiceover sync, (4) strict OpSec & factual accuracy.",
       "owned_paths": [
         "company-core/governance/",
         "company-core/agents/"

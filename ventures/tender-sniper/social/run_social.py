@@ -55,6 +55,55 @@ def _post_slack(channel_env: str, text: str) -> bool:
         return False
 
 
+def _upload_file_to_slack(channel_env: str, file_path: Path, title: str, initial_comment: str = "") -> bool:
+    """Upload a binary file (e.g. .mp4) directly into a Slack channel via files.getUploadURLExternal."""
+    token = os.environ.get("SLACK_BOT_TOKEN", "").strip()
+    channel = os.environ.get(channel_env, "").strip()
+    if not token or not channel or not file_path.exists():
+        return False
+    raw_bytes = file_path.read_bytes()
+    try:
+        import urllib.parse
+
+        qs = urllib.parse.urlencode({"filename": file_path.name, "length": len(raw_bytes)})
+        req1 = urllib.request.Request(
+            f"https://slack.com/api/files.getUploadURLExternal?{qs}",
+            headers={"Authorization": f"Bearer {token}"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req1, timeout=15) as resp1:
+            info = json.loads(resp1.read().decode("utf-8"))
+        if not info.get("ok"):
+            return False
+
+        req2 = urllib.request.Request(
+            info["upload_url"],
+            data=raw_bytes,
+            headers={"Content-Type": "application/octet-stream"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req2, timeout=60) as resp2:
+            if resp2.status >= 400:
+                return False
+
+        payload: dict[str, Any] = {
+            "files": [{"id": info["file_id"], "title": title}],
+            "channel_id": channel,
+        }
+        if initial_comment:
+            payload["initial_comment"] = initial_comment
+        req3 = urllib.request.Request(
+            "https://slack.com/api/files.completeUploadExternal",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json; charset=utf-8"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req3, timeout=15) as resp3:
+            return bool(json.loads(resp3.read().decode("utf-8")).get("ok"))
+    except Exception:
+        return False
+
+
 def _pick_local_tender(path: Path) -> dict[str, Any] | None:
     items = json.loads(path.read_text(encoding="utf-8"))
     if not items:
@@ -95,7 +144,12 @@ def _submit_to_ops_board(slug: str, title: str, artifact_note: str) -> None:
         "--title",
         f"Social video & captions: {title[:70]}",
         "--spec",
-        f"9:16 video + AI voiceover + 4 captions for {slug}.",
+        (
+            f"9:16 video + AI voiceover + 4 captions for {slug}. "
+            "Goal: grab attention & drive signups to openittenders.com. "
+            "@mgr-reviewer evaluate 1-5 on: (1) 3s hook/attention, (2) signup CTA, "
+            "(3) 9:16 mobile readability & audio sync, (4) OpSec & factual accuracy."
+        ),
     ]
     submit_cmd = [
         sys.executable,
@@ -187,13 +241,21 @@ def cmd_produce(args: argparse.Namespace) -> int:
     if not args.dry_run:
         run_url = os.environ.get("GITHUB_RUN_URL", str(out_dir))
         _submit_to_ops_board(slug, tender.get("title", slug), run_url)
-        _post_slack(
-            "SLACK_CH_REVIEWS",
-            f"*[PENDING_REVIEW] @agent-social-media* produced 9:16 video + voiceover + 4 captions for `{slug}`\n"
+        captions = copy_bundle["captions"]
+        review_msg = (
+            f"*[PENDING_REVIEW] @agent-social-media* — `{slug}`\n"
             f"• *Tender:* {tender.get('title')}\n"
             f"• *URL:* {tender_url}\n"
-            f"• *Artifacts:* {run_url}",
+            f"• *Goal:* Grab attention & drive free-trial signups on openittenders.com\n"
+            f"• *@mgr-reviewer Rubric (1–5):* (1) 3s scroll-stopping hook, (2) clear signup CTA, "
+            f"(3) 9:16 mobile readability & audio sync, (4) OpSec & factual accuracy\n\n"
+            f"*Voiceover Script:*\n```{copy_bundle['voiceover_script']}```\n"
+            f"*LinkedIn:* ```{captions['linkedin']}```\n"
+            f"*X:* ```{captions['x']}```"
         )
+        uploaded = _upload_file_to_slack("SLACK_CH_REVIEWS", mp4_path, f"{slug}.mp4", review_msg)
+        if not uploaded:
+            _post_slack("SLACK_CH_REVIEWS", review_msg)
 
     print(json.dumps({"ok": True, "slug": slug, "out_dir": str(out_dir), "duration_sec": duration_sec}))
     return 0
@@ -205,6 +267,7 @@ def cmd_push_approved(args: argparse.Namespace) -> int:
     bundle = json.loads(Path(args.bundle).read_text(encoding="utf-8"))
     slug = bundle["slug"]
     captions = bundle["captions"]
+    mp4_path = Path(bundle.get("files", {}).get("video_mp4", ""))
 
     msg = (
         f"*[APPROVED — Ready to Publish]* `{slug}`\n"
@@ -217,7 +280,9 @@ def cmd_push_approved(args: argparse.Namespace) -> int:
         f"*X:*\n```{captions.get('x')}```\n"
         f"_Reply in thread with `published` + any feedback to update the DB._"
     )
-    _post_slack("SLACK_CH_SOCIAL", msg)
+    uploaded = _upload_file_to_slack("SLACK_CH_SOCIAL", mp4_path, f"{slug}.mp4", msg)
+    if not uploaded:
+        _post_slack("SLACK_CH_SOCIAL", msg)
 
     if secret and not args.dry_run:
         _api_request(

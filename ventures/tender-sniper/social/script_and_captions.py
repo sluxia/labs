@@ -88,39 +88,38 @@ def _deterministic_fallback(tender: dict[str, Any]) -> dict[str, Any]:
     summary = _clean_summary(payload.get("summary") or "", 180)
 
     voiceover = (
-        f"New {region} public-sector IT tender just landed. "
-        f"{buyer} is looking for {title}, with an estimated value of {budget_str} "
-        f"and a submission deadline of {deadline_str}. "
+        f"Stop scrolling if your agency builds software or cloud systems. "
+        f"{buyer} in {region} just opened a {budget_str} tender: {title}, due {deadline_str}. "
         f"{summary} "
-        f"Review the full tender brief and eligibility checklist now on Open IT Tenders."
+        f"Start your free 3-day trial at Open IT Tenders to get matched public-sector briefs delivered daily."
     )
     voiceover = re.sub(r"\s+", " ", voiceover).strip()
 
     linkedin = (
-        f"New {region} Public-Sector IT Opportunity: {title}\n\n"
+        f"{budget_str} {region} Public-Sector IT Opportunity: {title}\n\n"
         f"Buyer: {buyer}\n"
         f"Estimated Value: {budget_str}\n"
         f"Deadline: {deadline_str}\n\n"
         f"{summary}\n\n"
-        f"See the structured tender brief and eligibility checklist: {url}\n\n"
+        f"View the full brief & start a 3-day free trial for daily matched tenders: {url}\n\n"
         f"#PublicSectorIT #GovTech #ITTenders #SoftwareAgencies"
     )
 
     instagram = (
-        f"New {region} IT tender alert: {title} ({budget_str}, due {deadline_str}).\n\n"
+        f"{budget_str} {region} IT tender just dropped: {title} (due {deadline_str}).\n\n"
         f"Buyer: {buyer}. {summary}\n\n"
-        f"Full brief & eligibility checklist at openittenders.com (link in bio).\n\n"
+        f"Get daily matched tender alerts — start your 3-day free trial at openittenders.com (link in bio).\n\n"
         f"#OpenITTenders #GovTech #PublicSectorIT #SoftwareAgency #TechTenders"
     )
 
     facebook = (
-        f"New {region} IT Tender: {title}\n"
-        f"Buyer: {buyer} | Value: {budget_str} | Deadline: {deadline_str}\n\n"
+        f"{budget_str} {region} IT Tender: {title}\n"
+        f"Buyer: {buyer} | Deadline: {deadline_str}\n\n"
         f"{summary}\n\n"
-        f"View the full tender brief and requirements checklist: {url}"
+        f"Read the structured brief and sign up for daily matched alerts (3-day free trial): {url}"
     )
 
-    x_base = f"{region} IT Tender: {title[:95]} — {buyer[:45]} ({budget_str}, due {deadline_str}). {url}"
+    x_base = f"{budget_str} {region} IT tender: {title[:80]} — {buyer[:40]} (due {deadline_str}). Get daily matched alerts: {url}"
     x = x_base if len(x_base) <= 280 else f"{x_base[:245].rsplit(' ', 1)[0]}... {url}"[:280]
 
     return validate_social_copy(
@@ -158,13 +157,14 @@ def _call_llm_for_social(tender: dict[str, Any]) -> dict[str, Any] | None:
 
     prompt = (
         "You are the social media copywriter for Open IT Tenders (openittenders.com).\n"
-        "Write a 30-40 second spoken voiceover script (65-90 words, crisp, no emojis, no markdown) "
+        "Campaign goal: grab attention in the first 3 seconds and drive software/cloud/AI agencies to sign up for the 3-day free trial.\n"
+        "Write a 30-40 second spoken voiceover script (65-90 words, crisp, no emojis, no markdown, strong 3-second hook + signup CTA) "
         "and 4 platform captions (linkedin, instagram, facebook, x) for this tender.\n"
         "STRICT RULES:\n"
         "- NEVER mention tech stack, backend, APIs, scrapers, databases, AI agents, or internal tools.\n"
         "- NEVER give prescriptive Go/No-Go advice; present objective facts so agencies decide.\n"
         "- X caption MUST be <= 280 characters and include the URL.\n"
-        "- LinkedIn & Facebook captions must include the URL.\n"
+        "- LinkedIn & Facebook captions must include the URL and a clear signup CTA.\n"
         "Return ONLY valid JSON: {\"voiceover_script\": \"...\", \"captions\": {\"linkedin\": \"...\", \"instagram\": \"...\", \"facebook\": \"...\", \"x\": \"...\"}}.\n\n"
         f"Tender facts:\n{json.dumps(facts)}"
     )
