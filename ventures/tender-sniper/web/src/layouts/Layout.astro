@@ -1274,6 +1274,24 @@ const intlCategoryCombos = [
       html.oit-authed [data-anon-only] { display: none !important; }
       html:not(.oit-authed) [data-auth-only] { display: none !important; }
 
+      #themeToggle {
+        background: transparent;
+        border: 0;
+        padding: 6px;
+        min-height: 36px;
+        min-width: 36px;
+        color: var(--ink-muted);
+      }
+      #themeToggle:hover {
+        background: transparent;
+        border: 0;
+        color: var(--ink);
+      }
+      #themeToggle svg {
+        width: 18px;
+        height: 18px;
+      }
+
       @media (max-width: 760px) {
         #navSignOutDesktop { display: none !important; }
       }
@@ -1304,7 +1322,7 @@ const intlCategoryCombos = [
             <a data-auth-only href={withBase('/workspace/')}>Workspace</a>
             <a data-anon-only class="cta-primary" href={withBase('/#access')}>Get daily alerts</a>
           </nav>
-          <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme">
+          <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme" title="Toggle color theme">
             <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"></circle>
               <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
@@ -1312,7 +1330,6 @@ const intlCategoryCombos = [
             <svg id="themeIconMoon" style="display: none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
             </svg>
-            <span id="themeLabel">Light</span>
           </button>
           <button id="navSignOutDesktop" data-auth-only class="icon-btn" type="button">Sign out</button>
           <button
