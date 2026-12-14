@@ -1667,6 +1667,29 @@ export default {
       }
 
       // 17. Internal Batch Endpoints (2-3 Worker requests/day total from GitHub Actions!)
+      if (request.method === 'GET' && path === '/api/internal/unenriched-tenders') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 25)));
+        const { results: rows } = await env.DB.prepare(
+          'SELECT payload_json FROM live_tenders WHERE analysis_json IS NULL ORDER BY score DESC LIMIT ?'
+        )
+          .bind(limit)
+          .all();
+        const countRow = await env.DB.prepare(
+          'SELECT COUNT(*) AS remaining FROM live_tenders WHERE analysis_json IS NULL'
+        ).first();
+        const tenders = (rows || [])
+          .map((r) => {
+            try { return JSON.parse(r.payload_json); } catch { return null; }
+          })
+          .filter(Boolean);
+        return jsonResponse(request, 200, {
+          ok: true,
+          remaining_before: Number(countRow?.remaining || 0),
+          tenders,
+        });
+      }
+
       if (request.method === 'POST' && path === '/api/internal/sync-tenders') {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
         const body = await readJsonBody(request);
@@ -1691,14 +1714,21 @@ export default {
              analyzed_at = COALESCE(excluded.analyzed_at, live_tenders.analyzed_at),
              updated_at = excluded.updated_at`
         );
+        const deleteStmt = env.DB.prepare('DELETE FROM live_tenders WHERE slug = ?');
 
         let upserted = 0;
+        let vetoedRemoved = 0;
         const CHUNK = 50;
         for (let i = 0; i < tenders.length; i += CHUNK) {
           const slice = tenders.slice(i, i + CHUNK);
           const batch = [];
           for (const t of slice) {
             if (!t?.slug || !t?.uid) continue;
+            if (t.analysis && t.analysis.is_true_it_deliverable === false) {
+              batch.push(deleteStmt.bind(t.slug));
+              vetoedRemoved += 1;
+              continue;
+            }
             const compact = {
               slug: t.slug,
               uid: t.uid,
@@ -1745,7 +1775,7 @@ export default {
           await env.DB.prepare('DELETE FROM live_tenders WHERE updated_at < ?').bind(nowIso).run();
         }
 
-        return jsonResponse(request, 200, { ok: true, upserted });
+        return jsonResponse(request, 200, { ok: true, upserted, vetoed_removed: vetoedRemoved });
       }
 
       if (request.method === 'GET' && path === '/api/internal/subscribers') {
