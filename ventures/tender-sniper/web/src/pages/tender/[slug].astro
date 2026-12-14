@@ -135,6 +135,9 @@ const jsonLd = {
         <a class="btn-primary" href={tender.portal_url} target="_blank" rel="noopener noreferrer">
           Open official public notice &nearr;
         </a>
+        <button id="saveTenderBtn" type="button" class="icon-btn" aria-pressed="false">
+          Save tender
+        </button>
         <a class="icon-btn" href={withBase('/workspace/')}>Adjust match preferences</a>
       </div>
     </div>
@@ -417,6 +420,51 @@ const jsonLd = {
 
           const content = document.getElementById('briefContent');
           if (content) content.style.display = '';
+
+          const saveBtn = document.getElementById('saveTenderBtn');
+          if (saveBtn) {
+            let isSaved = Boolean(b.is_saved);
+            function syncSaveBtn() {
+              saveBtn.textContent = isSaved ? 'Saved' : 'Save tender';
+              saveBtn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+              saveBtn.style.borderColor = isSaved ? 'var(--signal)' : '';
+              saveBtn.style.color = isSaved ? 'var(--signal)' : '';
+            }
+            syncSaveBtn();
+            if (!saveBtn.dataset.bound) {
+              saveBtn.dataset.bound = '1';
+              saveBtn.addEventListener('click', async () => {
+                const next = !isSaved;
+                isSaved = next;
+                syncSaveBtn();
+                try {
+                  const res = await fetch(
+                    next ? `${apiBase}/api/saved-tenders` : `${apiBase}/api/saved-tenders/${encodeURIComponent(slug)}`,
+                    {
+                      method: next ? 'POST' : 'DELETE',
+                      credentials: 'include',
+                      headers: next ? { 'Content-Type': 'application/json' } : undefined,
+                      body: next ? JSON.stringify({ slug }) : undefined,
+                    }
+                  );
+                  if (!res.ok) {
+                    isSaved = !next;
+                    syncSaveBtn();
+                  } else {
+                    b.is_saved = isSaved;
+                    try {
+                      sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), rev, brief: b }));
+                      localStorage.removeItem('oit_ws_saved_v1');
+                      localStorage.removeItem('oit_ws_me_v1');
+                    } catch {}
+                  }
+                } catch {
+                  isSaved = !next;
+                  syncSaveBtn();
+                }
+              });
+            }
+          }
         }
 
         const rev = localStorage.getItem('oit_profile_rev') || '0';

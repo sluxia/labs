@@ -731,10 +731,18 @@ async function loadUserFullState(env, userId) {
         open_to_consortium: true,
       };
 
+  const savedRes = await env.DB.prepare(
+    'SELECT slug FROM saved_tenders WHERE user_id = ? ORDER BY created_at DESC LIMIT 200'
+  )
+    .bind(userId)
+    .all()
+    .catch(() => ({ results: [] }));
+
   return {
     preferences,
     business_profile,
     credentials: credsRes?.results || [],
+    saved_slugs: (savedRes?.results || []).map((r) => r.slug),
     webhook: whRow
       ? {
           url: whRow.url,
@@ -1734,15 +1742,117 @@ export default {
             }
           : null;
 
+        const savedRow = await env.DB.prepare(
+          'SELECT 1 AS ok FROM saved_tenders WHERE user_id = ? AND slug = ?'
+        )
+          .bind(user.id, slug)
+          .first()
+          .catch(() => null);
+
         const brief = buildQualificationBrief(tender, prefs, bp, userCreds || []);
         brief.analysis = analysis;
         brief.analyzed_at = row.analyzed_at || null;
+        brief.is_saved = Boolean(savedRow);
 
         return jsonResponse(request, 200, {
           ok: true,
           plan_status: user.plan_status,
           brief,
         });
+      }
+
+      // 16d. Saved / Shortlisted Tenders (Trial & Pro Subscribers)
+      if (request.method === 'GET' && path === '/api/saved-tenders') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        if (!['trial', 'trialing', 'pro'].includes(user.plan_status)) {
+          return jsonResponse(request, 403, { error: 'Active trial or Pro subscription required.' });
+        }
+
+        const { results: rows } = await env.DB.prepare(
+          `SELECT s.slug, s.note, s.created_at AS saved_at, lt.payload_json, lt.analysis_json, lt.analyzed_at
+           FROM saved_tenders s
+           JOIN live_tenders lt ON lt.slug = s.slug
+           WHERE s.user_id = ?
+           ORDER BY s.created_at DESC
+           LIMIT 100`
+        )
+          .bind(user.id)
+          .all();
+
+        const prefsRow = await env.DB.prepare('SELECT * FROM preferences WHERE user_id = ?').bind(user.id).first();
+        const bpRow = await env.DB.prepare('SELECT * FROM business_profiles WHERE user_id = ?').bind(user.id).first();
+        const { results: userCreds } = await env.DB.prepare(
+          `SELECT c.id, c.slug, c.label, c.category
+           FROM user_credentials uc
+           JOIN capability_catalog c ON c.id = uc.catalog_id
+           WHERE uc.user_id = ?`
+        ).bind(user.id).all();
+
+        const prefs = prefsRow
+          ? {
+              target_markets: JSON.parse(prefsRow.target_markets_json || '[]'),
+              categories: JSON.parse(prefsRow.categories_json || '[]'),
+              min_value_eur: prefsRow.min_value_eur || 0,
+              min_lead_days: prefsRow.min_lead_days || 0,
+              must_have_keywords: prefsRow.must_have_keywords || '',
+              exclude_keywords: prefsRow.exclude_keywords || '',
+            }
+          : {};
+        const bp = bpRow
+          ? {
+              team_size: bpRow.team_size || '',
+              annual_revenue_band: bpRow.annual_revenue_band || '',
+              entity_countries: JSON.parse(bpRow.entity_countries_json || '[]'),
+              open_to_consortium: Boolean(bpRow.open_to_consortium),
+            }
+          : null;
+
+        const items = [];
+        for (const r of rows || []) {
+          try {
+            const t = JSON.parse(r.payload_json);
+            const brief = buildQualificationBrief(t, prefs, bp, userCreds || []);
+            brief.is_saved = true;
+            brief.saved_at = r.saved_at;
+            brief.note = r.note || '';
+            brief.has_deep_brief = Boolean(r.analysis_json);
+            items.push(brief);
+          } catch {}
+        }
+
+        return jsonResponse(request, 200, { ok: true, total_saved: items.length, items });
+      }
+
+      if (request.method === 'POST' && path === '/api/saved-tenders') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        if (!['trial', 'trialing', 'pro'].includes(user.plan_status)) {
+          return jsonResponse(request, 403, { error: 'Active trial or Pro subscription required.' });
+        }
+        const body = await readJsonBody(request);
+        const slug = String(body?.slug || '').trim().slice(0, 220);
+        const note = String(body?.note || '').trim().slice(0, 500);
+        if (!slug) return jsonResponse(request, 400, { error: 'Missing tender slug.' });
+        const exists = await env.DB.prepare('SELECT 1 AS ok FROM live_tenders WHERE slug = ?').bind(slug).first();
+        if (!exists) return jsonResponse(request, 404, { error: 'Tender not found.' });
+        await env.DB.prepare(
+          'INSERT OR REPLACE INTO saved_tenders (user_id, slug, note, created_at) VALUES (?, ?, ?, ?)'
+        )
+          .bind(user.id, slug, note, new Date().toISOString())
+          .run();
+        return jsonResponse(request, 200, { ok: true, saved: true, slug });
+      }
+
+      if (request.method === 'DELETE' && path.startsWith('/api/saved-tenders/')) {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const slug = decodeURIComponent(path.slice('/api/saved-tenders/'.length)).trim();
+        if (!slug) return jsonResponse(request, 400, { error: 'Missing tender slug.' });
+        await env.DB.prepare('DELETE FROM saved_tenders WHERE user_id = ? AND slug = ?')
+          .bind(user.id, slug)
+          .run();
+        return jsonResponse(request, 200, { ok: true, saved: false, slug });
       }
 
       // 17. Internal Batch Endpoints (2-3 Worker requests/day total from GitHub Actions!)

@@ -200,6 +200,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
     <div id="wsApp" style="display: none;">
       <div class="ws-tabs" role="tablist" aria-label="Workspace sections">
         <button class="ws-tab" role="tab" aria-selected="true" data-tab="matched" type="button">Matched Feed</button>
+        <button class="ws-tab" role="tab" aria-selected="false" data-tab="saved" id="wsSavedTabBtn" type="button">Saved</button>
         <button class="ws-tab" role="tab" aria-selected="false" data-tab="preferences" type="button">Match Preferences</button>
         <button class="ws-tab" role="tab" aria-selected="false" data-tab="profile" type="button">Business Profile &amp; Credentials</button>
         <button class="ws-tab" role="tab" aria-selected="false" data-tab="automation" type="button">Automation &amp; Access</button>
@@ -225,6 +226,14 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
             <button id="wsNextPageBtn" class="pagination-btn" type="button" aria-label="Next page">Next &rarr;</button>
           </div>
         </nav>
+      </div>
+
+      <!-- TAB 0B: SAVED / SHORTLISTED TENDERS -->
+      <div id="panel-saved" class="ws-panel" role="tabpanel" style="max-width: 100%;">
+        <p id="wsSavedSummary" style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
+          Loading your saved tenders...
+        </p>
+        <div id="wsSavedList" style="border-top: 1px solid var(--border);"></div>
       </div>
 
       <!-- TAB 1: MATCH PREFERENCES -->
@@ -438,6 +447,12 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
 
       let currentUser = null;
       let catalogOptions = [];
+      let savedSlugs = new Set();
+
+      function syncSavedTabLabel() {
+        const btn = document.getElementById('wsSavedTabBtn');
+        if (btn) btn.textContent = savedSlugs.size > 0 ? `Saved (${savedSlugs.size})` : 'Saved';
+      }
 
       // Tab switcher
       const tabs = Array.from(document.querySelectorAll('.ws-tab'));
@@ -447,6 +462,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           const target = btn.getAttribute('data-tab');
           tabs.forEach((t) => t.setAttribute('aria-selected', t === btn ? 'true' : 'false'));
           panels.forEach((p) => p.classList.toggle('active', p.id === `panel-${target}`));
+          if (target === 'saved') loadSavedFeed(false);
         });
       });
 
@@ -576,6 +592,8 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
 
       function populate(data) {
         currentUser = data.user;
+        savedSlugs = new Set(Array.isArray(data.saved_slugs) ? data.saved_slugs : []);
+        syncSavedTabLabel();
         const statusLabel =
           currentUser.plan_status === 'pro'
             ? 'Pro Plan ($79/mo)'
@@ -714,9 +732,11 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
               : r.verdict === 'NO_GO_BLOCKER'
               ? 'var(--status-exclude)'
               : 'var(--signal)';
+          const rowWrap = document.createElement('div');
+          rowWrap.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:18px 0;border-bottom:1px solid var(--border);';
           const row = document.createElement('a');
           row.href = `/tender/${encodeURIComponent(t.slug)}/`;
-          row.style.cssText = 'display:block;padding:18px 0;border-bottom:1px solid var(--border);text-decoration:none;color:inherit;';
+          row.style.cssText = 'flex:1 1 auto;min-width:0;text-decoration:none;color:inherit;';
           const flags = [...(r.blockers || []), ...(r.cautions || [])].slice(0, 2).join(' · ');
           row.innerHTML = `
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;">
@@ -730,7 +750,42 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
             </div>
             ${flags ? `<div style="margin-top:6px;font-size:var(--text-xs);color:var(--ink-muted);">Notes: ${flags}</div>` : ''}
           `;
-          listEl.appendChild(row);
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.className = 'icon-btn';
+          saveBtn.style.cssText = 'flex:0 0 auto;padding:6px 10px;font-size:var(--text-xs);';
+          function syncRowSave() {
+            const on = savedSlugs.has(t.slug);
+            saveBtn.textContent = on ? 'Saved' : 'Save';
+            saveBtn.style.borderColor = on ? 'var(--signal)' : '';
+            saveBtn.style.color = on ? 'var(--signal)' : '';
+          }
+          syncRowSave();
+          saveBtn.onclick = async () => {
+            const on = savedSlugs.has(t.slug);
+            if (on) savedSlugs.delete(t.slug);
+            else savedSlugs.add(t.slug);
+            syncRowSave();
+            syncSavedTabLabel();
+            try {
+              const res = await fetch(
+                on ? `${API_BASE}/api/saved-tenders/${encodeURIComponent(t.slug)}` : `${API_BASE}/api/saved-tenders`,
+                {
+                  method: on ? 'DELETE' : 'POST',
+                  credentials: 'include',
+                  headers: on ? undefined : { 'Content-Type': 'application/json' },
+                  body: on ? undefined : JSON.stringify({ slug: t.slug }),
+                }
+              );
+              if (res.ok) {
+                localStorage.removeItem('oit_ws_saved_v1');
+                localStorage.removeItem('oit_ws_me_v1');
+              }
+            } catch {}
+          };
+          rowWrap.appendChild(row);
+          rowWrap.appendChild(saveBtn);
+          listEl.appendChild(rowWrap);
         });
 
         if (pagBar) {
@@ -767,6 +822,86 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         } catch {
           if (!cached?.data && sumEl) sumEl.textContent = 'Could not load matched tenders right now.';
         }
+      }
+
+      function renderSavedFeed(data) {
+        const sumEl = document.getElementById('wsSavedSummary');
+        const listEl = document.getElementById('wsSavedList');
+        if (!listEl) return;
+        const items = data.items || [];
+        savedSlugs = new Set(items.map((x) => x.slug));
+        syncSavedTabLabel();
+        if (sumEl) {
+          sumEl.textContent = items.length
+            ? `${items.length} saved tender${items.length === 1 ? '' : 's'} in your shortlist.`
+            : 'No saved tenders yet. Click Save on any tender in your Matched Feed or brief page to shortlist it here.';
+        }
+        listEl.innerHTML = '';
+        items.forEach((t) => {
+          const r = t.readiness || {};
+          const badgeColor =
+            r.verdict === 'GO'
+              ? 'var(--status-go)'
+              : r.verdict === 'NO_GO_BLOCKER'
+              ? 'var(--status-exclude)'
+              : 'var(--signal)';
+          const rowWrap = document.createElement('div');
+          rowWrap.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:18px 0;border-bottom:1px solid var(--border);';
+          const row = document.createElement('a');
+          row.href = `/tender/${encodeURIComponent(t.slug)}/`;
+          row.style.cssText = 'flex:1 1 auto;min-width:0;text-decoration:none;color:inherit;';
+          row.innerHTML = `
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;">
+              <span style="font-size:var(--text-xs);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:${badgeColor};">${r.verdict_label || 'Worth review'}</span>
+              <span style="font-size:var(--text-xs);color:var(--ink-muted);">${r.vehicle || 'Open Tender'} · ${t.budget_text}</span>
+            </div>
+            <div style="margin:6px 0 4px;font-family:var(--font-serif);font-size:1.18rem;font-weight:500;color:var(--ink);line-height:1.3;">${t.title}</div>
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;font-size:var(--text-sm);color:var(--ink-muted);">
+              <span>${t.buyer_name} · ${t.country_name}</span>
+              <span>${t.deadline_at ? `Due ${t.deadline_at}${t.days_remaining != null ? ` (${t.days_remaining}d left)` : ''}` : 'See notice'}</span>
+            </div>
+          `;
+          const rmBtn = document.createElement('button');
+          rmBtn.type = 'button';
+          rmBtn.className = 'icon-btn';
+          rmBtn.style.cssText = 'flex:0 0 auto;padding:6px 10px;font-size:var(--text-xs);';
+          rmBtn.textContent = 'Remove';
+          rmBtn.onclick = async () => {
+            rowWrap.remove();
+            savedSlugs.delete(t.slug);
+            syncSavedTabLabel();
+            await fetch(`${API_BASE}/api/saved-tenders/${encodeURIComponent(t.slug)}`, {
+              method: 'DELETE',
+              credentials: 'include',
+            }).catch(() => {});
+            localStorage.removeItem('oit_ws_saved_v1');
+            localStorage.removeItem('oit_ws_me_v1');
+            if (sumEl) {
+              sumEl.textContent = savedSlugs.size
+                ? `${savedSlugs.size} saved tender${savedSlugs.size === 1 ? '' : 's'} in your shortlist.`
+                : 'No saved tenders yet. Click Save on any tender in your Matched Feed or brief page to shortlist it here.';
+            }
+          };
+          rowWrap.appendChild(row);
+          rowWrap.appendChild(rmBtn);
+          listEl.appendChild(rowWrap);
+        });
+      }
+
+      async function loadSavedFeed(force = false) {
+        const cached = readCache('oit_ws_saved_v1', CACHE_TTL_MS);
+        if (cached?.data && !force) {
+          renderSavedFeed(cached.data);
+          if (cached.fresh) return;
+        }
+        try {
+          const res = await fetch(`${API_BASE}/api/saved-tenders`, { credentials: 'include' });
+          const data = await res.json();
+          if (res.ok && data?.ok) {
+            writeCache('oit_ws_saved_v1', data);
+            renderSavedFeed(data);
+          }
+        } catch {}
       }
 
       async function boot() {
