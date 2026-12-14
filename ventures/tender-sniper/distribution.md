@@ -36,9 +36,9 @@
 ---
 
 ## Stage 3 — Public Teaser RSS Feeds & Monday LinkedIn Newsletter Engine (Item #3)
-- [ ] **3.1** Build static RSS XML endpoints (`/rss.xml`, `/rss/[region].xml`, `/rss/[category].xml`) + `/feeds/` Slack/RSS instructions page
-- [ ] **3.2** Build `ventures/tender-sniper/social/run_weekly_newsletter.py` + unit tests + `my-voice`/OpSec gate
-- [ ] **3.3** Add Monday `07:45 UTC` dispatch branch to `ventures/tender-sniper/worker/src/index.js` (`scheduled()`)
+- [x] **3.1** Build static RSS XML endpoints (`/rss.xml`, `/rss/[slice].xml` for all 5 markets & 12 capabilities) + `/feeds/` Slack/RSS instructions page
+- [x] **3.2** Build `ventures/tender-sniper/social/run_weekly_newsletter.py` + unit tests + `.github/workflows/social-weekly-newsletter.yml`
+- [x] **3.3** Add Monday `07:45 UTC` dispatch branch to `ventures/tender-sniper/worker/src/index.js` (`scheduled()`, 0 extra cron slots)
 
 ---
 

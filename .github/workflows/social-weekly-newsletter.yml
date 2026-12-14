@@ -1,0 +1,40 @@
+name: Social Weekly LinkedIn Newsletter (Mondays 07:45 UTC)
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Number of top active tenders to include"
+        required: false
+        default: "10"
+
+permissions:
+  contents: read
+
+jobs:
+  produce-weekly-newsletter:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate & post Monday LinkedIn Newsletter edition to #social-ready
+        env:
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CH_SOCIAL: ${{ secrets.SLACK_CH_SOCIAL }}
+        run: |
+          COUNT="${{ inputs.count || '10' }}"
+          PYTHONPATH=ventures/tender-sniper python3 ventures/tender-sniper/social/run_weekly_newsletter.py --count "$COUNT"
+
+      - name: Upload Markdown newsletter artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-linkedin-newsletter-${{ github.run_id }}
+          path: ventures/tender-sniper/output/weekly_newsletter/
+          retention-days: 30

@@ -55,6 +55,7 @@ export const AEO_GUIDES = [
 export const CORE_PAGES = [
   { href: '/', label: 'Open IT Tenders Directory', priority: '1.0', changefreq: 'daily' },
   { href: '/tools/readiness-check/', label: 'Public IT Tender Readiness Checker', priority: '0.9', changefreq: 'daily' },
+  { href: '/feeds/', label: 'Public IT Tender RSS Feeds', priority: '0.8', changefreq: 'daily' },
   { href: '/how-matching-works/', label: 'How Preference-Matched Briefings Work', priority: '0.9', changefreq: 'weekly' },
   { href: '/guides/', label: 'Agency IT Tender Guides', priority: '0.9', changefreq: 'weekly' },
   { href: '/faq/', label: 'Frequently Asked Questions', priority: '0.8', changefreq: 'weekly' },

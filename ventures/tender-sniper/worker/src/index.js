@@ -2249,6 +2249,11 @@ export default {
         const count = (Math.floor(hour / 4) % 2 === 0) ? '3' : '5';
         await dispatch('social-roundup-agent.yml', { theme: 'auto', count });
       }
+
+      // 5. Weekly Monday LinkedIn Newsletter draft at 07:45 UTC (0 extra cron slots)
+      if (dt.getUTCDay() === 1 && hour === 7 && minute === 45) {
+        await dispatch('social-weekly-newsletter.yml', { count: '10' });
+      }
     };
 
     if (ctx && typeof ctx.waitUntil === 'function') {
