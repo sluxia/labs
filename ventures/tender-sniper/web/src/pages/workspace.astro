@@ -389,6 +389,23 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           </div>
         </dl>
 
+        <div style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 22px; border-bottom: 1px solid var(--border);">
+          <label class="pref-label" for="wsNewPassword">Workspace password (for instant email + password sign-in)</label>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+            <input
+              id="wsNewPassword"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+              placeholder="Set or update password (min 8 characters)"
+              class="pref-input"
+              style="flex: 1 1 260px;"
+            />
+            <button id="wsSetPwBtn" type="button" class="icon-btn">Save password</button>
+          </div>
+          <span id="wsSetPwMsg" style="font-size: var(--text-sm);"></span>
+        </div>
+
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
           <button id="wsBillingBtn" type="button" class="btn-primary">Manage billing</button>
           <button id="wsLogoutBtn" type="button" class="icon-btn">Sign out</button>
@@ -849,6 +866,31 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           msg.style.color = 'var(--status-exclude)';
           msg.textContent = data?.error || 'Upgrade to Pro to unlock.';
         }
+      });
+
+      document.getElementById('wsSetPwBtn')?.addEventListener('click', async () => {
+        const input = document.getElementById('wsNewPassword');
+        const msg = document.getElementById('wsSetPwMsg');
+        const password = input?.value || '';
+        if (password.length < 8) {
+          if (msg) {
+            msg.style.color = 'var(--status-exclude)';
+            msg.textContent = 'Password must be at least 8 characters.';
+          }
+          return;
+        }
+        const res = await fetch(`${API_BASE}/api/auth/set-password`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (msg) {
+          msg.style.color = res.ok ? 'var(--status-go)' : 'var(--status-exclude)';
+          msg.textContent = res.ok ? 'Password saved. You can now sign in with email and password.' : (data?.error || 'Could not save password.');
+        }
+        if (res.ok && input) input.value = '';
       });
 
       document.getElementById('wsBillingBtn')?.addEventListener('click', async () => {
