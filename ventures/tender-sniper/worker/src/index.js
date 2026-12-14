@@ -1559,19 +1559,38 @@ export default {
           : null;
 
         const { results: rows } = await env.DB.prepare(
-          'SELECT payload_json FROM live_tenders ORDER BY score DESC LIMIT 180'
+          'SELECT payload_json, analysis_json, analyzed_at FROM live_tenders ORDER BY score DESC LIMIT 180'
         ).all();
+        const analysisBySlug = new Map();
         const allTenders = (rows || [])
           .map((r) => {
-            try { return JSON.parse(r.payload_json); } catch { return null; }
+            try {
+              const t = JSON.parse(r.payload_json);
+              if (r.analysis_json) {
+                try {
+                  analysisBySlug.set(t.slug, { analysis: JSON.parse(r.analysis_json), analyzed_at: r.analyzed_at });
+                } catch {}
+              }
+              return t;
+            } catch {
+              return null;
+            }
           })
           .filter(Boolean);
 
         const matched = matchTendersForPrefs(allTenders, prefs, null);
         const limit = Math.min(40, Math.max(1, Number(url.searchParams.get('limit') || 20)));
-        const items = matched
-          .slice(0, limit)
-          .map((t) => buildQualificationBrief(t, prefs, bp, userCreds || []));
+        const items = matched.slice(0, limit).map((t) => {
+          const brief = buildQualificationBrief(t, prefs, bp, userCreds || []);
+          const enriched = analysisBySlug.get(t.slug);
+          if (enriched) {
+            brief.has_deep_brief = true;
+            brief.analyzed_at = enriched.analyzed_at;
+            brief.buyer_reference = enriched.analysis?.how_to_bid?.buyer_reference || '';
+            brief.documents_count = (enriched.analysis?.documents || []).length;
+          }
+          return brief;
+        });
 
         return jsonResponse(request, 200, {
           ok: true,
@@ -1592,7 +1611,9 @@ export default {
         const slug = decodeURIComponent(path.slice('/api/tenders/'.length, -'/brief'.length)).trim();
         if (!slug) return jsonResponse(request, 400, { error: 'Missing tender slug.' });
 
-        const row = await env.DB.prepare('SELECT payload_json FROM live_tenders WHERE slug = ?').bind(slug).first();
+        const row = await env.DB.prepare('SELECT payload_json, analysis_json, analyzed_at FROM live_tenders WHERE slug = ?')
+          .bind(slug)
+          .first();
         if (!row) return jsonResponse(request, 404, { error: 'Tender brief not found.' });
 
         let tender;
@@ -1600,6 +1621,10 @@ export default {
           tender = JSON.parse(row.payload_json);
         } catch {
           return jsonResponse(request, 500, { error: 'Malformed tender record.' });
+        }
+        let analysis = null;
+        if (row.analysis_json) {
+          try { analysis = JSON.parse(row.analysis_json); } catch {}
         }
 
         const prefsRow = await env.DB.prepare('SELECT * FROM preferences WHERE user_id = ?').bind(user.id).first();
@@ -1630,10 +1655,14 @@ export default {
             }
           : null;
 
+        const brief = buildQualificationBrief(tender, prefs, bp, userCreds || []);
+        brief.analysis = analysis;
+        brief.analyzed_at = row.analyzed_at || null;
+
         return jsonResponse(request, 200, {
           ok: true,
           plan_status: user.plan_status,
-          brief: buildQualificationBrief(tender, prefs, bp, userCreds || []),
+          brief,
         });
       }
 
@@ -1646,8 +1675,8 @@ export default {
         const nowIso = new Date().toISOString();
 
         const stmt = env.DB.prepare(
-          `INSERT INTO live_tenders (slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO live_tenders (slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, analysis_json, analyzed_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(slug) DO UPDATE SET
              uid = excluded.uid,
              region = excluded.region,
@@ -1658,6 +1687,8 @@ export default {
              budget_eur = excluded.budget_eur,
              score = excluded.score,
              payload_json = excluded.payload_json,
+             analysis_json = COALESCE(excluded.analysis_json, live_tenders.analysis_json),
+             analyzed_at = COALESCE(excluded.analyzed_at, live_tenders.analyzed_at),
              updated_at = excluded.updated_at`
         );
 
@@ -1686,6 +1717,8 @@ export default {
               score: Number(t.score || 0),
               verdict: t.verdict || 'REVIEW',
             };
+            const analysisJson = t.analysis ? JSON.stringify(t.analysis) : null;
+            const analyzedAt = t.analyzed_at || (t.analysis?._meta?.analyzed_at ?? null);
             batch.push(
               stmt.bind(
                 compact.slug,
@@ -1698,6 +1731,8 @@ export default {
                 compact.budget?.amount_eur ?? null,
                 compact.score,
                 JSON.stringify(compact),
+                analysisJson,
+                analyzedAt,
                 nowIso
               )
             );
