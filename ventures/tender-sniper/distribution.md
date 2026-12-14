@@ -44,9 +44,9 @@
 ---
 
 ## Stage 4 — Referral & Co-Marketing Kit for Adjacent Gatekeepers (Item #5)
-- [ ] **4.1** Capture `?ref=` / `?via=` referral attribution into `POST /api/trial-checkout` Stripe Checkout metadata + D1 `subscribers.referred_by`
-- [ ] **4.2** Build `/partners/` landing page for Cyber Essentials/ISO 27001 assessors & freelance IT bid writers (30% recurring rev share)
-- [ ] **4.3** Build copy-paste embeddable live preview badge/snippet for partners
+- [x] **4.1** Capture `?ref=` / `?via=` referral attribution (30-day window) into `POST /api/trial-signup` Stripe Checkout & Subscription `metadata[referred_by]`
+- [x] **4.2** Build `/partners/` landing page with editorial hero image (`partners-hero.jpg`) for Cyber Essentials/ISO 27001 assessors, freelance IT bid writers & agency communities (30% recurring rev share)
+- [x] **4.3** Build copy-paste Readiness Checker link & HTML badge snippets with 1-click Copy buttons + Turnstile-protected application form
 
 ---
 

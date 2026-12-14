@@ -115,6 +115,10 @@ const intlCategoryCombos = [
           if (document.cookie.includes('oit_logged_in=1')) {
             document.documentElement.classList.add('oit-authed');
           }
+          const refParam = new URLSearchParams(window.location.search).get('ref') || new URLSearchParams(window.location.search).get('via');
+          if (refParam && /^[A-Za-z0-9_-]{2,48}$/.test(refParam.trim())) {
+            localStorage.setItem('oit_ref', JSON.stringify({ code: refParam.trim().toLowerCase(), ts: Date.now() }));
+          }
         } catch {}
       })();
     </script>
@@ -1431,6 +1435,7 @@ const intlCategoryCombos = [
               <a href={withBase('/guides/')}>Agency guides</a>
               <a href={withBase('/faq/')}>FAQ</a>
               <a href={withBase('/about/')}>About</a>
+              <a href={withBase('/partners/')}>Partners</a>
               <a href={withBase('/contact/')}>Contact</a>
               <a href={withBase('/sitemap/')}>Sitemap</a>
             </div>

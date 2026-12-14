@@ -337,6 +337,17 @@ const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
         return;
       }
 
+      let referredBy = '';
+      try {
+        const rawRef = localStorage.getItem('oit_ref');
+        if (rawRef) {
+          const parsedRef = JSON.parse(rawRef);
+          if (parsedRef?.code && Date.now() - Number(parsedRef.ts || 0) < 30 * 24 * 60 * 60 * 1000) {
+            referredBy = String(parsedRef.code).slice(0, 48);
+          }
+        }
+      } catch {}
+
       const tsInput = form.querySelector('input[name="cf-turnstile-response"]');
       const payload = {
         work_email: workEmail,
@@ -346,6 +357,7 @@ const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
         min_value: minValEl?.value || 'Any',
         min_lead_time: leadTimeEl?.value || 'Any',
         keywords: (keywordsEl?.value || '').trim(),
+        referred_by: referredBy,
         source_page: window.location.pathname || '/',
         website: (hpEl?.value || '').trim(),
         turnstile_token: tsInput ? tsInput.value : '',
