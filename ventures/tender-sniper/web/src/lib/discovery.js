@@ -62,6 +62,7 @@ export const CORE_PAGES = [
   { href: '/guides/', label: 'Agency IT Tender Guides', priority: '0.9', changefreq: 'weekly' },
   { href: '/faq/', label: 'Frequently Asked Questions', priority: '0.8', changefreq: 'weekly' },
   { href: '/about/', label: 'About Open IT Tenders', priority: '0.7', changefreq: 'monthly' },
+  { href: '/partners/', label: 'Partner Program for Assessors and Bid Writers', priority: '0.7', changefreq: 'monthly' },
   { href: '/contact/', label: 'Contact Open IT Tenders', priority: '0.7', changefreq: 'monthly' },
   { href: '/sitemap/', label: 'HTML Sitemap', priority: '0.6', changefreq: 'daily' },
 ];

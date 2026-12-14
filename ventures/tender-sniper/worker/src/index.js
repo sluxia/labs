@@ -831,6 +831,10 @@ async function createStripeCheckout(env, user, appOrigin) {
   form.set('line_items[0][quantity]', '1');
   form.set('subscription_data[trial_period_days]', '3');
   form.set('subscription_data[metadata][user_id]', user.id);
+  if (user.referred_by) {
+    form.set('metadata[referred_by]', user.referred_by);
+    form.set('subscription_data[metadata][referred_by]', user.referred_by);
+  }
   form.set('client_reference_id', user.id);
   form.set('success_url', `${appOrigin}/workspace/?welcome=1`);
   form.set('cancel_url', `${appOrigin}/#access`);
@@ -938,6 +942,8 @@ export default {
         const minLeadDays = parseMinLeadDays(body.min_lead_time ?? body.min_lead_days);
         const mustHaveKeywords = String(body.keywords || body.must_have_keywords || '').trim().slice(0, 300);
         const excludeKeywords = String(body.exclude_keywords || '').trim().slice(0, 300);
+        const rawRef = String(body.referred_by || '').trim().toLowerCase();
+        const referredBy = /^[a-z0-9_-]{2,48}$/.test(rawRef) ? rawRef : '';
 
         const now = new Date();
         const nowIso = now.toISOString();
@@ -1019,7 +1025,7 @@ export default {
         if (stripeEnabled && (!existing || existing.plan_status !== 'pro')) {
           const checkout = await createStripeCheckout(
             env,
-            { id: userId, email, stripe_customer_id: existing?.stripe_customer_id || null },
+            { id: userId, email, stripe_customer_id: existing?.stripe_customer_id || null, referred_by: referredBy },
             appOrigin
           );
           return jsonResponse(
