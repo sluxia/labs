@@ -17,7 +17,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
 ---
 <Layout
   title="Workspace | Open IT Tenders"
-  description="Manage your matched tender criteria, business credentials, outbound delivery endpoint, personal workspace key, and subscription."
+  description="Manage your matched tender feed, saved shortlist, criteria, business credentials, outbound delivery, workspace access token, and subscription."
 >
   <style>
     .ws-head {
@@ -209,10 +209,42 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
 
       <!-- TAB 0: MATCHED FEED (PROCESSED SUBSCRIBER TENDERS) -->
       <div id="panel-matched" class="ws-panel active" role="tabpanel" style="max-width: 100%;">
+        <div class="filter-bar" role="search" aria-label="Filter recommended tenders" style="margin: 0;">
+          <div class="search-field">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input
+              id="wsFeedSearch"
+              class="filter-search"
+              type="search"
+              placeholder="Filter matched tenders by buyer, title, or keyword..."
+              aria-label="Filter matched tenders"
+            />
+          </div>
+          <div class="filter-selects">
+            <select id="wsFeedMarket" class="filter-select" aria-label="Filter matched tenders by market">
+              <option value="ALL">All markets</option>
+              {MARKET_OPTIONS.map((m) => (
+                <option value={m.id}>{m.label}</option>
+              ))}
+            </select>
+            <select id="wsFeedFit" class="filter-select" aria-label="Filter matched tenders by alignment or budget">
+              <option value="ALL">All matches</option>
+              <option value="GO">Strong alignment</option>
+              <option value="REVIEW">Worth review</option>
+              <option value="BUDGET">Disclosed budget only</option>
+            </select>
+          </div>
+        </div>
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;">
-          <p id="wsMatchedSummary" style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
-            Loading your matched tenders and tailored readiness checks...
-          </p>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <p id="wsMatchedSummary" style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
+              Loading your matched tenders and tailored alignment checks...
+            </p>
+            <button id="wsFeedReset" type="button" class="filter-reset" style="display: none;">Reset filters</button>
+          </div>
           <div style="display: flex; align-items: center; gap: 12px;">
             <button id="wsRefreshFeedBtn" type="button" class="icon-btn" style="padding: 6px 12px; font-size: var(--text-xs);">Refresh feed</button>
             <a href={withBase('/')} style="font-size: var(--text-sm);">Browse all open tenders &rarr;</a>
@@ -295,14 +327,14 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       <!-- TAB 2: BUSINESS PROFILE & CREDENTIALS -->
       <div id="panel-profile" class="ws-panel" role="tabpanel">
         <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
-          Used to tailor Go / Review / Blocker readiness checks against turnover ratios, entity jurisdiction, clearances, and frameworks.
+          Used to tailor turnover ratio, jurisdiction, certification, and framework alignment checks on every tender brief.
         </p>
 
         <div class="pref-row-2">
           <div class="pref-field">
-            <label class="pref-label" for="wsTeamSize">Team size</label>
+            <label class="pref-label" for="wsTeamSize">Company size</label>
             <select id="wsTeamSize" class="filter-select pref-select">
-              <option value="">Select team size</option>
+              <option value="">Select company size</option>
               <option value="1-10">1 to 10 people</option>
               <option value="11-50">11 to 50 people</option>
               <option value="51-150">51 to 150 people</option>
@@ -337,7 +369,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         </label>
 
         <div class="pref-field">
-          <label class="pref-label" for="credSearch">Certifications, security clearances &amp; frameworks (122+ catalog + add your own)</label>
+          <label class="pref-label" for="credSearch">Certifications, security clearances, and frameworks (search catalog or add your own)</label>
           <div class="picker-wrap">
             <input
               id="credSearch"
@@ -361,11 +393,11 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       <div id="panel-automation" class="ws-panel" role="tabpanel">
         <div style="display: flex; flex-direction: column; gap: 14px; padding-bottom: 26px; border-bottom: 1px solid var(--border);">
           <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px;">
-            <h2 style="margin: 0; font-size: 1.2rem;">Real-Time Automation Push</h2>
+            <h2 style="margin: 0; font-size: 1.2rem;">Automated Tender Delivery</h2>
             <span id="wsLastWh" style="font-size: var(--text-xs); color: var(--ink-muted);"></span>
           </div>
           <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
-            Push newly published matched tenders directly into your CRM, Slack, or workflow automation via signed HTTPS payload. Only tenders published after your last successful push are delivered.
+            Push newly published matched tenders directly into your CRM, Slack, or workflow automation via signed HTTPS delivery. Only tenders published after your last successful push are delivered.
           </p>
           <div class="pref-field">
             <label class="pref-label" for="wsWhUrl">Destination HTTPS URL</label>
@@ -374,19 +406,19 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           <div id="wsWhSecret" style="display: none; font-size: var(--text-xs); color: var(--ink-muted); word-break: break-all;"></div>
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
             <button id="wsSaveWhBtn" type="button" class="btn-primary">Save endpoint</button>
-            <button id="wsTestWhBtn" type="button" class="icon-btn">Send test payload</button>
+            <button id="wsTestWhBtn" type="button" class="icon-btn">Send test delivery</button>
             <span id="wsWhMsg" style="font-size: var(--text-sm);"></span>
           </div>
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 14px;">
-          <h2 style="margin: 0; font-size: 1.2rem;">Direct Workspace Access Key (Pro Plan)</h2>
+          <h2 style="margin: 0; font-size: 1.2rem;">Private Workspace Token (Pro Plan)</h2>
           <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
-            Connect your agency's internal assistant directly to your live matched tender feed and tailored readiness briefs. Unlocks automatically once your Pro subscription activates.
+            Connect your internal tools directly to your matched tender feed and structured bid briefs. Activates automatically on the Pro Plan.
           </p>
           <div id="wsKeyBox" style="font-size: var(--text-sm); color: var(--ink-muted);"></div>
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
-            <button id="wsRotateKeyBtn" type="button" class="icon-btn">Generate / rotate key</button>
+            <button id="wsRotateKeyBtn" type="button" class="icon-btn">Generate / rotate token</button>
             <span id="wsKeyMsg" style="font-size: var(--text-sm);"></span>
           </div>
         </div>
@@ -414,7 +446,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         </dl>
 
         <div style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 22px; border-bottom: 1px solid var(--border);">
-          <label class="pref-label" for="wsNewPassword">Workspace password (for instant email + password sign-in)</label>
+          <label class="pref-label" for="wsNewPassword">Workspace password (for email and password sign-in)</label>
           <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
             <input
               id="wsNewPassword"
@@ -662,11 +694,11 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         const keyBox = document.getElementById('wsKeyBox');
         if (keyBox) {
           if (currentUser.plan_status !== 'pro') {
-            keyBox.textContent = 'Locked during trial. Unlocks automatically when your Pro subscription activates.';
+            keyBox.textContent = 'Locked during trial. Activates automatically when your Pro subscription starts.';
           } else if (data.api_key) {
-            keyBox.textContent = `Active key prefix: ${data.api_key.key_prefix}... (created ${data.api_key.created_at.slice(0, 10)})`;
+            keyBox.textContent = `Active token prefix: ${data.api_key.key_prefix}... (created ${data.api_key.created_at.slice(0, 10)})`;
           } else {
-            keyBox.textContent = 'No key generated yet. Click below to create your Pro key.';
+            keyBox.textContent = 'No token generated yet. Select below to create your Pro token.';
           }
         }
 
@@ -708,6 +740,22 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         } catch {}
       }
 
+      ['wsFeedSearch', 'wsFeedMarket', 'wsFeedFit'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener(id === 'wsFeedSearch' ? 'input' : 'change', () => {
+          if (lastMatchedData) renderMatchedFeed(lastMatchedData);
+        });
+      });
+      document.getElementById('wsFeedReset')?.addEventListener('click', () => {
+        const s = document.getElementById('wsFeedSearch');
+        const m = document.getElementById('wsFeedMarket');
+        const f = document.getElementById('wsFeedFit');
+        if (s) s.value = '';
+        if (m) m.value = 'ALL';
+        if (f) f.value = 'ALL';
+        if (lastMatchedData) renderMatchedFeed(lastMatchedData);
+      });
+
       function bumpProfileRev() {
         try {
           localStorage.setItem('oit_profile_rev', String(Date.now()));
@@ -716,7 +764,34 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         } catch {}
       }
 
+      let lastMatchedData = null;
+
+      function filterMatchedItems(items) {
+        const q = (document.getElementById('wsFeedSearch')?.value || '').trim().toLowerCase();
+        const mk = (document.getElementById('wsFeedMarket')?.value || 'ALL').toUpperCase();
+        const fit = (document.getElementById('wsFeedFit')?.value || 'ALL').toUpperCase();
+        const resetBtn = document.getElementById('wsFeedReset');
+        const active = Boolean(q || mk !== 'ALL' || fit !== 'ALL');
+        if (resetBtn) resetBtn.style.display = active ? '' : 'none';
+        if (!active) return { items, filtered: false };
+        const filtered = items.filter((t) => {
+          const blob = `${t.title || ''} ${t.buyer_name || ''} ${t.country_name || ''} ${t.region || ''} ${(t.categories || []).join(' ')}`.toLowerCase();
+          if (q && !blob.includes(q)) return false;
+          if (mk !== 'ALL') {
+            const r = String(t.region || '').toUpperCase();
+            const cc = String(t.country_code || '').toUpperCase();
+            if (mk === 'IE' ? cc !== 'IE' : r !== mk && cc !== mk) return false;
+          }
+          if (fit === 'GO' && (t.readiness || {}).verdict !== 'GO') return false;
+          if (fit === 'REVIEW' && (t.readiness || {}).verdict === 'NO_GO_BLOCKER') return false;
+          if (fit === 'BUDGET' && (!t.budget_text || /undisclosed|see notice|not specified/i.test(t.budget_text))) return false;
+          return true;
+        });
+        return { items: filtered, filtered: true };
+      }
+
       function renderMatchedFeed(data) {
+        lastMatchedData = data;
         const sumEl = document.getElementById('wsMatchedSummary');
         const listEl = document.getElementById('wsMatchedList');
         const pagBar = document.getElementById('wsMatchedPagination');
@@ -724,18 +799,23 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         const prevBtn = document.getElementById('wsPrevPageBtn');
         const nextBtn = document.getElementById('wsNextPageBtn');
         if (!listEl) return;
-        const items = data.items || [];
-        const total = Number(data.total_matched || items.length);
+        const rawItems = data.items || [];
+        const { items, filtered } = filterMatchedItems(rawItems);
+        const total = Number(data.total_matched || rawItems.length);
         matchedPage = Number(data.page || 1);
         matchedTotalPages = Number(data.total_pages || Math.max(1, Math.ceil(total / MATCHED_PAGE_SIZE)));
 
         if (sumEl) {
-          sumEl.textContent = `${total} open tenders currently match your criteria. Click any tender to open its full qualification brief.`;
+          sumEl.textContent = filtered
+            ? `Showing ${items.length} filtered of ${rawItems.length} on this page (${total} total matched).`
+            : `${total} open tenders match your criteria. Select any tender to open its full qualification brief.`;
         }
         listEl.innerHTML = '';
         if (!items.length) {
-          listEl.innerHTML = '<p style="padding:20px 0;color:var(--ink-muted);font-size:var(--text-sm);">No tenders match your current filters. Try widening your markets, categories, or minimum budget in Match Preferences.</p>';
-          if (pagBar) pagBar.style.display = 'none';
+          listEl.innerHTML = filtered
+            ? '<p style="padding:20px 0;color:var(--ink-muted);font-size:var(--text-sm);">No matched tenders on this page fit those filters. Reset filters or check the next page.</p>'
+            : '<p style="padding:20px 0;color:var(--ink-muted);font-size:var(--text-sm);">No tenders match your criteria. Try widening your markets, categories, or minimum budget in Match Preferences.</p>';
+          if (pagBar && !filtered) pagBar.style.display = 'none';
           return;
         }
         items.forEach((t) => {
