@@ -19,9 +19,9 @@ OPSEC_FORBIDDEN_RE = re.compile(
 )
 
 VOICEOVER_OPENERS = [
-    "Stop scrolling if your agency builds software or cloud systems.",
+    "You should stop scrolling if your agency builds software or cloud systems.",
     "If your tech agency wants predictable public sector revenue, look at this.",
-    "Software and cloud teams, a new government contract just went live.",
+    "Hello software and cloud teams, a new government contract just went live.",
     "Public sector buyers are actively looking for a delivery partner on this one.",
     "If your engineering team has capacity this quarter, take a look at this tender.",
     "Here is a live public sector technology contract open for agency bids right now.",
