@@ -2,7 +2,7 @@ name: Social Media Agent (Every 4 Hours)
 
 on:
   schedule:
-    - cron: "0 */4 * * *"
+    - cron: "17 */4 * * *"
   workflow_dispatch:
 
 permissions:

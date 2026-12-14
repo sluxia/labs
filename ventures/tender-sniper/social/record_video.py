@@ -84,8 +84,9 @@ def record_screen_and_mux(
     from playwright.sync_api import sync_playwright
 
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
-    # 540x960 @ 2x DPR gives crisp mobile typography scaled cleanly to 1080x1920
-    vp_w, vp_h = 540, 960
+    # Match viewport & record_video_size 1:1 (exact 9:16 mobile ratio, DPR=1)
+    # so Playwright fills 100% of the frame with zero grey margins; ffmpeg upscales to 1080x1920.
+    vp_w, vp_h = 450, 800
 
     with tempfile.TemporaryDirectory(prefix="oit_social_vid_") as tmp_dir:
         tmp_path = Path(tmp_dir)
@@ -93,14 +94,14 @@ def record_screen_and_mux(
             browser = pw.chromium.launch(headless=True)
             context = browser.new_context(
                 viewport={"width": vp_w, "height": vp_h},
-                device_scale_factor=2,
+                device_scale_factor=1,
                 locale="en-GB",
                 user_agent=(
                     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
                     "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
                 ),
                 record_video_dir=str(tmp_path),
-                record_video_size={"width": VIDEO_WIDTH, "height": VIDEO_HEIGHT},
+                record_video_size={"width": vp_w, "height": vp_h},
             )
             page = context.new_page()
             page.goto(tender_url, wait_until="domcontentloaded", timeout=45000)
@@ -173,8 +174,7 @@ def record_screen_and_mux(
             "-i",
             str(voiceover_mp3),
             "-vf",
-            f"scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:force_original_aspect_ratio=decrease,"
-            f"pad={VIDEO_WIDTH}:{VIDEO_HEIGHT}:(ow-iw)/2:(oh-ih)/2",
+            f"scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:flags=lanczos",
             "-af",
             audio_filter,
             "-c:v",

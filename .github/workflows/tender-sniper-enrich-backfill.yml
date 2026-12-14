@@ -2,8 +2,8 @@ name: Tender Sniper Gradual Deep Enrichment Backfill
 
 on:
   schedule:
-    # Runs every 30 min while backlog exists; auto-disables itself the moment remaining == 0
-    - cron: "*/30 * * * *"
+    # Runs off-peak (:07 / :37) to avoid GitHub Actions :00/:30 cron drops; auto-disables when remaining == 0
+    - cron: "7,37 * * * *"
   workflow_dispatch:
     inputs:
       batch_size:
