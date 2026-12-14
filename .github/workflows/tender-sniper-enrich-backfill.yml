@@ -2,14 +2,18 @@ name: Tender Sniper Gradual Deep Enrichment Backfill
 
 on:
   schedule:
-    # Runs every 2 hours (12x/day x 25 tenders = up to 300/day, exits in 2s when backlog is 0)
-    - cron: "20 */2 * * *"
+    # Runs every 30 min while backlog exists; auto-disables itself the moment remaining == 0
+    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       batch_size:
         description: "Number of un-enriched tenders to process in this batch (1-50)"
         required: false
         default: "25"
+
+permissions:
+  contents: read
+  actions: write
 
 concurrency:
   group: "tender-sniper-enrich-backfill"
@@ -19,15 +23,33 @@ jobs:
   backfill-enrich:
     runs-on: ubuntu-latest
     steps:
+      - name: 1-second pre-flight check (skip checkout & auto-disable when remaining == 0)
+        id: preflight
+        env:
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RESP=$(curl -sS -H "Authorization: Bearer $INTERNAL_DIGEST_SECRET" "https://openittenders.com/api/internal/unenriched-tenders?limit=1")
+          REM=$(echo "$RESP" | python3 -c "import sys,json; print(int(json.load(sys.stdin).get('remaining_before', 0)))" 2>/dev/null || echo "0")
+          echo "remaining=$REM" >> "$GITHUB_OUTPUT"
+          echo "Un-enriched tenders remaining in D1: $REM"
+          if [ "$REM" -le 0 ]; then
+            echo "Backfill complete — disabling scheduled workflow so 0 runs are wasted."
+            gh workflow disable tender-sniper-enrich-backfill.yml --repo "${{ github.repository }}" || true
+          fi
+
       - name: Checkout repository
+        if: steps.preflight.outputs.remaining > 0
         uses: actions/checkout@v4
 
       - name: Setup Python 3.12
+        if: steps.preflight.outputs.remaining > 0
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Deep-enrich next batch of un-enriched D1 tenders (env-driven Gemini -> Groq)
+        if: steps.preflight.outputs.remaining > 0
         env:
           PYTHONPATH: ventures/tender-sniper
           INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
@@ -35,6 +57,12 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           BATCH="${{ github.event.inputs.batch_size || '25' }}"
-          python3 ventures/tender-sniper/sniper/backfill_enrich.py --limit "$BATCH" --pace 2.0
+          python3 ventures/tender-sniper/sniper/backfill_enrich.py --limit "$BATCH" --pace 2.0 | tee /tmp/backfill_out.json
+          AFTER=$(python3 -c "import json; print(int(json.load(open('/tmp/backfill_out.json')).get('estimated_remaining_after', 1)))" 2>/dev/null || echo "1")
+          if [ "$AFTER" -le 0 ]; then
+            echo "Final batch finished — auto-disabling workflow."
+            gh workflow disable tender-sniper-enrich-backfill.yml --repo "${{ github.repository }}" || true
+          fi
