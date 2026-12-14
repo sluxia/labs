@@ -20,8 +20,7 @@ database_name = "open-it-tenders-db"
 database_id = "aa332334-25d4-4764-9361-0c657abd4430"
 
 [triggers]
+# Single multiplexed cron slot (runs every 15m) drives all 4 workflows while freeing 2 account cron slots!
 crons = [
-  "7,37 * * * *",
-  "17 */2 * * *",
-  "0 6 * * *"
+  "*/15 * * * *"
 ]
