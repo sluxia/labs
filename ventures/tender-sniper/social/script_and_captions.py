@@ -6,6 +6,7 @@ import json
 import os
 import re
 import urllib.request
+from datetime import datetime, timezone
 from typing import Any
 
 # Forbidden internal/stack terms per Agents.md OpSec rule
@@ -16,6 +17,38 @@ OPSEC_FORBIDDEN_RE = re.compile(
     r"go/no-go|go-no-go)\b",
     re.IGNORECASE,
 )
+
+VOICEOVER_OPENERS = [
+    "Stop scrolling if your agency builds software or cloud systems.",
+    "If your tech agency wants predictable public sector revenue, look at this.",
+    "Software and cloud teams, a new government contract just went live.",
+    "Public sector buyers are actively looking for a delivery partner on this one.",
+    "If your engineering team has capacity this quarter, take a look at this tender.",
+    "Here is a live public sector technology contract open for agency bids right now.",
+    "Digital agencies chasing enterprise retainers, this public contract is worth a look.",
+    "Another funded government software tender just dropped today.",
+    "If you run a software studio or cloud consultancy, do not miss this brief.",
+    "A new public sector technology tender is open for proposals right now.",
+]
+
+VOICEOVER_CLOSERS = [
+    "For this and hundreds of other open tenders available right now, take action today and start your free three-day trial at Open I T Tenders dot com.",
+    "For this contract and hundreds of other open technology tenders, take action today and start your free three-day trial at Open I T Tenders dot com.",
+    "To access this full brief alongside hundreds of other open public sector tenders, take action today and start your free three-day trial at Open I T Tenders dot com.",
+    "For this opportunity and hundreds more open across English-speaking markets, take action today and start your free three-day trial at Open I T Tenders dot com.",
+]
+
+
+def select_social_variant(now: datetime | None = None) -> dict[str, Any]:
+    """Deterministically rotate opener, closer, and light/dark theme every 2 hours by weekday + hour."""
+    dt = now or datetime.now(timezone.utc)
+    slot = dt.weekday() * 12 + (dt.hour // 2)
+    return {
+        "slot": slot,
+        "opener": VOICEOVER_OPENERS[slot % len(VOICEOVER_OPENERS)],
+        "closer": VOICEOVER_CLOSERS[slot % len(VOICEOVER_CLOSERS)],
+        "theme": "light" if (slot % 2 == 0) else "dark",
+    }
 
 
 _ONES = [
@@ -134,24 +167,67 @@ def _iso_date_to_words(date_str: str) -> str:
     return f"{_MONTHS[mo]} {_ORDINALS.get(d, _int_to_words(d))}, {_year_to_words(y)}"
 
 
-def _clean_spoken_title(title: str) -> str:
-    """Strip underscores and noisy procurement reference codes from titles for spoken voiceover."""
+def _clean_spoken_title(title: str, buyer: str = "") -> str:
+    """Strip underscores, noisy procurement ref codes, and redundant trailing buyer name."""
     t = (title or "").replace("_", " ").strip()
     # Strip country-city prefix like "GB-Middlesbrough: " or "UK-London: "
     t = re.sub(r"^[A-Z]{2}-[A-Za-z\s]{2,28}:\s*", "", t)
     # Strip leading procurement ref codes like "CPT 26 25 - ", "CPT-26-25 ", "9F008-260063 - ", "TII517 - "
     t = re.sub(r"^(?:[A-Z]{1,6}[-/\s]?\d[\w/-]*|\d[\w/-]{3,})\s*(?:[-:/–—]\s*|\s+)", "", t)
+    # Strip redundant trailing " for <Buyer>" or " - <Buyer>" when buyer is already spoken in opener
+    if buyer and len(buyer.strip()) >= 4:
+        escaped_buyer = re.escape(buyer.strip())
+        t = re.sub(rf"\s+(?:for|by|at|with|-|–|—)\s+{escaped_buyer}\s*$", "", t, flags=re.IGNORECASE)
     # Collapse repeated whitespace/dashes
     t = re.sub(r"\s*[-–—]{2,}\s*", " ", t)
     t = re.sub(r"\s+", " ", t).strip(" -:;")
     return t or "Public Sector IT Opportunity"
 
 
+def _clean_spoken_summary(text: str, buyer: str = "", max_chars: int = 230) -> str:
+    """Return complete sentences only (zero mid-sentence '...' cutoffs) and avoid repeating buyer name."""
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    if not cleaned:
+        return ""
+    # Replace leading repeated buyer name with natural pronoun
+    if buyer and len(buyer.strip()) >= 4:
+        escaped_buyer = re.escape(buyer.strip())
+        cleaned = re.sub(rf"^{escaped_buyer}\s+is\b", "They are", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(rf"^{escaped_buyer}\s+are\b", "They are", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(rf"^{escaped_buyer}\s+has\b", "They have", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(rf"^{escaped_buyer}\s+wishes\b", "They want", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(rf"^{escaped_buyer}\s+seeks\b", "They are seeking", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(rf"^{escaped_buyer}\s+requires\b", "They require", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(rf"^The\s+{escaped_buyer}\s+is\b", "They are", cleaned, flags=re.IGNORECASE)
+
+    # Split into complete sentences (ending with ., !, or ?)
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if s.strip()]
+    complete = [s for s in sentences if s[-1] in ".!?"]
+    if not complete:
+        return ""
+
+    chosen: list[str] = []
+    total = 0
+    for sent in complete:
+        if len(sent) > max_chars and not chosen:
+            # First sentence alone is long; keep it whole if <= 300 chars rather than slicing mid-sentence
+            if len(sent) <= 300:
+                chosen.append(sent)
+            break
+        if total + len(sent) + (1 if chosen else 0) <= max_chars:
+            chosen.append(sent)
+            total += len(sent) + (1 if len(chosen) > 1 else 0)
+        else:
+            break
+    return " ".join(chosen)
+
+
 def normalize_voiceover_for_speech(text: str) -> str:
     """Deterministically convert underscores, currencies, ISO dates, and digits into natural spoken words."""
     s = (text or "").replace("_", " ")
     s = s.replace("openittenders.com", "Open I T Tenders dot com")
-    s = re.sub(r"\bOpen IT Tenders\b", "Open I T Tenders", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bOpen IT Tenders(?:\s+dot\s+com)?\b", "Open I T Tenders dot com", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bOpen I T Tenders(?!\s+dot\s+com)\b", "Open I T Tenders dot com", s, flags=re.IGNORECASE)
     s = s.replace(" — ", ", ").replace(" – ", ", ")
     s = s.replace(" / ", " or ")
     s = re.sub(r"\b24/7\b", "twenty-four seven", s)
@@ -273,6 +349,7 @@ def validate_social_copy(bundle: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "voiceover_script": normalize_voiceover_for_speech(script),
+        "theme": str(bundle.get("theme") or "dark"),
         "captions": {
             "linkedin": str(captions.get("linkedin") or "").strip(),
             "instagram": str(captions.get("instagram") or "").strip(),
@@ -282,13 +359,13 @@ def validate_social_copy(bundle: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _deterministic_fallback(tender: dict[str, Any]) -> dict[str, Any]:
+def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
     payload = tender.get("payload") or tender
     slug = tender.get("slug") or payload.get("slug") or ""
     url = f"https://openittenders.com/tender/{slug}/" if slug else "https://openittenders.com/"
     title = (tender.get("title") or payload.get("title") or "Public Sector IT Opportunity").strip()
-    spoken_title = _clean_spoken_title(title)
     buyer = (tender.get("buyer_name") or (payload.get("buyer") or {}).get("name") or "Public Buyer").strip()
+    spoken_title = _clean_spoken_title(title, buyer)
     region = (tender.get("region") or payload.get("region") or "Public Sector").strip()
     spoken_region = _REGION_SPOKEN.get(region.upper(), region)
     budget_str = _format_budget(tender)
@@ -296,16 +373,19 @@ def _deterministic_fallback(tender: dict[str, Any]) -> dict[str, Any]:
     deadline_str = _format_deadline(tender)
     spoken_deadline = _iso_date_to_words(deadline_str)
     summary = _clean_summary(payload.get("summary") or "", 180)
+    spoken_summary = _clean_spoken_summary(payload.get("summary") or "", buyer, max_chars=230)
 
+    variant = select_social_variant(now)
     budget_phrase = f"a {spoken_budget} contract" if spoken_budget else "a new public sector contract"
     deadline_phrase = f", with bids due {spoken_deadline}" if spoken_deadline else ""
-    voiceover = (
-        f"Stop scrolling if your agency builds software or cloud systems. "
-        f"{buyer} in {spoken_region} just opened {budget_phrase} for {spoken_title}{deadline_phrase}. "
-        f"{summary} "
-        f"Start your free three-day trial at Open I T Tenders to get matched public-sector briefs delivered daily."
-    )
-    voiceover = normalize_voiceover_for_speech(voiceover)
+    parts = [
+        variant["opener"],
+        f"{buyer} in {spoken_region} just opened {budget_phrase} for {spoken_title}{deadline_phrase}.",
+    ]
+    if spoken_summary:
+        parts.append(spoken_summary)
+    parts.append(variant["closer"])
+    voiceover = normalize_voiceover_for_speech(" ".join(parts))
 
     linkedin = (
         f"{budget_str} {region} Public-Sector IT Opportunity: {title}\n\n"
@@ -337,6 +417,7 @@ def _deterministic_fallback(tender: dict[str, Any]) -> dict[str, Any]:
     return validate_social_copy(
         {
             "voiceover_script": voiceover,
+            "theme": variant["theme"],
             "captions": {
                 "linkedin": linkedin,
                 "instagram": instagram,
@@ -415,9 +496,11 @@ def _call_llm_for_social(tender: dict[str, Any]) -> dict[str, Any] | None:
         return None
 
 
-def generate_social_copy(tender: dict[str, Any]) -> dict[str, Any]:
+def generate_social_copy(tender: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
     """Generate validated voiceover script + 4-platform captions (LLM with deterministic fallback)."""
+    variant = select_social_variant(now)
     llm_result = _call_llm_for_social(tender)
     if llm_result:
+        llm_result["theme"] = variant["theme"]
         return llm_result
-    return _deterministic_fallback(tender)
+    return _deterministic_fallback(tender, now=now)

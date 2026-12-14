@@ -21,6 +21,8 @@ Persistent project memory for all agents working in `sluxia/labs`. Append new da
 - **Flat Minimalistic UI — Zero Container-in-Container (2026-12-13):** Never nest bordered cards inside an outer bordered `.sheet` container on web pages or social banners. Place page headings directly on the flat canvas (`--bg`) and use clean single-layer cards or subtle hairline dividers (`border-top: 1px solid var(--border)`).
 - **Guidance Style (2026-12-13):** Be decisive and guide the founder with concrete, data-backed recommendations—complete with customer journeys, USPs, upsells, and verifiable revenue links (e.g., TrustMRR).
 
+- **Voiceover Brand Pronunciation (2026-12-14):** Always say **`Open I T Tenders dot com`** (with `dot com`) in every spoken social voiceover script, spell out all numbers/currencies/dates as English words, strip underscores and procurement ref codes from spoken titles, hold static 5s on the primary title, and pause on the yellow trial CTA button for the closing upsell.
+
 ---
 
 ## Corrections & Lessons Learned

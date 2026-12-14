@@ -260,6 +260,7 @@ def cmd_produce(args: argparse.Namespace) -> int:
     captions_path.write_text(json.dumps(copy_bundle["captions"], indent=2), encoding="utf-8")
 
     duration_sec = 0.0
+    theme = copy_bundle.get("theme", "dark")
     if not args.skip_media:
         duration_sec = synthesize_voiceover(copy_bundle["voiceover_script"], mp3_path, voice=args.voice)
         record_screen_and_mux(
@@ -267,6 +268,7 @@ def cmd_produce(args: argparse.Namespace) -> int:
             voiceover_mp3=mp3_path,
             output_mp4=mp4_path,
             duration_sec=duration_sec,
+            theme=theme,
         )
 
     bundle = {
@@ -274,6 +276,7 @@ def cmd_produce(args: argparse.Namespace) -> int:
         "uid": tender.get("uid"),
         "title": tender.get("title"),
         "tender_url": tender_url,
+        "theme": theme,
         "aspect_ratio": "9:16 (1080x1920)",
         "duration_sec": duration_sec,
         "voiceover_script": copy_bundle["voiceover_script"],
