@@ -39,24 +39,30 @@ MAX_GEMINI_CHARS = 90_000
 MAX_GROQ_CHARS = 16_000  # Fits comfortably inside Groq Free Plan 8K TPM cap
 
 ANALYSIS_SYSTEM_PROMPT = (
-    "You are an expert B2B public-sector IT bid analyst helping software, cloud, data, "
-    "cybersecurity, and AI agencies decide whether to bid and prepare a winning response.\n"
-    "Analyze the provided official tender notice and return ONLY a single valid JSON object "
-    "with these exact top-level keys:\n"
+    "You are a senior B2B public-sector IT bid director helping software, cloud, data, "
+    "cybersecurity, and AI agencies win government contracts.\n"
+    "Analyze the provided official tender notice (and any attached specification text) and return ONLY "
+    "a single valid JSON object with these exact top-level keys:\n"
     "{\n"
     '  "is_true_it_deliverable": true | false,\n'
     '  "veto_reason": "<short reason if false, else empty string>",\n'
-    '  "executive_summary": "<2-3 plain-English sentences on what the buyer actually wants delivered. No legalese, no em dashes, no exclamation marks.>",\n'
-    '  "deliverables": ["<3-5 concrete scope items or deliverables>"],\n'
+    '  "executive_summary": "<2-3 plain-English sentences on what the buyer actually wants built, migrated, or operated — zero procurement legalese, no em dashes, no exclamation marks.>",\n'
+    '  "deliverables": ["<3-5 concrete technical or operational deliverables>"],\n'
+    '  "tech_stack_signals": ["<specific platforms, cloud providers, languages, ERP/CRM/CMS products, APIs, or security/data standards mentioned (e.g. Azure, Open Banking, SAP Ariba, ISO 27001, GDPR)>"],\n'
+    '  "bid_strategy": {\n'
+    '    "ideal_agency_profile": "<1 sentence describing the agency size/specialty best positioned to win>",\n'
+    '    "pricing_and_scoring_angle": "<1-2 sentences on how to approach the Quality vs Price split and stand out>",\n'
+    '    "clarification_questions": ["<2-3 sharp, high-value Q&A questions an agency should submit to the buyer before the enquiry cutoff>"]\n'
+    '  },\n'
     '  "how_to_bid": {\n'
-    '    "portal_name": "<e.g. Sell2Wales, Find a Tender, eTenders, CanadaBuys, AusTender>",\n'
+    '    "portal_name": "<e.g. SAP Ariba, Sell2Wales, ProContract, Find a Tender, eTenders, CanadaBuys, AusTender>",\n'
     '    "submission_portal_url": "<exact URL from the notice where bids are submitted, or empty string>",\n'
-    '    "buyer_reference": "<exact tender/buyer reference code to paste into the portal, e.g. CAVC26111, or empty string>",\n'
+    '    "buyer_reference": "<exact tender/buyer reference code to paste into the portal, e.g. CAVC26111 or BIP1092009759, or empty string>",\n'
     '    "contact_name": "<procurement officer name if present, else empty string>",\n'
     '    "contact_email": "<procurement contact email if present, else empty string>",\n'
     '    "instructions": "<1 concise sentence on how to access documents and submit>"\n'
     '  },\n'
-    '  "documents": [{"title": "<document title>", "url": "<exact URL from the notice>"}],\n'
+    '  "documents": [{"title": "<actual tender document title>", "url": "<exact document URL from the notice>"}],\n'
     '  "award_criteria": [{"name": "<e.g. Technical, Cost, Social Value>", "type": "<Quality|Cost|Price|Other>", "weight_pct": 50}],\n'
     '  "key_dates": {\n'
     '    "enquiry_deadline": "<ISO or human date/time if stated, else empty string>",\n'
@@ -64,20 +70,50 @@ ANALYSIS_SYSTEM_PROMPT = (
     '    "award_date": "<estimated award date if stated, else empty string>",\n'
     '    "contract_start": "<start date if stated, else empty string>",\n'
     '    "contract_end": "<end date if stated, else empty string>",\n'
-    '    "contract_duration": "<e.g. 24 months + 12 month option, else empty string>"\n'
+    '    "contract_duration": "<e.g. 3 years initial + 2 year extension, else empty string>"\n'
     '  },\n'
     '  "mandatory_requirements": ["<concrete certifications, clearances, turnover floors, insurance, or residency rules explicitly stated>"],\n'
     '  "incumbent_signals": "<note if this looks like a renewal, incumbent replacement, or existing vendor license (e.g. ServiceNow, Darktrace, SAP), else empty string>",\n'
-    '  "red_flags": ["<practical bid cautions: tight timeline, missing docs, generic portal link, incumbent bias, high turnover bar, etc.>"],\n'
+    '  "red_flags": ["<real commercial or bid risks ONLY: tight timeline, incumbent bias, high turnover bar, complex integration, short runway. NEVER mention scraping, HTML, APIs, or data harvesting.>"],\n'
     '  "extracted_facts": [\n'
-    '    {"group": "<Commercial|Technical|Compliance|Eligibility|Submission>", "label": "<short fact label>", "value": "<concise factual value>"}\n'
+    '    {"group": "<Commercial|Technical|Compliance|Eligibility|Submission>", "label": "<short net-new fact label>", "value": "<concise factual value>"}\n'
     '  ]\n'
     "}\n"
-    "STRICT RULES:\n"
-    "1. NEVER invent URLs, emails, reference codes, dates, budgets, or weightings. Only use facts present in the source notice.\n"
-    "2. Set is_true_it_deliverable=false if the core deliverable is physical machinery, 3D printers, lab/medical equipment, construction, cleaning, or non-IT goods that merely happen to include minor embedded software.\n"
-    "3. Preserve every direct tender document link provided in the harvested context.\n"
-    "4. Keep all copy crisp, factual, and in plain English — zero marketing fluff, zero em dashes, zero exclamation marks."
+    "NON-NEGOTIABLE RULES:\n"
+    "1. ZERO REPETITION: NEVER include Buyer, Location, Country, Estimated Budget, Published Date, Submission Deadline, or Notice Portal URL inside extracted_facts — those are ALREADY displayed at the top of the page. Every item in extracted_facts MUST be net-new intelligence (e.g. Contract Term & Extensions, SME Suitability, Portal Event ID, Lot Structure, Procurement Procedure, Hosting Model, Volume/Scale, Turnover/Insurance Floor, Security Clearance).\n"
+    "2. ZERO INTERNAL/SCRAPER JARGON: NEVER mention 'harvested HTML', 'session page', 'scraper', 'API', 'JSON', or 'footer link' in any field. Write strictly as a human bid analyst briefing an agency director.\n"
+    "3. NEVER invent URLs, emails, reference codes, dates, budgets, or weightings. Only include real tender documents in documents[] (never site footer/help/API links).\n"
+    "4. Set is_true_it_deliverable=false if the core deliverable is physical machinery, 3D printers, lab/medical equipment, construction, cleaning, or non-IT goods.\n"
+    "5. Keep all copy crisp, factual, and in plain English — zero marketing fluff, zero em dashes, zero exclamation marks."
+)
+
+BANNED_FACT_LABELS = frozenset({
+    "buyer",
+    "contracting authority",
+    "location",
+    "country",
+    "estimated budget",
+    "budget",
+    "published date",
+    "submission deadline",
+    "deadline",
+    "notice portal url",
+    "portal url",
+    "source url",
+    "notice url",
+})
+
+JUNK_DOC_PATTERNS = (
+    "/developer/",
+    "/documentation",
+    "/cookies",
+    "/privacy",
+    "/accessibility",
+    "/terms",
+    "/help",
+    "/contact",
+    "open-government-licence",
+    "nationalarchives.gov.uk",
 )
 
 HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -211,13 +247,20 @@ def _parse_uk_fts_ocds(ocds: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _is_valid_tender_doc_url(url: str) -> bool:
+    low = (url or "").strip().lower()
+    if not low.startswith(("http://", "https://")):
+        return False
+    return not any(p in low for p in JUNK_DOC_PATTERNS)
+
+
 def fetch_full_notice_context(tender: dict[str, Any], timeout: int = 20) -> dict[str, Any]:
-    """Fetches full official notice details (OCDS JSON for UK FTS, or full HTML text + links)."""
+    """Fetches full official notice details via structured OCDS APIs (UK FTS, UK CF) or clean HTML."""
     portal_url = str(tender.get("portal_url") or "").strip()
     if not portal_url:
         return {"harvest_mode": "snippet_only", "raw_text": str(tender.get("summary") or "")}
 
-    # Fast, clean structured path for UK Find a Tender Service
+    # 1. Structured OCDS JSON for UK Find a Tender Service
     fts_match = re.match(r"^https?://www\.find-tender\.service\.gov\.uk/Notice/([A-Za-z0-9-]+)", portal_url, re.I)
     if fts_match:
         ocds_url = f"https://www.find-tender.service.gov.uk/Notice/{fts_match.group(1)}/OCDS/ReleasePackage"
@@ -226,17 +269,49 @@ def fetch_full_notice_context(tender: dict[str, Any], timeout: int = 20) -> dict
             if isinstance(parsed, dict):
                 return _parse_uk_fts_ocds(parsed)
         except Exception:
-            pass  # Fall through to HTML harvest
+            pass
 
-    # Generic full-page HTML harvester for Contracts Finder, eTenders, TED, CanadaBuys, AusTender
+    # 2. Structured OCDS JSON for UK Contracts Finder (avoids signed-out HTML session redirects!)
+    cf_match = re.match(r"^https?://www\.contractsfinder\.service\.gov\.uk/Notice/([^/?#]+)", portal_url, re.I)
+    if cf_match:
+        notice_id = urllib.parse.unquote(cf_match.group(1)).strip()
+        ext_id = str(tender.get("external_id") or "").strip()
+        search_url = f"https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search?keyword={urllib.parse.quote(notice_id)}&size=5"
+        try:
+            parsed = get_json(search_url, timeout=timeout)
+            releases = parsed.get("releases") or [] if isinstance(parsed, dict) else []
+            chosen = None
+            for rel in releases:
+                if not isinstance(rel, dict):
+                    continue
+                if ext_id and rel.get("ocid") == ext_id:
+                    chosen = rel
+                    break
+                if (rel.get("tender") or {}).get("id") == notice_id:
+                    chosen = rel
+                    break
+            if not chosen and releases:
+                chosen = releases[0]
+            if chosen:
+                out = _parse_uk_fts_ocds({"releases": [chosen]})
+                out["harvest_mode"] = "uk_cf_ocds"
+                if not out.get("buyer_reference"):
+                    out["buyer_reference"] = notice_id
+                return out
+        except Exception:
+            pass
+
+    # 3. Generic full-page HTML harvester for eTenders, TED, CanadaBuys, AusTender
     try:
         html_body = get_text(portal_url, timeout=timeout)
         docs: list[dict[str, str]] = []
         seen: set[str] = set()
         for href, label_html in A_HREF_RE.findall(html_body):
+            if not _is_valid_tender_doc_url(href):
+                continue
             low = href.lower()
             label = _strip_html(label_html)[:120]
-            if any(k in low for k in (".pdf", ".docx", ".doc", ".xlsx", ".zip", "download", "document", "attachment", "file")):
+            if any(k in low for k in (".pdf", ".docx", ".doc", ".xlsx", ".zip", "download", "attachment", "filedownload")):
                 if href not in seen:
                     seen.add(href)
                     docs.append({"title": label or "Tender Document", "url": href})
@@ -324,14 +399,14 @@ def _normalize_analysis(raw: dict[str, Any], harvested: dict[str, Any], provider
     how = raw.get("how_to_bid") if isinstance(raw.get("how_to_bid"), dict) else {}
     dates = raw.get("key_dates") if isinstance(raw.get("key_dates"), dict) else {}
 
-    # Preserve deterministically harvested documents if LLM omitted any
+    # Preserve deterministically harvested documents if LLM omitted any (filtering out junk footer links)
     docs_out: list[dict[str, str]] = []
     seen_doc_urls: set[str] = set()
     for d in list(raw.get("documents") or []) + list(harvested.get("documents") or []):
         if not isinstance(d, dict):
             continue
         u = str(d.get("url") or "").strip()
-        if not u or not u.startswith(("http://", "https://")) or u in seen_doc_urls:
+        if not _is_valid_tender_doc_url(u) or u in seen_doc_urls:
             continue
         seen_doc_urls.add(u)
         docs_out.append({"title": str(d.get("title") or "Tender Document").strip()[:140], "url": u})
@@ -348,20 +423,45 @@ def _normalize_analysis(raw: dict[str, Any], harvested: dict[str, Any], provider
 
     h_dates = harvested.get("key_dates") if isinstance(harvested.get("key_dates"), dict) else {}
 
+    # Deterministically strip any repeated header facts even if the model included them
     facts_out: list[dict[str, str]] = []
+    seen_fact_labels: set[str] = set()
     for f in raw.get("extracted_facts") or []:
-        if isinstance(f, dict) and f.get("label") and f.get("value"):
-            facts_out.append({
-                "group": str(f.get("group") or "General").strip()[:40],
-                "label": str(f.get("label")).strip()[:80],
-                "value": str(f.get("value")).strip()[:260],
-            })
+        if not (isinstance(f, dict) and f.get("label") and f.get("value")):
+            continue
+        lbl = str(f.get("label")).strip()[:80]
+        if lbl.lower() in BANNED_FACT_LABELS or lbl.lower() in seen_fact_labels:
+            continue
+        seen_fact_labels.add(lbl.lower())
+        facts_out.append({
+            "group": str(f.get("group") or "General").strip()[:40],
+            "label": lbl,
+            "value": str(f.get("value")).strip()[:260],
+        })
+
+    # Filter out any accidental scraper/internal jargon from red_flags
+    clean_flags = [
+        str(x).strip()
+        for x in (raw.get("red_flags") or [])
+        if str(x).strip()
+        and not re.search(r"\b(?:harvested\s+html|signed-out\s+session|footer\s+link|scraper|scrape)\b", str(x), re.I)
+    ][:8]
+
+    strat = raw.get("bid_strategy") if isinstance(raw.get("bid_strategy"), dict) else {}
 
     return {
         "is_true_it_deliverable": bool(raw.get("is_true_it_deliverable", True)),
         "veto_reason": str(raw.get("veto_reason") or "").strip(),
         "executive_summary": str(raw.get("executive_summary") or "").strip(),
         "deliverables": [str(x).strip() for x in (raw.get("deliverables") or []) if str(x).strip()][:8],
+        "tech_stack_signals": [str(x).strip() for x in (raw.get("tech_stack_signals") or []) if str(x).strip()][:12],
+        "bid_strategy": {
+            "ideal_agency_profile": str(strat.get("ideal_agency_profile") or "").strip(),
+            "pricing_and_scoring_angle": str(strat.get("pricing_and_scoring_angle") or "").strip(),
+            "clarification_questions": [
+                str(q).strip() for q in (strat.get("clarification_questions") or []) if str(q).strip()
+            ][:4],
+        },
         "how_to_bid": {
             "portal_name": str(how.get("portal_name") or "").strip(),
             "submission_portal_url": sub_url,
@@ -382,7 +482,7 @@ def _normalize_analysis(raw: dict[str, Any], harvested: dict[str, Any], provider
         },
         "mandatory_requirements": [str(x).strip() for x in (raw.get("mandatory_requirements") or []) if str(x).strip()][:10],
         "incumbent_signals": str(raw.get("incumbent_signals") or "").strip(),
-        "red_flags": [str(x).strip() for x in (raw.get("red_flags") or []) if str(x).strip()][:8],
+        "red_flags": clean_flags,
         "extracted_facts": facts_out[:20],
         "_meta": {
             "provider": provider,
@@ -493,7 +593,7 @@ def enrich_tenders_file(
         if not uid:
             continue
         chash = hashlib.sha256(
-            f"{t.get('title','')}|{t.get('summary','')}|{t.get('deadline_at','')}|{t.get('portal_url','')}".encode("utf-8")
+            f"v2|{t.get('title','')}|{t.get('summary','')}|{t.get('deadline_at','')}|{t.get('portal_url','')}".encode("utf-8")
         ).hexdigest()[:16]
 
         row = conn.execute(
