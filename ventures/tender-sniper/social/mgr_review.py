@@ -274,11 +274,11 @@ def main() -> int:
             reply_text = (
                 f"✅ *APPROVED ({verdict['score']}/5)* by `@mgr-reviewer` — *{task_id}*\n"
                 f"• *Notes:* {verdict['notes']}\n"
-                f"• *Next:* Forwarded clean MP4 + caption to `#agent-social`."
+                f"• *Next:* Forwarded clean MP4 + caption to `#social-ready`."
             )
             _post_slack("SLACK_CH_REVIEWS", reply_text, username="mgr-reviewer", thread_ts=thread_ts)
 
-            # Pure automation-ready handoff in #agent-social: ONLY raw unified caption + MP4 (zero wrapper text)
+            # Pure automation-ready handoff in #social-ready: ONLY raw unified caption + MP4 (zero wrapper text)
             uploaded = _upload_file_to_slack("SLACK_CH_SOCIAL", mp4_path, f"{slug}.mp4", caption)
             if not uploaded:
                 _post_slack("SLACK_CH_SOCIAL", caption, username="mgr-reviewer")
@@ -300,7 +300,7 @@ def main() -> int:
             reject_text = (
                 f"❌ *REJECTED ({verdict['score']}/5)* by `@mgr-reviewer` — *{task_id}*\n"
                 f"• *Reason:* {verdict['notes']}\n"
-                f"• *Next:* Held back from `#agent-social` and logged to `#agent-ops`."
+                f"• *Next:* Held back from `#social-ready` and logged to `#agent-ops`."
             )
             _post_slack("SLACK_CH_REVIEWS", reject_text, username="mgr-reviewer", thread_ts=thread_ts)
             _post_slack("SLACK_CH_OPS", f"⚠️ Social reel `{slug}` rejected after rework: {verdict['notes']}", username="mgr-reviewer")

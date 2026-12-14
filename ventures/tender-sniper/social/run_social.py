@@ -167,20 +167,30 @@ def _upload_file_to_slack(channel_env: str, file_path: Path, title: str, initial
                         return str(ch_shares[0]["ts"])
             except Exception:
                 pass
-            # Fallback: fetch the newest bot message ts in the channel
-            try:
-                hist_req = urllib.request.Request(
-                    f"https://slack.com/api/conversations.history?channel={channel}&limit=3",
-                    headers={"Authorization": f"Bearer {token}"},
-                    method="GET",
-                )
-                with urllib.request.urlopen(hist_req, timeout=10) as hresp:
-                    hdata = json.loads(hresp.read().decode("utf-8"))
-                msgs = hdata.get("messages") or []
-                if msgs and msgs[0].get("ts"):
-                    return str(msgs[0]["ts"])
-            except Exception:
-                pass
+            # Fallback: wait briefly for Slack async file indexing and match exact file_id
+            import time
+
+            target_file_id = str(info.get("file_id") or "")
+            for _attempt in range(4):
+                time.sleep(1.5)
+                try:
+                    hist_req = urllib.request.Request(
+                        f"https://slack.com/api/conversations.history?channel={channel}&limit=8",
+                        headers={"Authorization": f"Bearer {token}"},
+                        method="GET",
+                    )
+                    with urllib.request.urlopen(hist_req, timeout=10) as hresp:
+                        hdata = json.loads(hresp.read().decode("utf-8"))
+                    for msg in hdata.get("messages") or []:
+                        msg_files = msg.get("files") or []
+                        if target_file_id and any(str(f.get("id") or "") == target_file_id for f in msg_files):
+                            if msg.get("ts"):
+                                return str(msg["ts"])
+                        if initial_comment and initial_comment[:40] in str(msg.get("text") or ""):
+                            if msg.get("ts"):
+                                return str(msg["ts"])
+                except Exception:
+                    pass
             return "ok"
     except Exception as exc:
         print(f"[slack] file upload exception: {exc}", file=sys.stderr)
