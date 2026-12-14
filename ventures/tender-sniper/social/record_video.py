@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 DEFAULT_VOICE = "en-US-AvaMultilingualNeural"
@@ -149,6 +150,7 @@ def record_screen_and_mux(
                 record_video_size={"width": vp_w, "height": vp_h},
             )
             context.add_init_script(f"try {{ localStorage.setItem('ts-theme', '{chosen_theme}'); }} catch (e) {{}}")
+            rec_started_at = time.monotonic()
             page = context.new_page()
             page.goto(tender_url, wait_until="domcontentloaded", timeout=45000)
             try:
@@ -156,6 +158,9 @@ def record_screen_and_mux(
             except Exception:
                 pass
             page.evaluate(f"document.documentElement.setAttribute('data-theme', '{chosen_theme}')")
+            page.wait_for_timeout(350)
+            # Trim all initial about:blank / loading frames so frame 0.00s is ALWAYS the rendered tender hero
+            load_offset_sec = round(max(0.0, time.monotonic() - rec_started_at), 3)
 
             # Guard against Cloudflare Pages SPA fallback serving the homepage instead of the tender
             h1_text = (page.evaluate("() => (document.querySelector('main h1')?.innerText || '').trim()") or "")
@@ -308,6 +313,8 @@ def record_screen_and_mux(
         cmd = [
             "ffmpeg",
             "-y",
+            "-ss",
+            f"{load_offset_sec:.3f}",
             "-i",
             str(raw_webm),
             "-i",
