@@ -210,6 +210,13 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           </div>
         </div>
         <div id="wsMatchedList" style="border-top: 1px solid var(--border);"></div>
+        <nav id="wsMatchedPagination" class="pagination-bar" aria-label="Matched feed pagination" style="display: none; margin-top: 16px;">
+          <span id="wsPageSummary" class="pagination-summary" aria-live="polite"></span>
+          <div class="pagination-controls">
+            <button id="wsPrevPageBtn" class="pagination-btn" type="button" aria-label="Previous page">&larr; Previous</button>
+            <button id="wsNextPageBtn" class="pagination-btn" type="button" aria-label="Next page">Next &rarr;</button>
+          </div>
+        </nav>
       </div>
 
       <!-- TAB 1: MATCH PREFERENCES -->
@@ -648,25 +655,47 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         } catch {}
       }
 
+      const MATCHED_PAGE_SIZE = 20;
+      let matchedPage = 1;
+      let matchedTotalPages = 1;
+
+      function clearMatchedPageCaches() {
+        try {
+          localStorage.removeItem('oit_ws_matched_v1');
+          Object.keys(localStorage).forEach((k) => {
+            if (k.startsWith('oit_ws_matched_p')) localStorage.removeItem(k);
+          });
+        } catch {}
+      }
+
       function bumpProfileRev() {
         try {
           localStorage.setItem('oit_profile_rev', String(Date.now()));
           localStorage.removeItem('oit_ws_me_v1');
-          localStorage.removeItem('oit_ws_matched_v1');
+          clearMatchedPageCaches();
         } catch {}
       }
 
       function renderMatchedFeed(data) {
         const sumEl = document.getElementById('wsMatchedSummary');
         const listEl = document.getElementById('wsMatchedList');
+        const pagBar = document.getElementById('wsMatchedPagination');
+        const pageSum = document.getElementById('wsPageSummary');
+        const prevBtn = document.getElementById('wsPrevPageBtn');
+        const nextBtn = document.getElementById('wsNextPageBtn');
         if (!listEl) return;
         const items = data.items || [];
+        const total = Number(data.total_matched || items.length);
+        matchedPage = Number(data.page || 1);
+        matchedTotalPages = Number(data.total_pages || Math.max(1, Math.ceil(total / MATCHED_PAGE_SIZE)));
+
         if (sumEl) {
-          sumEl.textContent = `${data.total_matched || items.length} open tenders currently match your criteria. Click any tender to open its full qualification brief.`;
+          sumEl.textContent = `${total} open tenders currently match your criteria. Click any tender to open its full qualification brief.`;
         }
         listEl.innerHTML = '';
         if (!items.length) {
           listEl.innerHTML = '<p style="padding:20px 0;color:var(--ink-muted);font-size:var(--text-sm);">No tenders match your current filters. Try widening your markets, categories, or minimum budget in Match Preferences.</p>';
+          if (pagBar) pagBar.style.display = 'none';
           return;
         }
         items.forEach((t) => {
@@ -695,23 +724,37 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           `;
           listEl.appendChild(row);
         });
+
+        if (pagBar) {
+          if (matchedTotalPages > 1) {
+            const startIdx = (matchedPage - 1) * MATCHED_PAGE_SIZE + 1;
+            const endIdx = Math.min(total, startIdx + items.length - 1);
+            if (pageSum) pageSum.textContent = `Showing ${startIdx}–${endIdx} of ${total} · Page ${matchedPage} of ${matchedTotalPages}`;
+            if (prevBtn) prevBtn.disabled = matchedPage <= 1;
+            if (nextBtn) nextBtn.disabled = matchedPage >= matchedTotalPages;
+            pagBar.style.display = '';
+          } else {
+            pagBar.style.display = 'none';
+          }
+        }
       }
 
-      async function loadMatchedFeed(force = false) {
-        const cached = readCache('oit_ws_matched_v1', CACHE_TTL_MS);
+      async function loadMatchedFeed(force = false, page = 1) {
+        const cacheKey = page === 1 ? 'oit_ws_matched_v1' : `oit_ws_matched_p${page}`;
+        const cached = readCache(cacheKey, CACHE_TTL_MS);
         if (cached?.data && !force) {
           renderMatchedFeed(cached.data);
           if (cached.fresh) return;
         }
         const sumEl = document.getElementById('wsMatchedSummary');
         try {
-          const res = await fetch(`${API_BASE}/api/matched-tenders?limit=25`, { credentials: 'include' });
+          const res = await fetch(`${API_BASE}/api/matched-tenders?limit=${MATCHED_PAGE_SIZE}&page=${page}`, { credentials: 'include' });
           const data = await res.json();
           if (!res.ok || !data?.ok) {
             if (!cached?.data && sumEl) sumEl.textContent = 'Could not load matched tenders right now.';
             return;
           }
-          writeCache('oit_ws_matched_v1', data);
+          writeCache(cacheKey, data);
           renderMatchedFeed(data);
         } catch {
           if (!cached?.data && sumEl) sumEl.textContent = 'Could not load matched tenders right now.';
@@ -768,9 +811,24 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       document.getElementById('wsRefreshFeedBtn')?.addEventListener('click', () => {
         const btn = document.getElementById('wsRefreshFeedBtn');
         if (btn) btn.textContent = 'Refreshing...';
-        loadMatchedFeed(true).finally(() => {
+        clearMatchedPageCaches();
+        loadMatchedFeed(true, 1).finally(() => {
           if (btn) btn.textContent = 'Refresh feed';
         });
+      });
+
+      document.getElementById('wsPrevPageBtn')?.addEventListener('click', () => {
+        if (matchedPage > 1) {
+          loadMatchedFeed(false, matchedPage - 1);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+
+      document.getElementById('wsNextPageBtn')?.addEventListener('click', () => {
+        if (matchedPage < matchedTotalPages) {
+          loadMatchedFeed(false, matchedPage + 1);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       });
 
       document.getElementById('wsSavePrefsBtn')?.addEventListener('click', async () => {
