@@ -31,12 +31,61 @@ async def _synthesize_edge_tts(
     voice: str,
     rate: str = DEFAULT_VOICE_RATE,
     pitch: str = DEFAULT_VOICE_PITCH,
-) -> None:
+) -> list[dict[str, float | str]]:
+    """Synthesize MP3 via edge-tts and capture exact SentenceBoundary timestamps (seconds)."""
     import edge_tts
 
     spoken = _polish_script_for_tts(script_text)
-    communicate = edge_tts.Communicate(spoken, voice, rate=rate, pitch=pitch)
-    await communicate.save(str(mp3_path))
+    communicate = edge_tts.Communicate(spoken, voice, rate=rate, pitch=pitch, boundary="SentenceBoundary")
+    boundaries: list[dict[str, float | str]] = []
+    with mp3_path.open("wb") as out_f:
+        async for chunk in communicate.stream():
+            ctype = chunk.get("type")
+            if ctype == "audio":
+                out_f.write(chunk["data"])
+            elif ctype == "SentenceBoundary":
+                boundaries.append(
+                    {
+                        "offset_sec": float(chunk.get("offset", 0)) / 10_000_000.0,
+                        "duration_sec": float(chunk.get("duration", 0)) / 10_000_000.0,
+                        "text": str(chunk.get("text") or ""),
+                    }
+                )
+    return boundaries
+
+
+def _find_cta_start_sec(boundaries: list[dict[str, float | str]], duration_sec: float) -> float:
+    """Return exact start second of the closing upsell sentence, or a safe fallback."""
+    for item in reversed(boundaries):
+        txt = str(item.get("text") or "").lower()
+        if "three-day trial" in txt or "open i t tenders" in txt or "hundreds" in txt:
+            offset = float(item.get("offset_sec", 0.0))
+            if offset > HERO_HOLD_SECONDS + 2.0:
+                return offset
+    if len(boundaries) >= 2:
+        last_offset = float(boundaries[-1].get("offset_sec", 0.0))
+        if last_offset > HERO_HOLD_SECONDS + 2.0:
+            return last_offset
+    return max(duration_sec - CTA_HOLD_SECONDS, HERO_HOLD_SECONDS + 4.0)
+
+
+def synthesize_voiceover_with_timings(
+    script_text: str,
+    mp3_path: Path,
+    voice: str = DEFAULT_VOICE,
+) -> tuple[float, float]:
+    """Generate MP3 via edge-tts and return (duration_sec, cta_start_sec)."""
+    mp3_path.parent.mkdir(parents=True, exist_ok=True)
+    boundaries = asyncio.run(_synthesize_edge_tts(script_text, mp3_path, voice))
+    duration = measure_audio_duration(mp3_path, fallback_words=len(script_text.split()))
+    cta_start = _find_cta_start_sec(boundaries, duration)
+    return duration, cta_start
+
+
+def synthesize_voiceover(script_text: str, mp3_path: Path, voice: str = DEFAULT_VOICE) -> float:
+    """Generate MP3 voiceover via edge-tts and return its duration in seconds."""
+    duration, _ = synthesize_voiceover_with_timings(script_text, mp3_path, voice=voice)
+    return duration
 
 
 def measure_audio_duration(audio_path: Path, fallback_words: int = 75) -> float:
@@ -65,13 +114,6 @@ def measure_audio_duration(audio_path: Path, fallback_words: int = 75) -> float:
     return max(18.0, round(fallback_words / 2.4, 1))
 
 
-def synthesize_voiceover(script_text: str, mp3_path: Path, voice: str = DEFAULT_VOICE) -> float:
-    """Generate MP3 voiceover via edge-tts and return its duration in seconds."""
-    mp3_path.parent.mkdir(parents=True, exist_ok=True)
-    asyncio.run(_synthesize_edge_tts(script_text, mp3_path, voice))
-    return measure_audio_duration(mp3_path, fallback_words=len(script_text.split()))
-
-
 def record_screen_and_mux(
     *,
     tender_url: str,
@@ -79,6 +121,7 @@ def record_screen_and_mux(
     output_mp4: Path,
     duration_sec: float,
     theme: str = "dark",
+    cta_start_sec: float | None = None,
 ) -> Path:
     """Record a 9:16 (1080x1920) smooth-scroll walkthrough of tender_url and mux audio."""
     from playwright.sync_api import sync_playwright
@@ -123,32 +166,20 @@ def record_screen_and_mux(
                     f"Target URL {tender_url} rendered homepage fallback instead of tender brief (h1={h1_text!r})"
                 )
 
-            # Inject vector CSS spotlight & gentle zoom styles (stays razor-sharp unlike ffmpeg zoompan)
+            # Subtle non-layout-shifting glow strictly on the yellow trial CTA button
             page.add_style_tag(
                 content="""
-                .oit-reel-focus {
-                    position: relative;
-                    z-index: 20;
-                    border-radius: 10px;
-                    padding: 8px 10px !important;
-                    margin-left: -10px !important;
-                    margin-right: -10px !important;
-                    box-shadow: 0 0 0 2px rgba(245, 184, 46, 0.92), 0 12px 32px rgba(0, 0, 0, 0.28);
-                    transform: scale(1.028);
-                    transform-origin: center center;
-                    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
-                }
-                .oit-reel-cta-focus {
-                    position: relative;
-                    z-index: 25;
-                    box-shadow: 0 0 0 4px rgba(245, 184, 46, 0.45), 0 0 28px rgba(245, 184, 46, 0.72) !important;
-                    transform: scale(1.06);
-                    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
+                .oit-reel-cta-glow {
+                    box-shadow: 0 0 0 3px rgba(245, 184, 46, 0.35), 0 0 22px rgba(245, 184, 46, 0.55) !important;
+                    transition: box-shadow 0.5s ease;
                 }
                 """
             )
 
             def _smooth_scroll(start_y: int, end_y: int, seconds: float) -> None:
+                if seconds <= 0.1 or start_y == end_y:
+                    page.evaluate(f"window.scrollTo(0, {end_y})")
+                    return
                 fps = 24
                 frames = max(int(seconds * fps), 24)
                 frame_ms = int((seconds * 1000) / frames)
@@ -159,63 +190,42 @@ def record_screen_and_mux(
                     page.evaluate(f"window.scrollTo(0, {y})")
                     page.wait_for_timeout(frame_ms)
 
-            # Beat 1 (0–5s): Hold static on primary title / hero; spotlight title then key facts
+            # Beat 1 (0–5s): Hold completely static & unboxed on the primary title / hero
             page.evaluate("window.scrollTo(0, 0)")
-            page.evaluate("document.querySelector('article.sheet h1')?.classList.add('oit-reel-focus')")
-            page.wait_for_timeout(int((HERO_HOLD_SECONDS * 0.55) * 1000))
-            page.evaluate(
-                """() => {
-                    document.querySelector('article.sheet h1')?.classList.remove('oit-reel-focus');
-                    document.querySelector('article.sheet dl')?.classList.add('oit-reel-focus');
-                }"""
+            page.wait_for_timeout(int(HERO_HOLD_SECONDS * 1000))
+
+            # Locate the yellow trial CTA button (a.btn-primary[href*="#access"])
+            cta_y = int(
+                page.evaluate(
+                    """() => {
+                        const maxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 0);
+                        const cta = document.querySelector('a.btn-primary[href*="#access"]')
+                            || document.querySelector('a.btn-primary');
+                        if (!cta) return Math.min(480, maxScroll);
+                        const absTop = cta.getBoundingClientRect().top + window.scrollY;
+                        // Position the yellow button comfortably in the lower-middle third
+                        return Math.min(Math.max(0, Math.round(absTop - window.innerHeight * 0.60)), maxScroll);
+                    }"""
+                )
             )
-            page.wait_for_timeout(int((HERO_HOLD_SECONDS * 0.45) * 1000))
 
-            # Locate Beat 2 (Public overview) and Beat 3 (Yellow trial CTA button)
-            targets = page.evaluate(
-                """() => {
-                    const maxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 0);
-                    const h2s = Array.from(document.querySelectorAll('article.sheet h2'));
-                    const overviewH2 = h2s.find(el => (el.innerText || '').toLowerCase().includes('overview')) || h2s[0];
-                    const overviewP = overviewH2 ? overviewH2.nextElementSibling : null;
-                    if (overviewP) overviewP.setAttribute('data-oit-overview', '1');
-                    const overviewY = overviewH2
-                        ? Math.min(Math.max(0, Math.round(overviewH2.getBoundingClientRect().top + window.scrollY - 120)), maxScroll)
-                        : Math.min(320, maxScroll);
-
-                    const cta = document.querySelector('a.btn-primary[href*="#access"]')
-                        || document.querySelector('a.btn-primary');
-                    const ctaY = cta
-                        ? Math.min(Math.max(0, Math.round(cta.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.60)), maxScroll)
-                        : Math.min(overviewY + 320, maxScroll);
-                    return { overviewY, ctaY };
-                }"""
+            # Beat 2: Smooth continuous scroll arriving at the yellow CTA button right when the upsell starts
+            upsell_start = cta_start_sec if (cta_start_sec and cta_start_sec > HERO_HOLD_SECONDS + 2.0) else max(
+                duration_sec - CTA_HOLD_SECONDS, HERO_HOLD_SECONDS + 4.0
             )
-            overview_y = int(targets.get("overviewY", 0))
-            cta_y = int(targets.get("ctaY", overview_y))
+            scroll_sec = max(upsell_start - HERO_HOLD_SECONDS, 3.5)
+            _smooth_scroll(0, cta_y, scroll_sec)
 
-            # Beat 2 (Middle): Scroll to Public Overview & spotlight the scope paragraph while Ava reads it
-            middle_budget = max(duration_sec - HERO_HOLD_SECONDS - CTA_HOLD_SECONDS, 8.0)
-            scroll1_sec = min(3.0, middle_budget * 0.25)
-            scroll2_sec = min(3.5, middle_budget * 0.25)
-            overview_hold_sec = max(middle_budget - scroll1_sec - scroll2_sec, 3.0)
-
-            page.evaluate("document.querySelector('article.sheet dl')?.classList.remove('oit-reel-focus')")
-            _smooth_scroll(0, overview_y, scroll1_sec)
-            page.evaluate("document.querySelector('[data-oit-overview=\"1\"]')?.classList.add('oit-reel-focus')")
-            page.wait_for_timeout(int(overview_hold_sec * 1000))
-            page.evaluate("document.querySelector('[data-oit-overview=\"1\"]')?.classList.remove('oit-reel-focus')")
-
-            # Beat 3 (Closing ~6s): Scroll to the yellow trial CTA button, zoom & glow, and hold for the upsell
-            _smooth_scroll(overview_y, cta_y, scroll2_sec)
+            # Beat 3: Soft glow on the yellow trial CTA button and hold static through the upsell
             page.evaluate(
                 """() => {
                     const cta = document.querySelector('a.btn-primary[href*="#access"]')
                         || document.querySelector('a.btn-primary');
-                    if (cta) cta.classList.add('oit-reel-cta-focus');
+                    if (cta) cta.classList.add('oit-reel-cta-glow');
                 }"""
             )
-            page.wait_for_timeout(int((CTA_HOLD_SECONDS + 1.0) * 1000))
+            remaining_hold = max(duration_sec - (HERO_HOLD_SECONDS + scroll_sec) + 1.2, 4.0)
+            page.wait_for_timeout(int(remaining_hold * 1000))
             video = page.video
             context.close()
             browser.close()

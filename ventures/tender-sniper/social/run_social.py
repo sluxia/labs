@@ -217,7 +217,7 @@ def _submit_to_ops_board(slug: str, title: str, artifact_note: str) -> None:
 
 
 def cmd_produce(args: argparse.Namespace) -> int:
-    from social.record_video import record_screen_and_mux, synthesize_voiceover
+    from social.record_video import record_screen_and_mux, synthesize_voiceover_with_timings
     from social.script_and_captions import generate_social_copy
 
     api_base = os.environ.get("OIT_API_BASE", DEFAULT_API_BASE).rstrip("/")
@@ -262,13 +262,16 @@ def cmd_produce(args: argparse.Namespace) -> int:
     duration_sec = 0.0
     theme = copy_bundle.get("theme", "dark")
     if not args.skip_media:
-        duration_sec = synthesize_voiceover(copy_bundle["voiceover_script"], mp3_path, voice=args.voice)
+        duration_sec, cta_start_sec = synthesize_voiceover_with_timings(
+            copy_bundle["voiceover_script"], mp3_path, voice=args.voice
+        )
         record_screen_and_mux(
             tender_url=tender_url,
             voiceover_mp3=mp3_path,
             output_mp4=mp4_path,
             duration_sec=duration_sec,
             theme=theme,
+            cta_start_sec=cta_start_sec,
         )
 
     bundle = {
