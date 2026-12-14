@@ -173,7 +173,11 @@ def _call_groq_review(prompt: str) -> dict[str, Any] | None:
     req = urllib.request.Request(
         "https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        },
         method="POST",
     )
     try:
@@ -238,6 +242,7 @@ def main() -> int:
     parser.add_argument("--bundle", required=True, help="Path to produced bundle.json")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-media-check", action="store_true")
+    parser.add_argument("--allow-rework", action="store_true", help="Exit with code 2 on REJECTED to trigger 1 automatic rework pass")
     args = parser.parse_args()
 
     bundle_path = Path(args.bundle)
@@ -246,40 +251,49 @@ def main() -> int:
 
     slug = str(bundle.get("slug") or "reel")
     kind = str(bundle.get("kind") or "single")
-    title = str(bundle.get("title") or bundle.get("headline") or slug)
     caption = str(bundle.get("caption") or (bundle.get("captions") or {}).get("x") or "").strip()
     mp4_path = Path(str((bundle.get("files") or {}).get("video_mp4") or ""))
     thread_ts = str(bundle.get("review_thread_ts") or "").strip() or None
     task_id = str(bundle.get("task_id") or slug)
 
     if not args.dry_run:
-        emoji = "✅" if verdict["decision"] == "APPROVED" else "❌"
-        reply_text = (
-            f"{emoji} *{verdict['decision']} ({verdict['score']}/5)* by `@mgr-reviewer` — *{task_id}*\n"
-            f"• *Notes:* {verdict['notes']}\n"
-            + ("• *Next:* Forwarded to `#agent-social` with unified caption." if verdict["decision"] == "APPROVED" else "• *Next:* Held back from `#agent-social`.")
-        )
-        _post_slack("SLACK_CH_REVIEWS", reply_text, username="mgr-reviewer", thread_ts=thread_ts)
-
         api_base = os.environ.get("OIT_API_BASE", DEFAULT_API_BASE).rstrip("/")
         secret = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
 
         if verdict["decision"] == "APPROVED":
-            social_msg = (
-                f"✅ *Ready to Publish* (`{verdict['score']}/5` · {kind})\n"
-                f"*ID:* `{slug}`\n\n"
-                f"*Caption (copy & post anywhere):*\n```{caption}```\n"
-                f"_React with 👍 when ready to schedule._"
+            reply_text = (
+                f"✅ *APPROVED ({verdict['score']}/5)* by `@mgr-reviewer` — *{task_id}*\n"
+                f"• *Notes:* {verdict['notes']}\n"
+                f"• *Next:* Forwarded clean MP4 + caption to `#agent-social`."
             )
-            uploaded = _upload_file_to_slack("SLACK_CH_SOCIAL", mp4_path, f"{slug}.mp4", social_msg)
+            _post_slack("SLACK_CH_REVIEWS", reply_text, username="mgr-reviewer", thread_ts=thread_ts)
+
+            # Pure automation-ready handoff in #agent-social: ONLY raw unified caption + MP4 (zero wrapper text)
+            uploaded = _upload_file_to_slack("SLACK_CH_SOCIAL", mp4_path, f"{slug}.mp4", caption)
             if not uploaded:
-                _post_slack("SLACK_CH_SOCIAL", social_msg, username="mgr-reviewer")
+                _post_slack("SLACK_CH_SOCIAL", caption, username="mgr-reviewer")
             if secret and kind == "single":
                 try:
                     _api_request("POST", f"{api_base}/api/internal/social/status", secret, {"slug": slug, "status": "approved"})
                 except Exception as exc:
                     print(f"[mgr-reviewer] D1 status update warning: {exc}", file=sys.stderr)
+        elif args.allow_rework:
+            rework_text = (
+                f"🔁 *REWORK REQUESTED (Attempt 1/2, {verdict['score']}/5)* by `@mgr-reviewer` — *{task_id}*\n"
+                f"• *Reason:* {verdict['notes']}\n"
+                f"• *Next:* Triggering 1 automatic rework pass."
+            )
+            _post_slack("SLACK_CH_REVIEWS", rework_text, username="mgr-reviewer", thread_ts=thread_ts)
+            print(json.dumps({"ok": True, "slug": slug, "rework": True, **verdict}))
+            return 2
         else:
+            reject_text = (
+                f"❌ *REJECTED ({verdict['score']}/5)* by `@mgr-reviewer` — *{task_id}*\n"
+                f"• *Reason:* {verdict['notes']}\n"
+                f"• *Next:* Held back from `#agent-social` and logged to `#agent-ops`."
+            )
+            _post_slack("SLACK_CH_REVIEWS", reject_text, username="mgr-reviewer", thread_ts=thread_ts)
+            _post_slack("SLACK_CH_OPS", f"⚠️ Social reel `{slug}` rejected after rework: {verdict['notes']}", username="mgr-reviewer")
             if secret and kind == "single":
                 try:
                     _api_request("POST", f"{api_base}/api/internal/social/status", secret, {"slug": slug, "status": "rejected"})
