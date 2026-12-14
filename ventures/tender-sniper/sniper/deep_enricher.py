@@ -281,6 +281,7 @@ def fetch_full_notice_context(tender: dict[str, Any], timeout: int = 20) -> dict
             parsed = get_json(search_url, timeout=timeout)
             releases = parsed.get("releases") or [] if isinstance(parsed, dict) else []
             chosen = None
+            target_buyer = str((tender.get("buyer") or {}).get("name") or "").strip().lower()
             for rel in releases:
                 if not isinstance(rel, dict):
                     continue
@@ -290,8 +291,10 @@ def fetch_full_notice_context(tender: dict[str, Any], timeout: int = 20) -> dict
                 if (rel.get("tender") or {}).get("id") == notice_id:
                     chosen = rel
                     break
-            if not chosen and releases:
-                chosen = releases[0]
+                rel_buyer = str((rel.get("buyer") or {}).get("name") or "").strip().lower()
+                if target_buyer and rel_buyer and target_buyer == rel_buyer:
+                    chosen = rel
+                    break
             if chosen:
                 out = _parse_uk_fts_ocds({"releases": [chosen]})
                 out["harvest_mode"] = "uk_cf_ocds"
