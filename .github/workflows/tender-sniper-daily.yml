@@ -1,4 +1,4 @@
-name: Tender Sniper Daily Sync & GitHub Pages Deploy
+name: Tender Sniper Daily Sync & Cloudflare Pages Deploy
 
 on:
   schedule:
@@ -14,11 +14,9 @@ permissions:
   contents: read
   actions: write
   models: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: "tender-sniper-daily"
   cancel-in-progress: false
 
 jobs:
@@ -165,46 +163,12 @@ jobs:
             echo "Skipping Cloudflare Pages deploy (CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID not set)"
           fi
 
-      - name: Configure GitHub Pages
-        id: pages
-        uses: actions/configure-pages@v5
-
-      - name: Build Astro static SEO site (GitHub Pages staging)
-        working-directory: ventures/tender-sniper/web
-        env:
-          ASTRO_SITE: "https://sluxia.github.io"
-          ASTRO_BASE: "/labs"
-          PUBLIC_SIGNUP_ENDPOINT: ${{ secrets.PUBLIC_SIGNUP_ENDPOINT }}
-        run: |
-          npm ci
-          npm run build
-
-      - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ventures/tender-sniper/web/dist
-
-    outputs:
-      manifest_summary: ${{ steps.manifest.outputs.summary }}
-
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: ingest-and-build
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-
       - name: Notify Slack #agent-ops of live sync
         if: always()
         env:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CH_OPS: ${{ secrets.SLACK_CH_OPS }}
-          MANIFEST_SUMMARY: ${{ needs.ingest-and-build.outputs.manifest_summary }}
-          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          MANIFEST_SUMMARY: ${{ steps.manifest.outputs.summary }}
           JOB_STATUS: ${{ job.status }}
         run: |
           python3 - <<'PY'
@@ -216,11 +180,10 @@ jobs:
           status = os.environ.get("JOB_STATUS", "success")
           emoji = "🚀" if status == "success" else "⚠️"
           summary = os.environ.get("MANIFEST_SUMMARY", "sync complete")
-          url = os.environ.get("PAGE_URL", "https://sluxia.github.io/labs/")
           payload = {
               "channel": channel,
               "username": "Tender Sniper Sync",
-              "text": f"{emoji} *Daily Open IT Tenders Sync ({status})*: {summary}\nProduction: https://openittenders.com | Staging: {url}",
+              "text": f"{emoji} *Daily Open IT Tenders Sync ({status})*: {summary}\nLive: https://openittenders.com",
           }
           req = urllib.request.Request(
               "https://slack.com/api/chat.postMessage",
