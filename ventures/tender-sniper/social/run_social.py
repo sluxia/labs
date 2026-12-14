@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""@agent-social-media orchestrator:
+1. `produce`: Select 1 random latest enriched tender, record 9:16 video + AI voiceover + 4 captions,
+   save files, update live_tenders.social_status='pending_review', and submit to Agent Ops Board.
+2. `push-approved`: Push an @mgr-reviewer APPROVED item to the dedicated Slack social channel.
+3. `mark-published`: Mark a tender's social_status='published' in D1 after founder publishes & gives feedback.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import random
+import subprocess
+import sys
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+VENTURE_ROOT = HERE.parent
+REPO_ROOT = VENTURE_ROOT.parent.parent
+SHEETS_BOARD = REPO_ROOT / "company-core" / "agents" / "sheets_board.py"
+DEFAULT_OUT_DIR = VENTURE_ROOT / "output" / "social"
+DEFAULT_API_BASE = "https://openittenders.com"
+
+
+def _api_request(method: str, url: str, secret: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {"Authorization": f"Bearer {secret}", "User-Agent": "OpenITTenders-SocialAgent/1.0"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _post_slack(channel_env: str, text: str) -> bool:
+    token = os.environ.get("SLACK_BOT_TOKEN", "").strip()
+    channel = os.environ.get(channel_env, "").strip()
+    if not token or not channel:
+        return False
+    req = urllib.request.Request(
+        "https://slack.com/api/chat.postMessage",
+        data=json.dumps({"channel": channel, "text": text}).encode("utf-8"),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json; charset=utf-8"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return bool(json.loads(resp.read().decode("utf-8")).get("ok"))
+    except Exception:
+        return False
+
+
+def _pick_local_tender(path: Path) -> dict[str, Any] | None:
+    items = json.loads(path.read_text(encoding="utf-8"))
+    if not items:
+        return None
+    pool = [t for t in items if t.get("slug") and t.get("title")][:25]
+    if not pool:
+        return None
+    chosen = random.choice(pool)
+    return {
+        "slug": chosen["slug"],
+        "uid": chosen.get("uid") or chosen["slug"],
+        "region": chosen.get("region") or "UK",
+        "country_code": chosen.get("country_code") or "GB",
+        "title": chosen["title"],
+        "buyer_name": (chosen.get("buyer") or {}).get("name") or "Public Buyer",
+        "deadline_at": chosen.get("deadline_at"),
+        "budget_eur": (chosen.get("budget") or {}).get("amount_eur"),
+        "payload": chosen,
+    }
+
+
+def _submit_to_ops_board(slug: str, title: str, artifact_note: str) -> None:
+    if not SHEETS_BOARD.exists():
+        return
+    task_id = f"SOC-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M')}"
+    add_cmd = [
+        sys.executable,
+        str(SHEETS_BOARD),
+        "add",
+        "--id",
+        task_id,
+        "--venture",
+        "tender-sniper",
+        "--dept",
+        "Growth",
+        "--agent",
+        "@agent-social-media",
+        "--title",
+        f"Social video & captions: {title[:70]}",
+        "--spec",
+        f"9:16 video + AI voiceover + 4 captions for {slug}.",
+    ]
+    submit_cmd = [
+        sys.executable,
+        str(SHEETS_BOARD),
+        "submit",
+        "--id",
+        task_id,
+        "--deliverable",
+        artifact_note,
+    ]
+    try:
+        subprocess.run(add_cmd, check=False, capture_output=True, text=True)
+        subprocess.run(submit_cmd, check=False, capture_output=True, text=True)
+    except Exception:
+        pass
+
+
+def cmd_produce(args: argparse.Namespace) -> int:
+    from social.record_video import record_screen_and_mux, synthesize_voiceover
+    from social.script_and_captions import generate_social_copy
+
+    api_base = os.environ.get("OIT_API_BASE", DEFAULT_API_BASE).rstrip("/")
+    secret = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
+
+    if args.local_json:
+        tender = _pick_local_tender(Path(args.local_json))
+    else:
+        if not secret:
+            raise RuntimeError("INTERNAL_DIGEST_SECRET is required when not using --local-json")
+        res = _api_request("GET", f"{api_base}/api/internal/social/next", secret)
+        tender = res.get("tender")
+
+    if not tender:
+        print(json.dumps({"ok": True, "skipped": True, "reason": "No unfilmed enriched tenders available"}))
+        return 0
+
+    slug = tender["slug"]
+    tender_url = f"{api_base}/tender/{slug}/"
+    out_dir = Path(args.out_dir) / slug
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    copy_bundle = generate_social_copy(tender)
+    script_path = out_dir / "voiceover_script.txt"
+    captions_path = out_dir / "captions.json"
+    mp3_path = out_dir / "voiceover.mp3"
+    mp4_path = out_dir / f"{slug}.mp4"
+    meta_path = out_dir / "bundle.json"
+
+    script_path.write_text(copy_bundle["voiceover_script"], encoding="utf-8")
+    captions_path.write_text(json.dumps(copy_bundle["captions"], indent=2), encoding="utf-8")
+
+    duration_sec = 0.0
+    if not args.skip_media:
+        duration_sec = synthesize_voiceover(copy_bundle["voiceover_script"], mp3_path, voice=args.voice)
+        record_screen_and_mux(
+            tender_url=tender_url,
+            voiceover_mp3=mp3_path,
+            output_mp4=mp4_path,
+            duration_sec=duration_sec,
+        )
+
+    bundle = {
+        "slug": slug,
+        "uid": tender.get("uid"),
+        "title": tender.get("title"),
+        "tender_url": tender_url,
+        "aspect_ratio": "9:16 (1080x1920)",
+        "duration_sec": duration_sec,
+        "voiceover_script": copy_bundle["voiceover_script"],
+        "captions": copy_bundle["captions"],
+        "files": {
+            "video_mp4": str(mp4_path),
+            "voiceover_mp3": str(mp3_path),
+            "script_txt": str(script_path),
+            "captions_json": str(captions_path),
+        },
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    meta_path.write_text(json.dumps(bundle, indent=2), encoding="utf-8")
+
+    if secret and not args.dry_run:
+        _api_request(
+            "POST",
+            f"{api_base}/api/internal/social/status",
+            secret,
+            {"slug": slug, "status": "pending_review"},
+        )
+
+    if not args.dry_run:
+        run_url = os.environ.get("GITHUB_RUN_URL", str(out_dir))
+        _submit_to_ops_board(slug, tender.get("title", slug), run_url)
+        _post_slack(
+            "SLACK_CH_REVIEWS",
+            f"*[PENDING_REVIEW] @agent-social-media* produced 9:16 video + voiceover + 4 captions for `{slug}`\n"
+            f"• *Tender:* {tender.get('title')}\n"
+            f"• *URL:* {tender_url}\n"
+            f"• *Artifacts:* {run_url}",
+        )
+
+    print(json.dumps({"ok": True, "slug": slug, "out_dir": str(out_dir), "duration_sec": duration_sec}))
+    return 0
+
+
+def cmd_push_approved(args: argparse.Namespace) -> int:
+    api_base = os.environ.get("OIT_API_BASE", DEFAULT_API_BASE).rstrip("/")
+    secret = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
+    bundle = json.loads(Path(args.bundle).read_text(encoding="utf-8"))
+    slug = bundle["slug"]
+    captions = bundle["captions"]
+
+    msg = (
+        f"*[APPROVED — Ready to Publish]* `{slug}`\n"
+        f"*Tender:* {bundle.get('title')}\n"
+        f"*Link:* {bundle.get('tender_url')}\n\n"
+        f"*Voiceover Script:*\n```{bundle.get('voiceover_script')}```\n"
+        f"*LinkedIn:*\n```{captions.get('linkedin')}```\n"
+        f"*Instagram:*\n```{captions.get('instagram')}```\n"
+        f"*Facebook:*\n```{captions.get('facebook')}```\n"
+        f"*X:*\n```{captions.get('x')}```\n"
+        f"_Reply in thread with `published` + any feedback to update the DB._"
+    )
+    _post_slack("SLACK_CH_SOCIAL", msg)
+
+    if secret and not args.dry_run:
+        _api_request(
+            "POST",
+            f"{api_base}/api/internal/social/status",
+            secret,
+            {"slug": slug, "status": "approved"},
+        )
+    print(json.dumps({"ok": True, "slug": slug, "status": "approved"}))
+    return 0
+
+
+def cmd_mark_published(args: argparse.Namespace) -> int:
+    api_base = os.environ.get("OIT_API_BASE", DEFAULT_API_BASE).rstrip("/")
+    secret = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
+    if not secret:
+        raise RuntimeError("INTERNAL_DIGEST_SECRET is required")
+
+    res = _api_request(
+        "POST",
+        f"{api_base}/api/internal/social/status",
+        secret,
+        {"slug": args.slug, "status": "published"},
+    )
+    if args.feedback:
+        _post_slack("SLACK_CH_SOCIAL", f"Marked `{args.slug}` as `published` in D1. Feedback logged: {args.feedback}")
+    print(json.dumps(res))
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Open IT Tenders @agent-social-media CLI")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_prod = sub.add_parser("produce", help="Select 1 random enriched tender, record 9:16 video + captions, submit for review")
+    p_prod.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
+    p_prod.add_argument("--local-json", help="Optional local active.json for offline/dry testing")
+    p_prod.add_argument("--voice", default="en-GB-RyanNeural")
+    p_prod.add_argument("--skip-media", action="store_true", help="Skip TTS/Playwright (copy generation only)")
+    p_prod.add_argument("--dry-run", action="store_true", help="Do not update D1, Sheets, or Slack")
+
+    p_push = sub.add_parser("push-approved", help="Push an approved bundle to SLACK_CH_SOCIAL and mark approved in D1")
+    p_push.add_argument("--bundle", required=True, help="Path to bundle.json")
+    p_push.add_argument("--dry-run", action="store_true")
+
+    p_pub = sub.add_parser("mark-published", help="Mark tender social_status=published in D1")
+    p_pub.add_argument("--slug", required=True)
+    p_pub.add_argument("--feedback", default="")
+
+    args = parser.parse_args()
+    if args.cmd == "produce":
+        return cmd_produce(args)
+    if args.cmd == "push-approved":
+        return cmd_push_approved(args)
+    if args.cmd == "mark-published":
+        return cmd_mark_published(args)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

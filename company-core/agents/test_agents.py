@@ -11,12 +11,12 @@ class AgentRosterTests(unittest.TestCase):
         self.assertTrue(roster["ops_board_spreadsheet_id"])
 
         agents = roster["agents"]
-        self.assertEqual(len(agents), 8)
+        self.assertEqual(len(agents), 9)
         reviewers = [a for a in agents if a["role_type"] == "reviewer"]
         specialists = [a for a in agents if a["role_type"] == "specialist"]
         self.assertEqual(len(reviewers), 1)
         self.assertEqual(reviewers[0]["tag"], "@mgr-reviewer")
-        self.assertEqual(len(specialists), 7)
+        self.assertEqual(len(specialists), 8)
 
         for sp in specialists:
             self.assertEqual(sp["line_manager"], "@mgr-reviewer")

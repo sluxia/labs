@@ -1778,6 +1778,80 @@ export default {
         return jsonResponse(request, 200, { ok: true, updated: updates.length });
       }
 
+      // 18. Internal Social Media Agent Endpoints (uses 2 columns on live_tenders)
+      if (request.method === 'GET' && path === '/api/internal/social/next') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const { results } = await env.DB.prepare(
+          `SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at
+           FROM live_tenders
+           WHERE social_status IS NULL
+             AND title IS NOT NULL AND title != ''
+             AND buyer_name IS NOT NULL AND buyer_name != ''
+           ORDER BY updated_at DESC, score DESC
+           LIMIT 25`
+        ).all();
+
+        const candidate = pickRandomSocialCandidate(results || []);
+        if (!candidate) {
+          return jsonResponse(request, 200, { ok: true, tender: null });
+        }
+        let payload = {};
+        try {
+          payload = JSON.parse(candidate.payload_json || '{}');
+        } catch {
+          payload = {};
+        }
+        return jsonResponse(request, 200, {
+          ok: true,
+          tender: {
+            slug: candidate.slug,
+            uid: candidate.uid,
+            region: candidate.region,
+            country_code: candidate.country_code,
+            title: candidate.title,
+            buyer_name: candidate.buyer_name,
+            deadline_at: candidate.deadline_at,
+            budget_eur: candidate.budget_eur,
+            score: candidate.score,
+            updated_at: candidate.updated_at,
+            payload,
+          },
+        });
+      }
+
+      if (request.method === 'POST' && path === '/api/internal/social/status') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const body = await readJsonBody(request);
+        const slug = String(body?.slug || '').trim();
+        const uid = String(body?.uid || '').trim();
+        const status = body?.status === null ? null : String(body?.status || '').trim();
+
+        if (!slug && !uid) {
+          return jsonResponse(request, 400, { error: 'slug or uid is required' });
+        }
+        if (!isValidSocialStatus(status)) {
+          return jsonResponse(request, 400, { error: 'Invalid social_status' });
+        }
+
+        const nowIso = new Date().toISOString();
+        const result = slug
+          ? await env.DB.prepare('UPDATE live_tenders SET social_status = ?, social_updated_at = ? WHERE slug = ?')
+              .bind(status, nowIso, slug)
+              .run()
+          : await env.DB.prepare('UPDATE live_tenders SET social_status = ?, social_updated_at = ? WHERE uid = ?')
+              .bind(status, nowIso, uid)
+              .run();
+
+        return jsonResponse(request, 200, {
+          ok: true,
+          slug: slug || null,
+          uid: uid || null,
+          status,
+          updated_at: nowIso,
+          changes: result?.meta?.changes ?? 0,
+        });
+      }
+
       return jsonResponse(request, 404, { error: 'Not found' });
     } catch (err) {
       console.error('Worker error:', err);
@@ -1785,3 +1859,16 @@ export default {
     }
   },
 };
+
+const VALID_SOCIAL_STATUSES = new Set(['pending_review', 'approved', 'published', 'rejected']);
+
+export function isValidSocialStatus(status) {
+  return status === null || VALID_SOCIAL_STATUSES.has(status);
+}
+
+export function pickRandomSocialCandidate(rows, rng = Math.random) {
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const idx = Math.floor(rng() * rows.length);
+  return rows[Math.min(Math.max(idx, 0), rows.length - 1)];
+}
+

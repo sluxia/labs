@@ -181,6 +181,30 @@
         "edit_production_code",
         "spend_money"
       ]
+    },
+    {
+      "tag": "@agent-social-media",
+      "department": "Growth",
+      "role_type": "specialist",
+      "line_manager": "@mgr-reviewer",
+      "single_task_charter": "Every 4 hours, select 1 random latest enriched tender, record a 9:16 vertical screen walkthrough with AI voiceover and platform captions (LinkedIn, Instagram, Facebook, X), submit for @mgr-reviewer approval, push approved items to the dedicated Slack social channel, and update live_tenders when published.",
+      "owned_paths": [
+        "ventures/tender-sniper/social/"
+      ],
+      "allowed_tools": [
+        "repo_read_write_scoped",
+        "playwright_record",
+        "edge_tts_ffmpeg",
+        "gsheets_submit",
+        "slack_notify",
+        "worker_internal_social_api"
+      ],
+      "forbidden_actions": [
+        "divulge_tech_stack_or_backend_in_copy",
+        "publish_without_mgr_approval",
+        "edit_frontend_ui",
+        "spend_money"
+      ]
     }
   ]
 }
