@@ -1216,6 +1216,22 @@ export default {
       }
 
       // 9. Get Current User + Preferences + Business Profile + Credentials + Webhook + API Key
+      // 7b. Set or Update Password (authenticated subscriber inside Workspace -> Account & Billing)
+      if (request.method === 'POST' && path === '/api/auth/set-password') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const body = await readJsonBody(request);
+        const password = String(body?.password || '');
+        if (password.length < 8 || password.length > 128) {
+          return jsonResponse(request, 400, { error: 'Password must be at least 8 characters.' });
+        }
+        const pwHash = await hashPassword(password);
+        await env.DB.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
+          .bind(pwHash, new Date().toISOString(), user.id)
+          .run();
+        return jsonResponse(request, 200, { ok: true });
+      }
+
       if (request.method === 'GET' && path === '/api/me') {
         const user = await getAuthenticatedUser(request, env);
         if (!user) return jsonResponse(request, 200, { authenticated: false }, buildAuthCookies('', 0));
@@ -1470,6 +1486,59 @@ export default {
             )
               .bind(crypto.randomUUID(), userId, customerId, subId, event.type, obj.amount_total || 0, (obj.currency || 'usd').toUpperCase(), nowIso)
               .run();
+
+            // Send Welcome & Trial Confirmation email from Maria (once, behind verified Stripe HMAC webhook)
+            try {
+              const userRow = await env.DB.prepare(
+                'SELECT email, company_name, trial_ends_at FROM users WHERE id = ?'
+              )
+                .bind(userId)
+                .first();
+              const prefRow = await env.DB.prepare(
+                'SELECT target_markets_json, digest_frequency FROM preferences WHERE user_id = ?'
+              )
+                .bind(userId)
+                .first();
+              if (userRow?.email) {
+                const signInLink = await issueMagicLink(env, userId, appOrigin);
+                const markets = (() => {
+                  try { return JSON.parse(prefRow?.target_markets_json || '[]'); } catch { return []; }
+                })();
+                const trialEndStr = userRow.trial_ends_at ? userRow.trial_ends_at.slice(0, 10) : 'in 3 days';
+                const companyGreeting = userRow.company_name ? ` (${escapeHtml(userRow.company_name)})` : '';
+                const marketsText = markets.length ? escapeHtml(markets.join(', ')) : 'All covered English markets';
+                await sendResendEmail(env, {
+                  to: userRow.email,
+                  subject: 'Welcome to Open IT Tenders — your 3-day free trial is active',
+                  html: `<div style="background:#F6F5F1;padding:28px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111827;">
+                    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;padding:28px;">
+                      <p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0B4F6C;">Open IT Tenders</p>
+                      <h1 style="margin:0 0 14px;font-family:Georgia,serif;font-size:24px;font-weight:500;color:#111827;">Your 3-day free trial is active</h1>
+                      <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#374151;">
+                        Welcome${companyGreeting}. Your daily matched IT tender feed is now live and scheduled for <strong>06:00 UTC</strong> each morning.
+                      </p>
+                      <table style="width:100%;border-collapse:collapse;margin:0 0 20px;font-size:14px;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;">
+                        <tr><td style="padding:10px 0;color:#6B7280;">Account email</td><td style="padding:10px 0;text-align:right;font-weight:600;">${escapeHtml(userRow.email)}</td></tr>
+                        <tr><td style="padding:10px 0;color:#6B7280;">Target markets</td><td style="padding:10px 0;text-align:right;font-weight:600;">${marketsText}</td></tr>
+                        <tr><td style="padding:10px 0;color:#6B7280;">Trial ends</td><td style="padding:10px 0;text-align:right;font-weight:600;">${escapeHtml(trialEndStr)} ($79/mo after; cancel anytime)</td></tr>
+                      </table>
+                      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#374151;">
+                        Use the button below to open your workspace from any device. Once inside, visit <strong>Account &amp; Billing</strong> to set a password for instant sign-in, and complete your <strong>Business Profile</strong> so every tender brief checks turnover ratios and certifications against your agency.
+                      </p>
+                      <p style="margin:0 0 20px;">
+                        <a href="${signInLink}" style="display:inline-block;background:#B45309;color:#FFFFFF;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Open your Workspace</a>
+                      </p>
+                      <p style="margin:0;font-size:12px;color:#6B7280;line-height:1.5;">
+                        This one-time sign-in link stays valid for 30 minutes. You can also sign in anytime at <a href="${appOrigin}/signin/" style="color:#0B4F6C;">${appOrigin}/signin/</a>. Reply directly to this email if you need any help configuring your markets or criteria.<br/><br/>
+                        — Maria, Open IT Tenders
+                      </p>
+                    </div>
+                  </div>`,
+                });
+              }
+            } catch (mailErr) {
+              console.error('Welcome email send failed:', mailErr);
+            }
           }
         } else if (event.type === 'invoice.paid') {
           const customerId = obj.customer || null;
