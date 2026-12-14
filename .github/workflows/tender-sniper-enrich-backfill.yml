@@ -1,0 +1,40 @@
+name: Tender Sniper Gradual Deep Enrichment Backfill
+
+on:
+  schedule:
+    # Runs every 2 hours (12x/day x 25 tenders = up to 300/day, exits in 2s when backlog is 0)
+    - cron: "20 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: "Number of un-enriched tenders to process in this batch (1-50)"
+        required: false
+        default: "25"
+
+concurrency:
+  group: "tender-sniper-enrich-backfill"
+  cancel-in-progress: false
+
+jobs:
+  backfill-enrich:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Deep-enrich next batch of un-enriched D1 tenders (env-driven Gemini -> Groq)
+        env:
+          PYTHONPATH: ventures/tender-sniper
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+        run: |
+          BATCH="${{ github.event.inputs.batch_size || '25' }}"
+          python3 ventures/tender-sniper/sniper/backfill_enrich.py --limit "$BATCH" --pace 2.0
