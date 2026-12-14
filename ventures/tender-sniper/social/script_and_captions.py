@@ -32,10 +32,10 @@ VOICEOVER_OPENERS = [
 ]
 
 VOICEOVER_CLOSERS = [
-    "For this and hundreds of other open tenders available right now, take action today and start your free three-day trial at Open I T Tenders dot com.",
-    "For this contract and hundreds of other open technology tenders, take action today and start your free three-day trial at Open I T Tenders dot com.",
-    "To access this full brief alongside hundreds of other open public sector tenders, take action today and start your free three-day trial at Open I T Tenders dot com.",
-    "For this opportunity and hundreds more open across English-speaking markets, take action today and start your free three-day trial at Open I T Tenders dot com.",
+    "Go to Open I T Tenders dot com and start your free three-day trial to get the full tender details, and share this video with your community for anyone looking for an opportunity like this.",
+    "Visit Open I T Tenders dot com and start your free three-day trial for the full brief and documents, and share this video with your network for anyone ready to bid on this contract.",
+    "Head to Open I T Tenders dot com and start your free three-day trial to access the full submission details, and pass this video along to your community so the right delivery partner sees it.",
+    "Go to Open I T Tenders dot com and start your free three-day trial for the complete qualification brief, and share this video with peers in your community who build this kind of system.",
 ]
 
 

@@ -6,6 +6,7 @@ import asyncio
 import html
 import json
 import math
+import re
 import shutil
 import subprocess
 import tempfile
@@ -380,36 +381,22 @@ def render_single_editorial_video(
         raise RuntimeError("ffmpeg is required to render single-tender editorial video")
 
     payload = tender.get("payload") or tender
+    analysis = tender.get("analysis") or {}
+    if isinstance(analysis, str):
+        try:
+            analysis = json.loads(analysis)
+        except Exception:
+            analysis = {}
+
     buyer = str(tender.get("buyer_name") or (payload.get("buyer") or {}).get("name") or "Public Buyer").strip()
     if buyer.isupper() and len(buyer) > 6:
         buyer = buyer.title()
     raw_title = str(tender.get("title") or payload.get("title") or "Public Sector IT Opportunity").strip()
     full_title = clean_full_roundup_title(raw_title, buyer)
-    title_font = 25 if len(full_title) > 72 else (28 if len(full_title) > 48 else 32)
+    title_font = 24 if len(full_title) > 64 else (28 if len(full_title) > 42 else 32)
 
     region = str(tender.get("region") or payload.get("region") or "UK").strip().upper()
     m_meta = MARKET_META.get(region, MARKET_META["ALL"])
-    budget_disp = _format_budget(tender)
-    budget_spoken = _format_budget_spoken(tender)
-    dl = str(tender.get("deadline_at") or payload.get("deadline_at") or "").strip()[:10]
-    spoken_dl = _iso_date_to_words(dl) if dl else ""
-    days = _tender_days_left(tender)
-    days_badge = "1 day left" if days == 1 else (f"{days} days left" if days is not None and days > 1 else "Open now")
-
-    scope = _clean_spoken_summary(str(payload.get("summary") or ""), buyer, max_chars=185)
-    if not scope:
-        scope = _clean_spoken_summary(str(payload.get("summary") or ""), buyer, max_chars=240)
-
-    raw_cats = (payload.get("taxonomy") or {}).get("categories") or []
-    cat_labels = [str(c).replace("-", " ").title() for c in raw_cats[:3] if c]
-    if days is not None and days >= 1:
-        cat_labels.append(days_badge)
-
-    variant = select_social_variant()
-    theme = "light" if (copy_bundle.get("theme") or variant["theme"]) == "light" else "dark"
-
-    # Build crisp 3-scene spoken beats synced to Hook -> Brief -> CTA
-    hook_spoken = _prep_spoken_text(variant["opener"])
     region_loc = {
         "UK": "in the United Kingdom",
         "GB": "in the United Kingdom",
@@ -418,21 +405,82 @@ def render_single_editorial_video(
         "AU": "in Australia",
         "EU": "across Europe",
     }.get(region, "in the public sector")
-    brief_parts = [f"{buyer} {region_loc}"]
-    if budget_spoken:
-        brief_parts.append(f"just opened a {budget_spoken} contract for {full_title}")
-    else:
-        brief_parts.append(f"just opened a public sector contract for {full_title}")
-    if spoken_dl:
-        brief_parts[-1] += f", with bids due {spoken_dl}."
-    else:
-        brief_parts[-1] += "."
-    if scope:
-        brief_parts.append(scope)
-    brief_spoken = _prep_spoken_text(" ".join(brief_parts))
-    cta_spoken = _prep_spoken_text(variant["closer"])
 
-    segments = [("hook", hook_spoken), ("brief", brief_spoken), ("cta", cta_spoken)]
+    budget_disp = _format_budget(tender)
+    budget_spoken = _format_budget_spoken(tender)
+    has_budget = bool(budget_disp)
+    dl = str(tender.get("deadline_at") or payload.get("deadline_at") or "").strip()[:10]
+    spoken_dl = _iso_date_to_words(dl) if dl else ""
+    days = _tender_days_left(tender)
+    days_badge = "1 day left" if days == 1 else (f"{days} days left" if days is not None and days > 1 else "Open now")
+    contract_term = str((analysis.get("key_dates") or {}).get("contract_duration") or "").strip()
+
+    def _short_item(txt: str, max_len: int = 78) -> str:
+        s = re.sub(r"\s+", " ", (txt or "").strip())
+        if len(s) <= max_len:
+            return s
+        return s[:max_len].rsplit(" ", 1)[0].rstrip(",;:-")
+
+    exec_sum = _clean_spoken_summary(
+        str(analysis.get("executive_summary") or payload.get("summary") or ""),
+        buyer,
+        max_chars=160,
+    )
+    if not exec_sum:
+        exec_sum = _clean_spoken_summary(str(payload.get("summary") or ""), buyer, max_chars=200)
+
+    deliverables = [_short_item(str(d), 76) for d in (analysis.get("deliverables") or [])[:3] if str(d).strip()]
+    raw_cats = (payload.get("taxonomy") or {}).get("categories") or []
+    cat_labels = [str(c).replace("-", " ").title() for c in raw_cats[:3] if c]
+    stack_tags = [str(s).strip() for s in (analysis.get("tech_stack_signals") or [])[:5] if str(s).strip()]
+    if not stack_tags:
+        stack_tags = list(cat_labels)
+    reqs = [_short_item(str(r), 76) for r in (analysis.get("mandatory_requirements") or [])[:2] if str(r).strip()]
+    ideal_profile = _short_item(str((analysis.get("bid_strategy") or {}).get("ideal_agency_profile") or ""), 130)
+    awards = analysis.get("award_criteria") or []
+    award_str = " / ".join(
+        f"{int(a['weight_pct'])}% {a['name']}"
+        for a in awards[:3]
+        if isinstance(a, dict) and a.get("weight_pct") and a.get("name")
+    )
+
+    variant = select_social_variant()
+    theme = "light" if (copy_bundle.get("theme") or variant["theme"]) == "light" else "dark"
+
+    # Build 4-Scene ~58-64s spoken script (Variant A: Money Hook vs Variant B: Title/Scope Hook)
+    if has_budget:
+        s1_text = _prep_spoken_text(
+            f"A {budget_spoken} public sector technology contract is open right now {region_loc}. "
+            f"{buyer} is procuring {full_title}" + (f", with proposals due {spoken_dl}." if spoken_dl else ".")
+        )
+    else:
+        s1_text = _prep_spoken_text(
+            f"{variant['opener']} {buyer} {region_loc} is procuring {full_title}"
+            + (f", with proposals due {spoken_dl}." if spoken_dl else ".")
+        )
+
+    deliv_spoken = "; ".join(deliverables[:2]) if deliverables else ""
+    s2_text = _prep_spoken_text(
+        f"{exec_sum} " + (f"Core deliverables include {deliv_spoken}." if deliv_spoken else "")
+    )
+
+    s3_bits: list[str] = []
+    if stack_tags:
+        s3_bits.append(f"Key technical signals include {', '.join(stack_tags[:4])}.")
+    if award_str:
+        s3_bits.append(f"Evaluation weighting is {award_str.replace('/', 'and')}.")
+    if reqs:
+        s3_bits.append(f"Bidders need {reqs[0]}.")
+    elif ideal_profile:
+        s3_bits.append(ideal_profile + ("" if ideal_profile.endswith(".") else "."))
+    s3_text = _prep_spoken_text(" ".join(s3_bits)) if s3_bits else ""
+
+    s4_text = _prep_spoken_text(variant["closer"])
+
+    segments: list[tuple[str, str]] = [("hook", s1_text), ("deliverables", s2_text)]
+    if s3_text:
+        segments.append(("stack", s3_text))
+    segments.append(("cta", s4_text))
     copy_bundle["voiceover_script"] = " ".join(s for _, s in segments)
 
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
@@ -474,20 +522,58 @@ def render_single_editorial_video(
             for i in range(0, len(all_words), 4)
         ]
 
-        kicker_bits = [b for b in (budget_disp, days_badge.upper()) if b]
-        kicker_line = " · ".join(kicker_bits) if kicker_bits else f"LIVE {m_meta['label'].upper()} TENDER"
+        kicker_parts = [p for p in (contract_term.upper() if len(contract_term) <= 22 else "", days_badge.upper()) if p]
+        kicker_str = " · ".join(kicker_parts) if kicker_parts else f"LIVE {m_meta['label'].upper()} TENDER"
 
-        metrics_cells = []
-        if budget_disp:
-            metrics_cells.append(f'<div><div class="m-label">Estimated Value</div><div class="m-val accent">{html.escape(budget_disp)}</div></div>')
-        if dl:
-            metrics_cells.append(f'<div><div class="m-label">Deadline</div><div class="m-val">{html.escape(dl)}</div></div>')
-        metrics_html = (
-            f'<div class="rule" data-step="rule1"></div><div class="metrics reveal" data-step="metrics">{"".join(metrics_cells)}</div><div class="rule" data-step="rule2" style="margin-bottom:18px;"></div>'
-            if metrics_cells
-            else '<div class="rule" data-step="rule1" style="margin-bottom:18px;"></div>'
+        if has_budget:
+            cover_inner = f"""
+            <div style="font-size:12px;font-weight:800;letter-spacing:0.14em;color:var(--accent);text-transform:uppercase;margin-bottom:10px;">
+              ESTIMATED CONTRACT VALUE
+            </div>
+            <div style="font-family:'Newsreader',Georgia,serif;font-size:64px;font-weight:700;line-height:0.98;letter-spacing:-0.03em;color:var(--signal);margin-bottom:18px;">
+              {html.escape(budget_disp)}
+            </div>
+            <div style="font-size:12px;font-weight:800;letter-spacing:0.12em;color:var(--ink-muted);text-transform:uppercase;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+              {html.escape(kicker_str)}
+            </div>
+            <h1 style="font-size:{min(34, title_font + 4)}px;line-height:1.1;margin-bottom:14px;">{html.escape(full_title)}</h1>
+            <p style="font-size:15px;font-weight:700;color:var(--accent);">{html.escape(buyer)} · {html.escape(m_meta['spoken'])}</p>
+            """
+        else:
+            cover_inner = f"""
+            <div style="font-size:12px;font-weight:800;letter-spacing:0.14em;color:var(--signal);text-transform:uppercase;margin-bottom:14px;">
+              {html.escape(kicker_str)}
+            </div>
+            <h1 style="font-size:{min(38, title_font + 6)}px;line-height:1.08;margin-bottom:16px;">{html.escape(full_title)}</h1>
+            <p style="font-size:16px;font-weight:700;color:var(--accent);margin-bottom:14px;">{html.escape(buyer)} · {html.escape(m_meta['spoken'])}</p>
+            <p style="font-size:15px;line-height:1.5;color:var(--ink-muted);">Full technical deliverables, stack signals, and bid criteria up next.</p>
+            """
+
+        deliv_items_html = "".join(
+            f'<li style="padding:10px 0;border-top:1px solid var(--border);font-size:14px;line-height:1.4;color:var(--ink);display:flex;gap:10px;"><span style="color:var(--accent);font-weight:800;">0{i}</span><span>{html.escape(d)}</span></li>'
+            for i, d in enumerate(deliverables, 1)
         )
-        tags_html = "".join(f'<span class="pill-tag">{html.escape(lbl)}</span>' for lbl in cat_labels)
+        stack_pills_html = "".join(f'<span class="pill-tag">{html.escape(s)}</span>' for s in stack_tags)
+        award_block = (
+            f'<div style="padding:12px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:16px;">'
+            f'<div style="font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:4px;">EVALUATION SPLIT</div>'
+            f'<div style="font-size:18px;font-weight:800;color:var(--accent);">{html.escape(award_str)}</div></div>'
+            if award_str
+            else ""
+        )
+        reqs_html = "".join(
+            f'<li style="padding:8px 0;border-top:1px solid var(--border);font-size:14px;line-height:1.4;color:var(--ink-muted);">{html.escape(r)}</li>'
+            for r in reqs
+        )
+        reqs_section = (
+            f'<div style="font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:var(--accent);margin-bottom:6px;">KEY BIDDER REQUIREMENTS</div><ul style="list-style:none;">{reqs_html}</ul>'
+            if reqs_html
+            else (
+                f'<div style="font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:var(--accent);margin-bottom:6px;">IDEAL BIDDER PROFILE</div><p style="font-size:14.5px;line-height:1.45;color:var(--ink-muted);">{html.escape(ideal_profile)}</p>'
+                if ideal_profile
+                else ""
+            )
+        )
 
         stage_html = f"""<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -519,12 +605,6 @@ def render_single_editorial_video(
   h1, h2 {{ font-family: 'Newsreader', Georgia, serif; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }}
   .reveal {{ opacity: 0; transform: translateY(14px); transition: opacity 0.42s cubic-bezier(0.22,1,0.36,1), transform 0.42s cubic-bezier(0.22,1,0.36,1); }}
   .reveal.in {{ opacity: 1; transform: translateY(0); }}
-  .rule {{ height: 1px; background: var(--border); width: 0%; transition: width 0.5s cubic-bezier(0.22,1,0.36,1); }}
-  .rule.in {{ width: 100%; }}
-  .metrics {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; padding: 14px 0; }}
-  .m-label {{ font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 4px; }}
-  .m-val {{ font-size: 21px; font-weight: 800; color: var(--ink); }}
-  .m-val.accent {{ color: var(--accent); }}
   .pill-tag {{ font-size: 12px; font-weight: 700; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; }}
   .btn-cta {{ display: inline-block; background: #f59e0b; color: #0b0f17; font-size: 18px; font-weight: 800; padding: 16px 26px; border-radius: 8px; }}
   .caption-zone {{ position: absolute; left: 26px; right: 26px; bottom: 68px; height: 74px; display: flex; align-items: center; justify-content: center; text-align: center; z-index: 10; }}
@@ -543,31 +623,31 @@ def render_single_editorial_video(
 <div class="stage">
   <div class="masthead"><div class="wordmark">{LOGO_SVG}<span>Open IT Tenders</span></div><div class="tag" id="topTag">LIVE {html.escape(m_meta['label'].upper())} TENDER</div></div>
 
-  <div class="scene active" id="scene_hook">
-    <div style="font-size:12px;font-weight:800;letter-spacing:0.14em;color:var(--signal);text-transform:uppercase;margin-bottom:14px;">{html.escape(kicker_line)}</div>
-    <h1 style="font-size:{min(40, title_font + 8)}px;line-height:1.08;margin-bottom:16px;">{html.escape(full_title)}</h1>
-    <p style="font-size:16px;font-weight:700;color:var(--accent);margin-bottom:12px;">{html.escape(buyer)} · {html.escape(m_meta['spoken'])}</p>
-    <p style="font-size:15px;line-height:1.5;color:var(--ink-muted);">Public-sector technology contract open for agency proposals right now.</p>
+  <div class="scene active" id="scene_hook">{cover_inner}</div>
+
+  <div class="scene" id="scene_deliverables">
+    <div class="reveal" data-step="d_kicker" style="font-size:12px;font-weight:800;letter-spacing:0.12em;color:var(--signal);text-transform:uppercase;margin-bottom:8px;">SCOPE &amp; DELIVERABLES</div>
+    <h2 class="reveal" data-step="d_head" style="font-size:28px;line-height:1.12;margin-bottom:14px;">What {html.escape(buyer)} Needs Built</h2>
+    <p class="reveal" data-step="d_sum" style="font-size:14.5px;line-height:1.48;color:var(--ink-muted);margin-bottom:16px;">{html.escape(exec_sum)}</p>
+    <ul class="reveal" data-step="d_list" style="list-style:none;">{deliv_items_html}</ul>
   </div>
 
-  <div class="scene" id="scene_brief">
-    <div class="reveal" data-step="buyer" style="font-size:12px;font-weight:800;letter-spacing:0.1em;color:var(--accent);text-transform:uppercase;margin-bottom:8px;">{html.escape(buyer)} · {html.escape(region)}</div>
-    <h2 class="reveal" data-step="title" style="font-size:{title_font}px;line-height:1.13;margin-bottom:18px;">{html.escape(full_title)}</h2>
-    {metrics_html}
-    <div class="reveal" data-step="scope">
-      <div style="font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:var(--signal);margin-bottom:8px;">WHAT THEY NEED</div>
-      <p style="font-size:15px;line-height:1.52;color:var(--ink-muted);margin-bottom:16px;">{html.escape(scope)}</p>
-    </div>
-    <div class="reveal" data-step="tags" style="display:flex;flex-wrap:wrap;gap:8px;">{tags_html}</div>
+  <div class="scene" id="scene_stack">
+    <div class="reveal" data-step="s_kicker" style="font-size:12px;font-weight:800;letter-spacing:0.12em;color:var(--signal);text-transform:uppercase;margin-bottom:8px;">STACK &amp; QUALIFICATION SIGNALS</div>
+    <h2 class="reveal" data-step="s_head" style="font-size:28px;line-height:1.12;margin-bottom:14px;">Tech Stack &amp; Good-to-Haves</h2>
+    <div class="reveal" data-step="s_tags" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;">{stack_pills_html}</div>
+    <div class="reveal" data-step="s_award">{award_block}</div>
+    <div class="reveal" data-step="s_reqs">{reqs_section}</div>
   </div>
 
   <div class="scene" id="scene_cta">
-    <div class="reveal" data-step="kicker" style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;">DAILY MATCHED BRIEFINGS</div>
-    <h1 class="reveal" data-step="headline" style="font-size:38px;line-height:1.08;margin-bottom:16px;">Get matched public-sector briefs delivered daily</h1>
-    <p class="reveal" data-step="sub" style="font-size:15px;line-height:1.48;color:var(--ink-muted);margin-bottom:26px;">Structured requirements, buyer context, and deadlines across UK, Ireland, Canada, Australia, and Europe.</p>
-    <div class="reveal" data-step="btn">
+    <div class="reveal" data-step="c_kicker" style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;">FULL BRIEF &amp; DOCUMENTS</div>
+    <h1 class="reveal" data-step="c_head" style="font-size:37px;line-height:1.08;margin-bottom:16px;">Access official documents &amp; bid criteria</h1>
+    <p class="reveal" data-step="c_sub" style="font-size:15px;line-height:1.48;color:var(--ink-muted);margin-bottom:24px;">Submission portal links, qualification checklists, and matched tenders across UK, Ireland, Canada, Australia, and Europe.</p>
+    <div class="reveal" data-step="c_btn">
       <span class="btn-cta" id="ctaBtn">Start 3-day free trial</span>
       <div style="margin-top:16px;font-size:16px;font-weight:700;color:var(--ink);">openittenders.com</div>
+      <div style="margin-top:8px;font-size:13px;font-weight:600;color:var(--ink-muted);">Share with someone in your community who bids on contracts like this</div>
     </div>
   </div>
 
@@ -600,27 +680,35 @@ window.__START_ANIM = () => {{
       }}).join(' ');
     }} else {{ pill.style.opacity = '0'; }}
     for (const seg of window.__TIMINGS) {{
-      if (seg.key === 'brief' && sec >= seg.start && !fired.has('b0')) {{
-        fired.add('b0');
+      if (seg.key === 'deliverables' && sec >= seg.start && !fired.has('d0')) {{
+        fired.add('d0');
         document.querySelectorAll('.scene').forEach(e => e.classList.remove('active'));
-        const sc = document.getElementById('scene_brief');
+        const sc = document.getElementById('scene_deliverables');
         sc.classList.add('active');
-        document.getElementById('topTag').textContent = 'TENDER BRIEF';
-        sc.querySelector('[data-step="buyer"]')?.classList.add('in');
-        sc.querySelector('[data-step="title"]')?.classList.add('in');
+        document.getElementById('topTag').textContent = 'DELIVERABLES';
+        sc.querySelector('[data-step="d_kicker"]')?.classList.add('in');
+        sc.querySelector('[data-step="d_head"]')?.classList.add('in');
+        sc.querySelector('[data-step="d_sum"]')?.classList.add('in');
       }}
-      if (seg.key === 'brief' && sec >= seg.start + 1.1 && !fired.has('b1')) {{
-        fired.add('b1');
-        const sc = document.getElementById('scene_brief');
-        sc.querySelector('[data-step="rule1"]')?.classList.add('in');
-        sc.querySelector('[data-step="metrics"]')?.classList.add('in');
-        sc.querySelector('[data-step="rule2"]')?.classList.add('in');
+      if (seg.key === 'deliverables' && sec >= seg.start + 2.6 && !fired.has('d1')) {{
+        fired.add('d1');
+        document.getElementById('scene_deliverables')?.querySelector('[data-step="d_list"]')?.classList.add('in');
       }}
-      if (seg.key === 'brief' && sec >= seg.start + 3.6 && !fired.has('b2')) {{
-        fired.add('b2');
-        const sc = document.getElementById('scene_brief');
-        sc.querySelector('[data-step="scope"]')?.classList.add('in');
-        sc.querySelector('[data-step="tags"]')?.classList.add('in');
+      if (seg.key === 'stack' && sec >= seg.start && !fired.has('s0')) {{
+        fired.add('s0');
+        document.querySelectorAll('.scene').forEach(e => e.classList.remove('active'));
+        const sc = document.getElementById('scene_stack');
+        sc.classList.add('active');
+        document.getElementById('topTag').textContent = 'GOOD-TO-HAVES';
+        sc.querySelector('[data-step="s_kicker"]')?.classList.add('in');
+        sc.querySelector('[data-step="s_head"]')?.classList.add('in');
+        sc.querySelector('[data-step="s_tags"]')?.classList.add('in');
+      }}
+      if (seg.key === 'stack' && sec >= seg.start + 2.2 && !fired.has('s1')) {{
+        fired.add('s1');
+        const sc = document.getElementById('scene_stack');
+        sc.querySelector('[data-step="s_award"]')?.classList.add('in');
+        sc.querySelector('[data-step="s_reqs"]')?.classList.add('in');
       }}
       if (seg.key === 'cta' && sec >= seg.start && !fired.has('c0')) {{
         fired.add('c0');
@@ -628,23 +716,23 @@ window.__START_ANIM = () => {{
         const sc = document.getElementById('scene_cta');
         sc.classList.add('active');
         document.getElementById('topTag').textContent = '3-DAY FREE TRIAL';
-        sc.querySelector('[data-step="kicker"]')?.classList.add('in');
-        sc.querySelector('[data-step="headline"]')?.classList.add('in');
+        sc.querySelector('[data-step="c_kicker"]')?.classList.add('in');
+        sc.querySelector('[data-step="c_head"]')?.classList.add('in');
       }}
       if (seg.key === 'cta' && sec >= seg.start + 0.9 && !fired.has('c1')) {{
         fired.add('c1');
         const sc = document.getElementById('scene_cta');
-        sc.querySelector('[data-step="sub"]')?.classList.add('in');
-        sc.querySelector('[data-step="btn"]')?.classList.add('in');
+        sc.querySelector('[data-step="c_sub"]')?.classList.add('in');
+        sc.querySelector('[data-step="c_btn"]')?.classList.add('in');
       }}
-      if (seg.key === 'cta' && sec >= seg.start + 2.6 && !fired.has('c_cur')) {{
+      if (seg.key === 'cta' && sec >= seg.start + 2.8 && !fired.has('c_cur')) {{
         fired.add('c_cur');
         const r = document.getElementById('ctaBtn').getBoundingClientRect();
         const cur = document.getElementById('cursor');
         cur.style.opacity = '1';
         requestAnimationFrame(() => {{ cur.style.transform = `translate(${{Math.round(r.left + r.width*0.55)}}px, ${{Math.round(r.top + r.height*0.55)}}px)`; }});
       }}
-      if (seg.key === 'cta' && sec >= seg.start + 3.4 && !fired.has('c_rip')) {{
+      if (seg.key === 'cta' && sec >= seg.start + 3.6 && !fired.has('c_rip')) {{
         fired.add('c_rip');
         const r = document.getElementById('ctaBtn').getBoundingClientRect();
         const rip = document.getElementById('ripple');
