@@ -278,7 +278,7 @@ const jsonLd = {
                       ? `<div><div style="font-size: var(--text-xs); color: var(--ink-muted); margin-bottom: 8px;">Direct tender documents (${docs.length})</div><div style="display: flex; flex-wrap: wrap; gap: 8px;">${docs
                           .map(
                             (d) =>
-                              `<a class="icon-btn" style="font-size: var(--text-xs); padding: 6px 10px;" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.title)} &nearr;</a>`
+                              `<a class="icon-btn" style="font-size: var(--text-xs); padding: 7px 11px; white-space: normal; text-align: left; max-width: 100%; overflow-wrap: anywhere; height: auto; line-height: 1.35;" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.title)} &nearr;</a>`
                           )
                           .join('')}</div></div>`
                       : ''
