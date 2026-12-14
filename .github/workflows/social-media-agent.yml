@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "17 */2 * * *"
   workflow_dispatch:
+    inputs:
+      slug:
+        description: "Optional specific tender slug to produce"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -43,7 +48,11 @@ jobs:
           GITHUB_RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: |
           set -o pipefail
-          if ! PYTHONPATH=ventures/tender-sniper python3 ventures/tender-sniper/social/run_social.py produce 2>&1 | tee /tmp/social_run.log; then
+          SLUG_ARG=""
+          if [ -n "${{ inputs.slug }}" ]; then
+            SLUG_ARG="--slug ${{ inputs.slug }}"
+          fi
+          if ! PYTHONPATH=ventures/tender-sniper python3 ventures/tender-sniper/social/run_social.py produce $SLUG_ARG 2>&1 | tee /tmp/social_run.log; then
             ERR=$(tail -n 12 /tmp/social_run.log | tr '\n' ' ')
             echo "::error::Social agent failed: $ERR"
             exit 1

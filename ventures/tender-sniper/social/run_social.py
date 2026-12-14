@@ -269,6 +269,30 @@ def cmd_produce(args: argparse.Namespace) -> int:
 
     if args.local_json:
         tender = _pick_local_tender(Path(args.local_json))
+    elif getattr(args, "slug", None):
+        if not secret:
+            raise RuntimeError("INTERNAL_DIGEST_SECRET is required when using --slug")
+        target_slug = str(args.slug).strip()
+        pool_res = _api_request("GET", f"{api_base}/api/internal/social/pool?limit=250", secret)
+        tender = next((t for t in (pool_res.get("tenders") or []) if t.get("slug") == target_slug), None)
+        if not tender:
+            # Fallback to local active.json if not in top 250 pool
+            active_path = REPO_ROOT / "output" / "data" / "v1" / "active.json"
+            if active_path.exists():
+                for item in json.loads(active_path.read_text(encoding="utf-8")):
+                    if item.get("slug") == target_slug:
+                        tender = {
+                            "slug": item["slug"],
+                            "uid": item.get("uid") or item["slug"],
+                            "region": item.get("region") or "UK",
+                            "country_code": item.get("country_code") or "GB",
+                            "title": item["title"],
+                            "buyer_name": (item.get("buyer") or {}).get("name") or "Public Buyer",
+                            "deadline_at": item.get("deadline_at"),
+                            "budget_eur": (item.get("budget") or {}).get("amount_eur"),
+                            "payload": item,
+                        }
+                        break
     else:
         if not secret:
             raise RuntimeError("INTERNAL_DIGEST_SECRET is required when not using --local-json")
@@ -426,6 +450,7 @@ def main() -> int:
     p_prod = sub.add_parser("produce", help="Select 1 random enriched tender, record 9:16 video + captions, submit for review")
     p_prod.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
     p_prod.add_argument("--local-json", help="Optional local active.json for offline/dry testing")
+    p_prod.add_argument("--slug", help="Optional specific tender slug to produce")
     p_prod.add_argument("--voice", default="en-US-AvaMultilingualNeural")
     p_prod.add_argument("--skip-media", action="store_true", help="Skip TTS/Playwright (copy generation only)")
     p_prod.add_argument("--dry-run", action="store_true", help="Do not update D1, Sheets, or Slack")
