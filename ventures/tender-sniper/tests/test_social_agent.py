@@ -57,7 +57,42 @@ class SocialAgentTests(unittest.TestCase):
         self.assertRegex(vo, r"one million pounds")
         self.assertRegex(vo, r"January twenty-second, twenty twenty-seven")
         self.assertRegex(vo, r"three-day trial")
+        self.assertIn("Open I T Tenders dot com", vo)
         self.assertNotRegex(vo, r"\d")
+
+    def test_complete_sentences_no_buyer_repetition_and_slot_rotation(self):
+        from datetime import datetime, timezone
+        from social.script_and_captions import select_social_variant
+
+        tender = {
+            "slug": "uk-fts-gb-waste-back-office",
+            "uid": "uk-fts-555",
+            "region": "UK",
+            "country_code": "GB",
+            "title": "Waste back-office and In-Cab Solution for Denbighshire County Council",
+            "buyer_name": "Denbighshire County Council",
+            "deadline_at": "2027-01-20T12:00:00Z",
+            "payload": {
+                "summary": (
+                    "Denbighshire County Council is seeking to procure and implement a new, modern integrated "
+                    "platform to manage waste, recycling and streetscene services. The Council wishes to appoint "
+                    "a single supplier under a multi-year framework agreement with optional extensions."
+                )
+            },
+        }
+        t1 = datetime(2026, 12, 14, 0, 17, tzinfo=timezone.utc)
+        t2 = datetime(2026, 12, 14, 2, 17, tzinfo=timezone.utc)
+        res1 = generate_social_copy(tender, now=t1)
+        res2 = generate_social_copy(tender, now=t2)
+
+        vo1 = res1["voiceover_script"]
+        self.assertNotIn("...", vo1)
+        self.assertEqual(vo1.count("Denbighshire County Council"), 1)
+        self.assertIn("Open I T Tenders dot com", vo1)
+        self.assertEqual(res1["theme"], "light")
+        self.assertEqual(res2["theme"], "dark")
+        self.assertNotEqual(select_social_variant(t1)["opener"], select_social_variant(t2)["opener"])
+        self.assertNotEqual(select_social_variant(t1)["closer"], select_social_variant(t2)["closer"])
 
     def test_validate_social_copy_rejects_opsec_leaks(self):
         with self.assertRaises(ValueError):

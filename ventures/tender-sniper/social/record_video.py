@@ -13,6 +13,7 @@ DEFAULT_VOICE = "en-US-AvaMultilingualNeural"
 DEFAULT_VOICE_RATE = "-4%"
 DEFAULT_VOICE_PITCH = "-2Hz"
 HERO_HOLD_SECONDS = 5.0
+CTA_HOLD_SECONDS = 6.0
 VIDEO_WIDTH = 1080
 VIDEO_HEIGHT = 1920
 
@@ -77,6 +78,7 @@ def record_screen_and_mux(
     voiceover_mp3: Path,
     output_mp4: Path,
     duration_sec: float,
+    theme: str = "dark",
 ) -> Path:
     """Record a 9:16 (1080x1920) smooth-scroll walkthrough of tender_url and mux audio."""
     from playwright.sync_api import sync_playwright
@@ -85,6 +87,7 @@ def record_screen_and_mux(
     # Match viewport & record_video_size 1:1 (exact 9:16 mobile ratio, DPR=1)
     # so Playwright fills 100% of the frame with zero grey margins; ffmpeg upscales to 1080x1920.
     vp_w, vp_h = 450, 800
+    chosen_theme = "light" if theme == "light" else "dark"
 
     with tempfile.TemporaryDirectory(prefix="oit_social_vid_") as tmp_dir:
         tmp_path = Path(tmp_dir)
@@ -93,6 +96,7 @@ def record_screen_and_mux(
             context = browser.new_context(
                 viewport={"width": vp_w, "height": vp_h},
                 device_scale_factor=1,
+                color_scheme=chosen_theme,
                 locale="en-GB",
                 user_agent=(
                     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
@@ -101,12 +105,14 @@ def record_screen_and_mux(
                 record_video_dir=str(tmp_path),
                 record_video_size={"width": vp_w, "height": vp_h},
             )
+            context.add_init_script(f"try {{ localStorage.setItem('ts-theme', '{chosen_theme}'); }} catch (e) {{}}")
             page = context.new_page()
             page.goto(tender_url, wait_until="domcontentloaded", timeout=45000)
             try:
                 page.wait_for_selector("main h1", timeout=15000)
             except Exception:
                 pass
+            page.evaluate(f"document.documentElement.setAttribute('data-theme', '{chosen_theme}')")
 
             # Guard against Cloudflare Pages SPA fallback serving the homepage instead of the tender
             h1_text = (page.evaluate("() => (document.querySelector('main h1')?.innerText || '').trim()") or "")
@@ -117,39 +123,47 @@ def record_screen_and_mux(
                     f"Target URL {tender_url} rendered homepage fallback instead of tender brief (h1={h1_text!r})"
                 )
 
-            # Hold static on the primary title / hero for the first 5 seconds (zero scrolling)
+            # Beat 1: Hold static on the primary title / hero for the first 5 seconds (zero scrolling)
             page.evaluate("window.scrollTo(0, 0)")
             page.wait_for_timeout(int(HERO_HOLD_SECONDS * 1000))
 
-            # Cap scroll depth to the tender brief (stop before Related Tenders / footer)
+            # Beat 2: Target the yellow trial CTA button (a.btn-primary[href*="#access"]) framed cleanly in view
             scroll_target = int(
                 page.evaluate(
                     """() => {
+                        const cta = document.querySelector('a.btn-primary[href*="#access"]')
+                            || document.querySelector('a.btn-primary');
+                        if (cta) {
+                            const rect = cta.getBoundingClientRect();
+                            const absTop = rect.top + window.scrollY;
+                            // Frame the yellow CTA button ~62% down the viewport so its section heading sits above it
+                            const targetY = Math.max(0, Math.round(absTop - window.innerHeight * 0.62));
+                            const maxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 0);
+                            return Math.min(targetY, maxScroll);
+                        }
                         const footer = document.querySelector('footer');
-                        const related = document.querySelector('#relatedTendersSection, .related-tenders, [data-related-tenders]');
-                        const stopEl = related || footer;
-                        const maxBriefY = stopEl
-                            ? Math.max(stopEl.offsetTop - window.innerHeight + 120, 300)
+                        const maxBriefY = footer
+                            ? Math.max(footer.offsetTop - window.innerHeight + 120, 300)
                             : Math.max(document.body.scrollHeight - window.innerHeight, 300);
-                        return Math.min(maxBriefY, 2200);
+                        return Math.min(maxBriefY, 1800);
                     }"""
                 )
             )
 
-            # Calm, linear, human-readable scroll over the remaining voiceover duration
-            scroll_duration = max(duration_sec - HERO_HOLD_SECONDS - 1.5, 8.0)
+            # Smooth eased scroll arriving at the yellow CTA button right before the closing upsell
+            scroll_duration = max(duration_sec - HERO_HOLD_SECONDS - CTA_HOLD_SECONDS, 6.0)
             fps = 24
             total_frames = max(int(scroll_duration * fps), 60)
             frame_ms = int((scroll_duration * 1000) / total_frames)
             for i in range(1, total_frames + 1):
                 progress = i / total_frames
-                # Gentle ease-in-out so start/stop feel natural
                 eased = progress * progress * (3.0 - 2.0 * progress)
                 y = int(scroll_target * eased)
                 page.evaluate(f"window.scrollTo(0, {y})")
                 page.wait_for_timeout(frame_ms)
 
-            page.wait_for_timeout(1500)
+            # Beat 3: Hold static on the yellow trial CTA button during the closing upsell
+            page.wait_for_timeout(int((CTA_HOLD_SECONDS + 1.0) * 1000))
             video = page.video
             context.close()
             browser.close()
