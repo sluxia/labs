@@ -19,11 +19,9 @@ VIDEO_HEIGHT = 1920
 
 def _polish_script_for_tts(script_text: str) -> str:
     """Make spoken text sound natural and conversational instead of robotic."""
-    text = " ".join((script_text or "").split())
-    text = text.replace("openittenders.com", "Open I T Tenders dot com")
-    text = text.replace(" — ", ", ").replace(" – ", ", ")
-    text = text.replace(" / ", " or ")
-    return text
+    from social.script_and_captions import normalize_voiceover_for_speech
+
+    return normalize_voiceover_for_speech(script_text)
 
 
 async def _synthesize_edge_tts(

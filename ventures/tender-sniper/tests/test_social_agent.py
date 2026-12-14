@@ -35,6 +35,30 @@ class SocialAgentTests(unittest.TestCase):
         self.assertLessEqual(len(res["captions"]["x"]), 280)
         self.assertIn("https://openittenders.com/tender/uk-nhs-cloud-modernization/", res["captions"]["linkedin"])
 
+    def test_voiceover_normalizes_numbers_currencies_dates_and_underscores(self):
+        tender = {
+            "slug": "uk-fts-gb-cpt-26-25-market-data-subscription",
+            "uid": "uk-fts-999",
+            "region": "UK",
+            "country_code": "GB",
+            "title": "CPT_26_25_Market_Data_Subscription",
+            "buyer_name": "Teesside University",
+            "deadline_at": "2027-01-22T12:00:00Z",
+            "payload": {
+                "budget": {"amount": 1000000, "currency": "GBP"},
+                "summary": "Cloud platform worth GBP 1,000,000 with 24/7 support due 2027-01-22.",
+            },
+        }
+        res = generate_social_copy(tender)
+        vo = res["voiceover_script"]
+        self.assertNotIn("_", vo)
+        self.assertNotIn("GBP", vo)
+        self.assertNotIn("2027-01-22", vo)
+        self.assertRegex(vo, r"one million pounds")
+        self.assertRegex(vo, r"January twenty-second, twenty twenty-seven")
+        self.assertRegex(vo, r"three-day trial")
+        self.assertNotRegex(vo, r"\d")
+
     def test_validate_social_copy_rejects_opsec_leaks(self):
         with self.assertRaises(ValueError):
             validate_social_copy(
