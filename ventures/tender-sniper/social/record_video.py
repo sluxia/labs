@@ -123,46 +123,98 @@ def record_screen_and_mux(
                     f"Target URL {tender_url} rendered homepage fallback instead of tender brief (h1={h1_text!r})"
                 )
 
-            # Beat 1: Hold static on the primary title / hero for the first 5 seconds (zero scrolling)
-            page.evaluate("window.scrollTo(0, 0)")
-            page.wait_for_timeout(int(HERO_HOLD_SECONDS * 1000))
-
-            # Beat 2: Target the yellow trial CTA button (a.btn-primary[href*="#access"]) framed cleanly in view
-            scroll_target = int(
-                page.evaluate(
-                    """() => {
-                        const cta = document.querySelector('a.btn-primary[href*="#access"]')
-                            || document.querySelector('a.btn-primary');
-                        if (cta) {
-                            const rect = cta.getBoundingClientRect();
-                            const absTop = rect.top + window.scrollY;
-                            // Frame the yellow CTA button ~62% down the viewport so its section heading sits above it
-                            const targetY = Math.max(0, Math.round(absTop - window.innerHeight * 0.62));
-                            const maxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 0);
-                            return Math.min(targetY, maxScroll);
-                        }
-                        const footer = document.querySelector('footer');
-                        const maxBriefY = footer
-                            ? Math.max(footer.offsetTop - window.innerHeight + 120, 300)
-                            : Math.max(document.body.scrollHeight - window.innerHeight, 300);
-                        return Math.min(maxBriefY, 1800);
-                    }"""
-                )
+            # Inject vector CSS spotlight & gentle zoom styles (stays razor-sharp unlike ffmpeg zoompan)
+            page.add_style_tag(
+                content="""
+                .oit-reel-focus {
+                    position: relative;
+                    z-index: 20;
+                    border-radius: 10px;
+                    padding: 8px 10px !important;
+                    margin-left: -10px !important;
+                    margin-right: -10px !important;
+                    box-shadow: 0 0 0 2px rgba(245, 184, 46, 0.92), 0 12px 32px rgba(0, 0, 0, 0.28);
+                    transform: scale(1.028);
+                    transform-origin: center center;
+                    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
+                }
+                .oit-reel-cta-focus {
+                    position: relative;
+                    z-index: 25;
+                    box-shadow: 0 0 0 4px rgba(245, 184, 46, 0.45), 0 0 28px rgba(245, 184, 46, 0.72) !important;
+                    transform: scale(1.06);
+                    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
+                }
+                """
             )
 
-            # Smooth eased scroll arriving at the yellow CTA button right before the closing upsell
-            scroll_duration = max(duration_sec - HERO_HOLD_SECONDS - CTA_HOLD_SECONDS, 6.0)
-            fps = 24
-            total_frames = max(int(scroll_duration * fps), 60)
-            frame_ms = int((scroll_duration * 1000) / total_frames)
-            for i in range(1, total_frames + 1):
-                progress = i / total_frames
-                eased = progress * progress * (3.0 - 2.0 * progress)
-                y = int(scroll_target * eased)
-                page.evaluate(f"window.scrollTo(0, {y})")
-                page.wait_for_timeout(frame_ms)
+            def _smooth_scroll(start_y: int, end_y: int, seconds: float) -> None:
+                fps = 24
+                frames = max(int(seconds * fps), 24)
+                frame_ms = int((seconds * 1000) / frames)
+                for idx in range(1, frames + 1):
+                    p = idx / frames
+                    eased = p * p * (3.0 - 2.0 * p)
+                    y = int(start_y + (end_y - start_y) * eased)
+                    page.evaluate(f"window.scrollTo(0, {y})")
+                    page.wait_for_timeout(frame_ms)
 
-            # Beat 3: Hold static on the yellow trial CTA button during the closing upsell
+            # Beat 1 (0–5s): Hold static on primary title / hero; spotlight title then key facts
+            page.evaluate("window.scrollTo(0, 0)")
+            page.evaluate("document.querySelector('article.sheet h1')?.classList.add('oit-reel-focus')")
+            page.wait_for_timeout(int((HERO_HOLD_SECONDS * 0.55) * 1000))
+            page.evaluate(
+                """() => {
+                    document.querySelector('article.sheet h1')?.classList.remove('oit-reel-focus');
+                    document.querySelector('article.sheet dl')?.classList.add('oit-reel-focus');
+                }"""
+            )
+            page.wait_for_timeout(int((HERO_HOLD_SECONDS * 0.45) * 1000))
+
+            # Locate Beat 2 (Public overview) and Beat 3 (Yellow trial CTA button)
+            targets = page.evaluate(
+                """() => {
+                    const maxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 0);
+                    const h2s = Array.from(document.querySelectorAll('article.sheet h2'));
+                    const overviewH2 = h2s.find(el => (el.innerText || '').toLowerCase().includes('overview')) || h2s[0];
+                    const overviewP = overviewH2 ? overviewH2.nextElementSibling : null;
+                    if (overviewP) overviewP.setAttribute('data-oit-overview', '1');
+                    const overviewY = overviewH2
+                        ? Math.min(Math.max(0, Math.round(overviewH2.getBoundingClientRect().top + window.scrollY - 120)), maxScroll)
+                        : Math.min(320, maxScroll);
+
+                    const cta = document.querySelector('a.btn-primary[href*="#access"]')
+                        || document.querySelector('a.btn-primary');
+                    const ctaY = cta
+                        ? Math.min(Math.max(0, Math.round(cta.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.60)), maxScroll)
+                        : Math.min(overviewY + 320, maxScroll);
+                    return { overviewY, ctaY };
+                }"""
+            )
+            overview_y = int(targets.get("overviewY", 0))
+            cta_y = int(targets.get("ctaY", overview_y))
+
+            # Beat 2 (Middle): Scroll to Public Overview & spotlight the scope paragraph while Ava reads it
+            middle_budget = max(duration_sec - HERO_HOLD_SECONDS - CTA_HOLD_SECONDS, 8.0)
+            scroll1_sec = min(3.0, middle_budget * 0.25)
+            scroll2_sec = min(3.5, middle_budget * 0.25)
+            overview_hold_sec = max(middle_budget - scroll1_sec - scroll2_sec, 3.0)
+
+            page.evaluate("document.querySelector('article.sheet dl')?.classList.remove('oit-reel-focus')")
+            _smooth_scroll(0, overview_y, scroll1_sec)
+            page.evaluate("document.querySelector('[data-oit-overview=\"1\"]')?.classList.add('oit-reel-focus')")
+            page.wait_for_timeout(int(overview_hold_sec * 1000))
+            page.evaluate("document.querySelector('[data-oit-overview=\"1\"]')?.classList.remove('oit-reel-focus')")
+
+            # Beat 3 (Closing ~6s): Scroll to the yellow trial CTA button, zoom & glow, and hold for the upsell
+            _smooth_scroll(overview_y, cta_y, scroll2_sec)
+            page.evaluate(
+                """() => {
+                    const cta = document.querySelector('a.btn-primary[href*="#access"]')
+                        || document.querySelector('a.btn-primary');
+                    if (cta) cta.classList.add('oit-reel-cta-focus');
+                }"""
+            )
             page.wait_for_timeout(int((CTA_HOLD_SECONDS + 1.0) * 1000))
             video = page.video
             context.close()
