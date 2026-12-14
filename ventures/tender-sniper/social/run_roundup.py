@@ -55,7 +55,7 @@ NON_ENGLISH_RE = re.compile(
 )
 
 LOGO_SVG = (
-    '<svg viewBox="0 0 384 288" width="34" height="26" aria-hidden="true">'
+    '<svg class="wordmark-mark" viewBox="0 0 384 288" width="22" height="16.5" aria-hidden="true">'
     '<path fill="currentColor" fill-rule="evenodd" d="M 86 0 L 384 0 L 384 46 L 340 46 L 340 288 '
     'L 294 288 L 294 46 L 172 46 L 172 202 A 86 86 0 0 1 86 288 A 86 86 0 0 1 0 202 L 0 86 '
     'A 86 86 0 0 1 86 0 Z M 86 46 A 40 40 0 0 0 46 86 L 46 202 A 40 40 0 0 0 126 202 L 126 86 '
@@ -195,6 +195,26 @@ def _prep_spoken_text(text: str) -> str:
     return normalize_voiceover_for_speech(s)
 
 
+def _is_outside_cooldown(tender: dict[str, Any], now: datetime, cooldown_days: int = 14) -> bool:
+    """Return True if tender has never been featured in a roundup or was featured >= cooldown_days ago."""
+    ts = str(tender.get("roundup_featured_at") or "").strip()
+    if not ts:
+        return True
+    try:
+        dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        return (now - dt).days >= cooldown_days
+    except Exception:
+        return True
+
+
+def _in_deadline_window(tender: dict[str, Any], min_days: int, max_days: int) -> bool:
+    """Enforce actionable bid buffer window (7-21d closing soon, 10-60d standard; never <7d or >60d)."""
+    days = _tender_days_left(tender)
+    if days is None:
+        return False
+    return min_days <= days <= max_days
+
+
 def select_roundup_set(
     pool: list[dict[str, Any]],
     *,
@@ -202,17 +222,22 @@ def select_roundup_set(
     now: datetime | None = None,
     theme_index: int | None = None,
 ) -> tuple[dict[str, str], list[dict[str, Any]]]:
-    """Select a dynamic roundup theme and its matching Top N English tenders."""
+    """Select a dynamic roundup theme and its matching Top N fresh English tenders in the actionable buffer window."""
     dt = now or datetime.now(timezone.utc)
     themes = build_roundup_themes()
-    start_idx = theme_index if theme_index is not None else (dt.timetuple().tm_yday * 3 + dt.hour // 8) % len(themes)
+    start_idx = theme_index if theme_index is not None else (dt.timetuple().tm_yday * 6 + dt.hour // 4) % len(themes)
 
     english_pool = [
         t for t in pool
         if _is_english_tender(t)
+        and _is_outside_cooldown(t, dt, cooldown_days=14)
         and (t.get("title") or (t.get("payload") or {}).get("title"))
         and (t.get("buyer_name") or ((t.get("payload") or {}).get("buyer") or {}).get("name"))
     ]
+
+    # Sort helper: strictly prioritize never-featured (roundup_featured_at IS NULL) first
+    def _unfeatured_rank(t: dict[str, Any]) -> int:
+        return 0 if not t.get("roundup_featured_at") else 1
 
     for offset in range(len(themes)):
         spec = themes[(start_idx + offset) % len(themes)]
@@ -223,29 +248,39 @@ def select_roundup_set(
             filtered = [t for t in filtered if spec["category"] in _tender_categories(t)]
 
         if spec["angle"] == "closing_soon":
-            with_dl = [t for t in filtered if _tender_days_left(t) is not None and (_tender_days_left(t) or 0) >= 1]
-            with_dl.sort(key=lambda t: (_tender_days_left(t) or 999, -_tender_budget_val(t)))
-            candidates = with_dl
+            # Closing soon urgency window: 7 to 21 days left
+            candidates = [t for t in filtered if _in_deadline_window(t, 7, 21)]
+            candidates.sort(key=lambda t: (_unfeatured_rank(t), _tender_days_left(t) or 999, -_tender_budget_val(t)))
         elif spec["angle"] == "highest_value":
-            with_b = [t for t in filtered if _tender_budget_val(t) > 0]
-            with_b.sort(key=lambda t: -_tender_budget_val(t))
-            candidates = with_b
+            # Standard actionable window: 10 to 60 days left with disclosed budget
+            candidates = [t for t in filtered if _in_deadline_window(t, 10, 60) and _tender_budget_val(t) > 0]
+            candidates.sort(key=lambda t: (_unfeatured_rank(t), -_tender_budget_val(t)))
         elif spec["angle"] == "recently_published":
-            filtered.sort(
+            candidates = [t for t in filtered if _in_deadline_window(t, 10, 60)]
+            candidates.sort(
+                key=lambda t: (
+                    _unfeatured_rank(t),
+                    str((t.get("payload") or {}).get("published_at") or t.get("updated_at") or ""),
+                ),
+                reverse=False,
+            )
+            # Keep unfeatured first, then newest published_at
+            candidates.sort(
                 key=lambda t: str((t.get("payload") or {}).get("published_at") or t.get("updated_at") or ""),
                 reverse=True,
             )
-            candidates = filtered
+            candidates.sort(key=_unfeatured_rank)
         else:
-            filtered.sort(key=lambda t: (-(float(t.get("score") or 0)), -_tender_budget_val(t)))
-            candidates = filtered
+            candidates = [t for t in filtered if _in_deadline_window(t, 10, 60)]
+            candidates.sort(key=lambda t: (_unfeatured_rank(t), -(float(t.get("score") or 0)), -_tender_budget_val(t)))
 
         if len(candidates) >= count:
             return spec, candidates[:count]
 
-    # Fallback: top English tenders globally
-    english_pool.sort(key=lambda t: (-(float(t.get("score") or 0)), -_tender_budget_val(t)))
-    return {"market": "ALL", "category": "all", "angle": "agency_friendly"}, english_pool[:count]
+    # Fallback: any English tenders in the global 7-60 day actionable window
+    fallback = [t for t in english_pool if _in_deadline_window(t, 7, 60)]
+    fallback.sort(key=lambda t: (_unfeatured_rank(t), -(float(t.get("score") or 0)), -_tender_budget_val(t)))
+    return {"market": "ALL", "category": "all", "angle": "agency_friendly"}, fallback[:count]
 
 
 def build_roundup_content(
@@ -646,7 +681,8 @@ def render_roundup_video(
   .scrim {{ position: fixed; inset: 0; background: var(--scrim); z-index: 1; }}
   .stage {{ position: relative; z-index: 2; width: 450px; height: 800px; padding: 36px 32px 30px; display: flex; flex-direction: column; justify-content: space-between; }}
   .masthead {{ display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--border); }}
-  .wordmark {{ display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15px; letter-spacing: -0.01em; color: var(--ink); }}
+  .wordmark {{ display: inline-flex; align-items: center; gap: 8px; font-family: 'Newsreader', Georgia, serif; font-weight: 600; font-size: 16px; letter-spacing: 0.055em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }}
+  .wordmark-mark {{ width: 22px; height: 16.5px; flex-shrink: 0; display: block; }}
   .tag {{ font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }}
   .scene {{ position: absolute; left: 32px; right: 32px; top: 92px; bottom: 158px; display: flex; flex-direction: column; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }}
   .scene.active {{ opacity: 1; }}
@@ -903,6 +939,20 @@ def main() -> int:
     (out_dir / "bundle.json").write_text(json.dumps(bundle, indent=2), encoding="utf-8")
 
     if not args.dry_run:
+        if secret:
+            featured_slugs = [str(t.get("slug") or (t.get("payload") or {}).get("slug") or "") for t in chosen]
+            featured_slugs = [s for s in featured_slugs if s]
+            if featured_slugs:
+                try:
+                    _api_request(
+                        "POST",
+                        f"{api_base}/api/internal/social/roundup-mark",
+                        secret,
+                        {"slugs": featured_slugs},
+                    )
+                except Exception as exc:
+                    print(f"[roundup] roundup-mark warning: {exc}", file=sys.stderr)
+
         run_url = os.environ.get("GITHUB_RUN_URL", str(out_dir))
         task_id = f"RND-{now.strftime('%Y%m%d-%H%M')}"
         caps = content["captions"]

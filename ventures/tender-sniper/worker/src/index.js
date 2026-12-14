@@ -2032,16 +2032,16 @@ export default {
         return jsonResponse(request, 200, { ok: true, updated: updates.length });
       }
 
-      // 18. Internal Social Media Agent Endpoints (uses 2 columns on live_tenders)
+      // 18. Internal Social Media Agent Endpoints (uses columns on live_tenders)
       if (request.method === 'GET' && path === '/api/internal/social/pool') {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
-        const limit = Math.min(200, Math.max(10, Number(url.searchParams.get('limit') || 150)));
+        const limit = Math.min(250, Math.max(10, Number(url.searchParams.get('limit') || 200)));
         const { results } = await env.DB.prepare(
-          `SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at
+          `SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at, roundup_featured_at
            FROM live_tenders
            WHERE title IS NOT NULL AND title != ''
              AND buyer_name IS NOT NULL AND buyer_name != ''
-           ORDER BY score DESC, updated_at DESC
+           ORDER BY (roundup_featured_at IS NULL) DESC, roundup_featured_at ASC, score DESC, updated_at DESC
            LIMIT ?`
         )
           .bind(limit)
@@ -2059,23 +2059,46 @@ export default {
             deadline_at: r.deadline_at,
             budget_eur: r.budget_eur,
             score: r.score,
+            roundup_featured_at: r.roundup_featured_at || null,
             payload,
           };
         });
         return jsonResponse(request, 200, { ok: true, count: tenders.length, tenders });
       }
 
+      if (request.method === 'POST' && path === '/api/internal/social/roundup-mark') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        let body = {};
+        try { body = await request.json(); } catch {}
+        const slugs = Array.isArray(body.slugs) ? body.slugs.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 20) : [];
+        const nowIso = new Date().toISOString();
+        let marked = 0;
+        for (const slug of slugs) {
+          const res = await env.DB.prepare('UPDATE live_tenders SET roundup_featured_at = ? WHERE slug = ?')
+            .bind(nowIso, slug)
+            .run();
+          marked += Number(res?.meta?.changes || 0);
+        }
+        return jsonResponse(request, 200, { ok: true, marked, updated_at: nowIso });
+      }
+
       if (request.method === 'GET' && path === '/api/internal/social/next') {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const nowMs = Date.now();
+        const minDl = new Date(nowMs + 7 * 86400_000).toISOString().slice(0, 10);
+        const maxDl = new Date(nowMs + 60 * 86400_000).toISOString().slice(0, 10);
         const { results } = await env.DB.prepare(
           `SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at
            FROM live_tenders
            WHERE social_status IS NULL
              AND title IS NOT NULL AND title != ''
              AND buyer_name IS NOT NULL AND buyer_name != ''
+             AND (deadline_at IS NULL OR deadline_at = '' OR (substr(deadline_at, 1, 10) >= ? AND substr(deadline_at, 1, 10) <= ?))
            ORDER BY updated_at DESC, score DESC
            LIMIT 25`
-        ).all();
+        )
+          .bind(minDl, maxDl)
+          .all();
 
         const candidate = pickRandomSocialCandidate(results || []);
         if (!candidate) {
@@ -2176,20 +2199,37 @@ export default {
     };
 
     const run = async () => {
-      if (cron === '7,37 * * * *') {
+      const dt = new Date(event?.scheduledTime || Date.now());
+      const hour = dt.getUTCHours();
+      const minute = dt.getUTCMinutes();
+
+      // 1. Daily sync at 06:00 UTC
+      if (hour === 6 && minute === 0) {
+        await dispatch('tender-sniper-daily.yml');
+      }
+
+      // 2. Enrichment backfill every 30 min (:00 / :30) while un-enriched tenders exist in D1
+      if (minute === 0 || minute === 30) {
         const row = await env.DB.prepare(
           "SELECT COUNT(*) AS remaining FROM live_tenders WHERE analysis_json IS NULL OR analysis_json = ''"
         ).first();
         const remaining = Number(row?.remaining || 0);
-        if (remaining <= 0) {
+        if (remaining > 0) {
+          await dispatch('tender-sniper-enrich-backfill.yml', { batch_size: '25' });
+        } else {
           console.log('[cron] enrichment backfill complete (0 remaining); skipping dispatch');
-          return;
         }
-        await dispatch('tender-sniper-enrich-backfill.yml', { batch_size: '25' });
-      } else if (cron === '17 */2 * * *') {
+      }
+
+      // 3. Single-tender social reel every 2 hours (even hours at :15 UTC)
+      if (hour % 2 === 0 && minute === 15) {
         await dispatch('social-media-agent.yml');
-      } else if (cron === '0 6 * * *') {
-        await dispatch('tender-sniper-daily.yml');
+      }
+
+      // 4. Top 3 / Top 5 roundup reel every 4 hours (0,4,8,12,16,20 at :45 UTC)
+      if (hour % 4 === 0 && minute === 45) {
+        const count = (Math.floor(hour / 4) % 2 === 0) ? '3' : '5';
+        await dispatch('social-roundup-agent.yml', { theme: 'auto', count });
       }
     };
 

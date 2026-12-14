@@ -31,13 +31,51 @@ class RoundupAgentTests(unittest.TestCase):
         self.assertNotIn('"', cleaned)
 
     def test_roundup_filters_non_english_and_omits_undisclosed(self):
+        from datetime import datetime, timedelta, timezone
+
+        now = datetime.now(timezone.utc)
+        d12 = (now + timedelta(days=12)).strftime("%Y-%m-%d")
+        d15 = (now + timedelta(days=15)).strftime("%Y-%m-%d")
+        d18 = (now + timedelta(days=18)).strftime("%Y-%m-%d")
+        d2 = (now + timedelta(days=2)).strftime("%Y-%m-%d")
+        d90 = (now + timedelta(days=90)).strftime("%Y-%m-%d")
+        recent_feat = (now - timedelta(days=3)).isoformat()
+
         pool = [
+            {
+                "slug": "uk-too-soon",
+                "region": "UK",
+                "title": "Impossible Two-Day Tender",
+                "buyer_name": "Fast Council",
+                "deadline_at": d2,
+                "score": 99,
+                "payload": {"summary": "Too short for agencies to bid."},
+            },
+            {
+                "slug": "uk-too-far",
+                "region": "UK",
+                "title": "Ninety-Day Future Tender",
+                "buyer_name": "Future Council",
+                "deadline_at": d90,
+                "score": 99,
+                "payload": {"summary": "Too far out for urgency."},
+            },
+            {
+                "slug": "uk-cooldown",
+                "region": "UK",
+                "title": "Already Featured Yesterday",
+                "buyer_name": "Repeat Council",
+                "deadline_at": d15,
+                "score": 99,
+                "roundup_featured_at": recent_feat,
+                "payload": {"summary": "Should be skipped during 14-day cooldown."},
+            },
             {
                 "slug": "uk-1",
                 "region": "UK",
                 "title": 'Tender 69/2026 - Empowering Business Through AI Awareness',
                 "buyer_name": "Newry Council",
-                "deadline_at": "2027-02-01",
+                "deadline_at": d12,
                 "score": 90,
                 "payload": {
                     "budget": {"amount": 90000, "currency": "GBP"},
@@ -49,7 +87,7 @@ class RoundupAgentTests(unittest.TestCase):
                 "region": "UK",
                 "title": "Dangosfwrdd Map Gwasanaethau Chwaraeon",
                 "buyer_name": "Sport Wales",
-                "deadline_at": "2027-02-02",
+                "deadline_at": d15,
                 "score": 95,
                 "payload": {"summary": "Mae Chwaraeon Cymru wedi datblygu diffiniad cyffredin."},
             },
@@ -58,7 +96,7 @@ class RoundupAgentTests(unittest.TestCase):
                 "region": "UK",
                 "title": "Cloud Hosting Modernization Platform",
                 "buyer_name": "UK Sport",
-                "deadline_at": "2027-02-05",
+                "deadline_at": d15,
                 "score": 88,
                 "payload": {
                     "budget": {},
@@ -70,7 +108,7 @@ class RoundupAgentTests(unittest.TestCase):
                 "region": "UK",
                 "title": "Enterprise Data Analytics Warehouse",
                 "buyer_name": "HM Land Registry",
-                "deadline_at": "2027-02-10",
+                "deadline_at": d18,
                 "score": 85,
                 "payload": {
                     "budget": {"amount": 450000, "currency": "GBP"},
@@ -78,9 +116,13 @@ class RoundupAgentTests(unittest.TestCase):
                 },
             },
         ]
-        spec, chosen = select_roundup_set(pool, count=3, theme_index=0)
+        spec, chosen = select_roundup_set(pool, count=3, now=now, theme_index=0)
+        chosen_slugs = [c["slug"] for c in chosen]
         self.assertEqual(len(chosen), 3)
-        self.assertNotIn("uk-welsh", [c["slug"] for c in chosen])
+        self.assertNotIn("uk-welsh", chosen_slugs)
+        self.assertNotIn("uk-too-soon", chosen_slugs)
+        self.assertNotIn("uk-too-far", chosen_slugs)
+        self.assertNotIn("uk-cooldown", chosen_slugs)
         content = build_roundup_content(spec, chosen, visual_theme="light")
         self.assertIn("A I Awareness", content["voiceover_script"])
         self.assertIn("Open I T Tenders dot com", content["voiceover_script"])
