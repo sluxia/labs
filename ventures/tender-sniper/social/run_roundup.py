@@ -402,10 +402,21 @@ def build_roundup_content(
     if len(x_text) > 280:
         x_text = f"{x_first[:220].rsplit(' ', 1)[0]} — 3-day free trial: {x_url}"[:280]
 
+    # Single unified publish-ready caption (<= 260 chars, works everywhere + Buffer/Make ready)
+    uni_tags = "#GovTech #ITTenders #PublicSectorIT"
+    uni_items = ", ".join(f"{c['buyer']}{' (' + c['budget'] + ')' if c['budget'] else ''}" for c in cards[:3])
+    uni_core = f"{headline}: {uni_items}."
+    unified = f"{uni_core} 3-day free trial: {x_url} {uni_tags}"
+    if len(unified) > 260:
+        avail = max(40, 260 - len(f" 3-day free trial: {x_url} {uni_tags}"))
+        uni_core = uni_core[:avail].rsplit(" ", 1)[0].rstrip(",;:-(") + "."
+        unified = f"{uni_core} 3-day free trial: {x_url} {uni_tags}"
+
     validated = validate_social_copy(
         {
             "voiceover_script": " ".join(s for _, s in segments),
             "theme": visual_theme,
+            "caption": unified,
             "captions": {
                 "linkedin": linkedin,
                 "instagram": instagram,
@@ -425,6 +436,7 @@ def build_roundup_content(
         "cards": cards,
         "segments": segments,
         "voiceover_script": validated["voiceover_script"],
+        "caption": validated["caption"],
         "captions": validated["captions"],
     }
 
@@ -926,17 +938,20 @@ def main() -> int:
         duration_sec = render_roundup_video(content, output_mp4=mp4_path, voice=args.voice)
 
     bundle = {
+        "kind": "roundup",
         "slug": slug,
         "headline": content["headline"],
+        "title": content["headline"],
+        "tender_url": "https://openittenders.com/",
         "theme": visual_theme,
         "count": len(chosen),
         "duration_sec": duration_sec,
         "voiceover_script": content["voiceover_script"],
+        "caption": content["caption"],
         "captions": content["captions"],
         "files": {"video_mp4": str(mp4_path)},
         "created_at": now.isoformat(),
     }
-    (out_dir / "bundle.json").write_text(json.dumps(bundle, indent=2), encoding="utf-8")
 
     if not args.dry_run:
         if secret:
@@ -955,19 +970,23 @@ def main() -> int:
 
         run_url = os.environ.get("GITHUB_RUN_URL", str(out_dir))
         task_id = f"RND-{now.strftime('%Y%m%d-%H%M')}"
-        caps = content["captions"]
         review_msg = (
             f"🔎 `@agent-social-media` submitted *{task_id}* (Roundup · {visual_theme}) for `@mgr-reviewer`: *{content['headline']}*\n"
-            f"• *Artifacts:* {run_url}\n"
-            f"• *Goal:* High-save Top {len(chosen)} countdown reel driving 3-day free trial signups on openittenders.com\n\n"
-            f"*LinkedIn:*\n```{caps['linkedin']}```\n"
-            f"*X:* ```{caps['x']}```"
+            f"• *Slug:* `{slug}`\n"
+            f"• *Artifacts:* {run_url}\n\n"
+            f"*Unified Caption:*\n```{content['caption']}```"
         )
-        uploaded = _upload_file_to_slack("SLACK_CH_REVIEWS", mp4_path, f"{slug}.mp4", review_msg)
-        if not uploaded:
-            _post_slack("SLACK_CH_REVIEWS", review_msg, username="agent-social-media")
+        thread_ts = _upload_file_to_slack("SLACK_CH_REVIEWS", mp4_path, f"{slug}.mp4", review_msg)
+        if not thread_ts:
+            thread_ts = _post_slack("SLACK_CH_REVIEWS", review_msg, username="agent-social-media") or ""
+        if thread_ts and thread_ts != "ok":
+            bundle["review_thread_ts"] = thread_ts
+            bundle["task_id"] = task_id
 
-    print(json.dumps({"ok": True, "slug": slug, "headline": content["headline"], "theme": visual_theme, "duration_sec": duration_sec}))
+    bundle_path = out_dir / "bundle.json"
+    bundle_path.write_text(json.dumps(bundle, indent=2), encoding="utf-8")
+
+    print(json.dumps({"ok": True, "slug": slug, "headline": content["headline"], "theme": visual_theme, "bundle_path": str(bundle_path), "duration_sec": duration_sec}))
     return 0
 
 

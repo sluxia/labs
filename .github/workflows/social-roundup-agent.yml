@@ -44,6 +44,7 @@ jobs:
           python3 -m playwright install --with-deps chromium
 
       - name: Produce 9:16 Roundup Reel (Continuous Pexels B-Roll + WordBoundary Karaoke Captions)
+        id: produce
         env:
           INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
@@ -59,6 +60,22 @@ jobs:
             echo "::error::Roundup agent failed: $ERR"
             exit 1
           fi
+          BUNDLE=$(tail -n 1 /tmp/roundup_run.log | python3 -c "import sys,json; print(json.load(sys.stdin).get('bundle_path',''))" 2>/dev/null || true)
+          echo "bundle_path=$BUNDLE" >> "$GITHUB_OUTPUT"
+
+      - name: Run AI @mgr-reviewer (QA + Rubric + Forward APPROVED to #agent-social)
+        if: steps.produce.outputs.bundle_path != ''
+        env:
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CH_REVIEWS: ${{ secrets.SLACK_CH_REVIEWS }}
+          SLACK_CH_SOCIAL: ${{ secrets.SLACK_CH_SOCIAL }}
+        run: |
+          PYTHONPATH=ventures/tender-sniper python3 ventures/tender-sniper/social/mgr_review.py --bundle "${{ steps.produce.outputs.bundle_path }}"
 
       - name: Upload produced roundup artifact
         uses: actions/upload-artifact@v4
