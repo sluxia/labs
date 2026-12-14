@@ -1860,7 +1860,12 @@ export default {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
         const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 25)));
         const { results: rows } = await env.DB.prepare(
-          'SELECT payload_json FROM live_tenders WHERE analysis_json IS NULL ORDER BY score DESC LIMIT ?'
+          `SELECT payload_json FROM (
+             SELECT payload_json FROM live_tenders
+             WHERE analysis_json IS NULL
+             ORDER BY score DESC
+             LIMIT 100
+           ) ORDER BY RANDOM() LIMIT ?`
         )
           .bind(limit)
           .all();
