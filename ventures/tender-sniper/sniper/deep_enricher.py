@@ -36,7 +36,7 @@ from typing import Any
 from sniper.http_client import get_json, get_text
 
 MAX_GEMINI_CHARS = 90_000
-MAX_GROQ_CHARS = 16_000  # Fits comfortably inside Groq Free Plan 8K TPM cap
+MAX_GROQ_CHARS = 6_500  # Keeps total prompt + system + output well under Groq Free Plan 8K TPM (prevents HTTP 413)
 
 ANALYSIS_SYSTEM_PROMPT = (
     "You are a senior B2B public-sector IT bid director helping software, cloud, data, "
