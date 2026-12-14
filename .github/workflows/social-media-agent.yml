@@ -34,7 +34,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            npx --yes wrangler@3 d1 migrations apply open-it-tenders-db --remote
+            if ! npx --yes wrangler@3 d1 execute open-it-tenders-db --remote --command "SELECT social_status FROM live_tenders LIMIT 1;" >/dev/null 2>&1; then
+              npx --yes wrangler@3 d1 execute open-it-tenders-db --remote --file=migrations/004_social_fields.sql
+            fi
             npx --yes wrangler@3 deploy
           else
             echo "Skipping Worker deploy (CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID not set)"
