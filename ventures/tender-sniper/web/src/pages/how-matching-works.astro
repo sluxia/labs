@@ -3,21 +3,34 @@ import Layout from '../layouts/Layout.astro';
 import { AEO_GUIDES, PHASE_1_MARKETS, absUrl } from '../lib/discovery.js';
 import { withBase } from '../lib/tenders.js';
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'Article',
-  headline: 'How Preference-Matched IT Tender Briefings Work',
-  description:
-    'How Open IT Tenders consolidates multi-market procurement notices, removes duplicates and non-IT noise, and delivers daily qualification briefs matched to each agency.',
-  author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
-  publisher: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
-  mainEntityOfPage: absUrl(Astro.site, '/how-matching-works/'),
-};
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: 'How Preference-Matched IT Tender Briefings Work',
+    description:
+      'How Open IT Tenders consolidates multi-market procurement notices, removes duplicates and non-IT noise, and delivers structured qualification briefs matched to each agency.',
+    datePublished: '2026-12-13',
+    dateModified: '2026-12-14',
+    author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    publisher: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    mainEntityOfPage: absUrl(Astro.site, '/how-matching-works/'),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: absUrl(Astro.site, '/') },
+      { '@type': 'ListItem', position: 2, name: 'How Matching Works', item: absUrl(Astro.site, '/how-matching-works/') },
+    ],
+  },
+];
 ---
 <Layout
   title="How Preference-Matched IT Tender Briefings Work | Open IT Tenders"
   description="See how Open IT Tenders consolidates fragmented procurement boards, removes non-IT noise and duplicate listings, and matches contracts to your agency's deal filters."
   jsonLd={jsonLd}
+  ogType="article"
 >
   <article class="sheet">
     <h1>How Preference-Matched IT Tender Briefings Work</h1>

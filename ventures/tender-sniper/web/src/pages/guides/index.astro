@@ -3,14 +3,24 @@ import Layout from '../../layouts/Layout.astro';
 import { AEO_GUIDES, PHASE_1_MARKETS, absUrl } from '../../lib/discovery.js';
 import { withBase } from '../../lib/tenders.js';
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'CollectionPage',
-  name: 'IT Tender Qualification & Market Guides for Agencies',
-  description:
-    'Practical procurement briefing guides for software, cloud, data, cybersecurity, and AI consultancies bidding across the UK, Ireland, Australia, Canada, and English-language Europe.',
-  url: absUrl(Astro.site, '/guides/'),
-};
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'IT Tender Qualification & Market Guides for Agencies',
+    description:
+      'Practical procurement briefing guides for software, cloud, data, cybersecurity, and AI consultancies bidding across the UK, Ireland, Australia, Canada, and English-language Europe.',
+    url: absUrl(Astro.site, '/guides/'),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: absUrl(Astro.site, '/') },
+      { '@type': 'ListItem', position: 2, name: 'Agency Guides', item: absUrl(Astro.site, '/guides/') },
+    ],
+  },
+];
 ---
 <Layout
   title="Agency IT Tender Guides | Open IT Tenders"

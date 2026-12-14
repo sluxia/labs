@@ -4,6 +4,8 @@ export function GET({ site }) {
   const body = [
     'User-agent: *',
     'Allow: /',
+    'Disallow: /workspace/',
+    'Disallow: /signin/',
     'Disallow: /archive-bulk-export/',
     'Disallow: /internal-feed/',
     '',

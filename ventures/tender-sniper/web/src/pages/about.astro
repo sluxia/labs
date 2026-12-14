@@ -3,10 +3,29 @@ import Layout from '../layouts/Layout.astro';
 import { withBase } from '../lib/tenders.js';
 
 const BRAND_NAME = 'Open IT Tenders';
+const siteOrigin = (Astro.site ? Astro.site.origin : 'https://openittenders.com').replace(/\/$/, '');
+const aboutJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: `About ${BRAND_NAME}`,
+    url: `${siteOrigin}${withBase('/about/')}`,
+    description: `How ${BRAND_NAME} structures public-sector software, cloud, cybersecurity, data, and AI procurement notices across five English-speaking markets into decision-ready bid briefs.`,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteOrigin}${withBase('/')}` },
+      { '@type': 'ListItem', position: 2, name: 'About', item: `${siteOrigin}${withBase('/about/')}` },
+    ],
+  },
+];
 ---
 <Layout
   title={`About | ${BRAND_NAME}`}
   description={`How ${BRAND_NAME} structures public-sector software, cloud, cybersecurity, data, and AI procurement notices across five English-speaking markets into decision-ready bid briefs.`}
+  jsonLd={aboutJsonLd}
 >
   <article class="sheet" style="margin-bottom: 32px;">
     <h1>About {BRAND_NAME}</h1>
