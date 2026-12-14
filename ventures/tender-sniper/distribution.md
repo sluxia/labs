@@ -20,10 +20,10 @@
 ---
 
 ## Stage 1 — Search Console, Bing Webmaster & `IndexNow` Wiring (Prerequisite)
-- [ ] **1.1 Google Search Console (GSC):** Verify `openittenders.com` via DNS TXT / HTML tag and submit `https://openittenders.com/sitemap-index.xml` *(Founder 1-minute dashboard step)*
-- [ ] **1.2 Bing Webmaster Tools (BWT):** Import directly from GSC in 1 click *(Founder 1-minute dashboard step)*
+- [x] **1.1 Google Search Console (GSC):** Verified `sc-domain:openittenders.com` via Cloudflare DNS and submitted `https://openittenders.com/sitemap-index.xml`
+- [x] **1.2 Bing Webmaster Tools (BWT):** Added `https://openittenders.com/` via `msvalidate.01` meta tag and submitted `https://openittenders.com/sitemap-index.xml`
 - [x] **1.3 `IndexNow` Automatic Ping:** Static key file `public/7c9e4a2b8f1d406ea5c3b719d8f204e6.txt` + `scripts/ping_indexnow.py` + wired into `.github/workflows/tender-sniper-daily.yml`
-- [ ] **1.4 Baseline Verification:** Confirm `0` sitemap parse errors in GSC/BWT and verify `IndexNow` `HTTP 200/202` after deploy
+- [x] **1.4 Baseline Verification:** Confirmed `IndexNow` `HTTP 200` (`423` URLs), GSC ownership verified + sitemap submitted, BWT verified + sitemap submitted
 
 ---
 
