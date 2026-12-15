@@ -45,7 +45,7 @@
 
 ## Stage 4 — Referral & Co-Marketing Kit for Adjacent Gatekeepers (Item #5)
 - [x] **4.1** Capture `?ref=` / `?via=` referral attribution (30-day **first-touch** lock) validated against D1 `partners` allowlist + anti-self-referral check (`users.referred_by` + Stripe Checkout & Subscription `metadata[referred_by]`)
-- [x] **4.2** Build `/partners/` landing page with editorial hero image (`partners-hero.jpg`) and explicit payout terms (30% recurring, paid monthly on the 1st via Wise or PayPal after 30-day refund hold, `$50` min threshold with rollover)
+- [x] **4.2** Build `/partners/` landing page with editorial hero image (`partners-hero.jpg`) and explicit payout terms (10% recurring = `$7.90/mo` per `$79/mo` Pro subscriber, paid monthly on the 1st via Wise or PayPal after 30-day refund hold, `$50` min threshold with rollover, plus 30-day first-touch `oit_utm` attribution capture)
 - [x] **4.3** Build copy-paste Readiness Checker link & HTML badge snippets with 1-click Copy buttons + Turnstile-protected application form
 - [x] **4.4** Seeded & verified **505 / 505 (`100%` DNS `MX`-verified)** boutique SME partner gatekeeper leads in D1 `partner_leads` across UK, Australia, Canada, Ireland, and English-speaking EU (`0` non-MX or bounceable domains, `0` mega-corps/universities)
 - [x] **4.5** Built D1 `partner_commissions` auto-ledger (`007_partners_and_commissions.sql`), Stripe `invoice.paid` / `charge.refunded` / `charge.dispute.created` webhook handlers, and `/api/internal/partners*` admin routes (`POST /partners`, `GET /partners`, `GET /partners/payout-preview`, `POST /partners/mark-paid`) for founder-approved monthly Wise/PayPal payouts (documented in [`OPERATIONS.md`](./OPERATIONS.md))

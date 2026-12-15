@@ -15,7 +15,7 @@ Open IT Tenders monitors official public-sector procurement portals across the U
 
 1. **Public Discovery (`https://openittenders.com`):** Searchable index of open English-language IT tenders, regional and buyer capability guides, 18 RSS feeds (`/feeds/`), weekly digests (`/digest/`), and the ungated Public Tender Readiness and Turnover Checker (`/tools/readiness-check/`).
 2. **Pro Plan (`$79/month` with 3-day free trial):** Daily preference-matched email digests from Maria, signed HTTPS webhook delivery, saved agency Business Profile and 122+ certification/framework matching, cross-device tender shortlists, and deep bid briefs inside `/workspace/`.
-3. **Partner Referral Program (`/partners/`):** 30% recurring revenue share (`$23.70/month` per active Pro subscriber) for approved public-sector bid writers, Cyber Essentials / ISO 27001 / IRAP / SOC 2 assessors, and fractional CTOs, paid monthly on the 1st via Wise or PayPal after a 30-day refund hold (`$50` minimum payout threshold).
+3. **Partner Referral Program (`/partners/`):** 10% recurring revenue share (`$7.90/month` per active Pro subscriber) for approved public-sector bid writers, Cyber Essentials / ISO 27001 / IRAP / SOC 2 assessors, and fractional CTOs, paid monthly on the 1st via Wise or PayPal after a 30-day refund hold (`$50` minimum payout threshold).
 4. **Governance Boundaries:** Enforced via [`company-core/governance/policy.json`](../../company-core/governance/policy.json). Autonomous spend cap is `$0.00`; outbound spend, monthly partner payouts, and new roles require explicit founder approval.
 
 ## Repository Layout

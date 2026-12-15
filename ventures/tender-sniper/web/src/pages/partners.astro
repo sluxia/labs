@@ -8,7 +8,7 @@ const pageUrl = absUrl(Astro.site, '/partners/');
 const partnerFaqs = [
   {
     q: 'How much do partners earn on each referred agency?',
-    a: 'Approved partners earn a 30 percent recurring revenue share ($23.70 per month on the $79/month Pro Plan) for as long as the referred agency remains subscribed.',
+    a: 'Approved partners earn a 10 percent recurring revenue share ($7.90 per month on the $79/month Pro Plan) for as long as the referred agency remains subscribed.',
   },
   {
     q: 'How are partner referrals tracked?',
@@ -35,7 +35,7 @@ const jsonLd = [
     name: 'Open IT Tenders Partner Program',
     url: pageUrl,
     description:
-      'Earn 30 percent recurring revenue share referring software, cloud, cybersecurity, and AI agencies to Open IT Tenders. Built for compliance assessors and freelance IT bid writers.',
+      'Earn 10 percent recurring revenue share referring software, cloud, cybersecurity, and AI agencies to Open IT Tenders. Built for compliance assessors and freelance IT bid writers.',
   },
   {
     '@context': 'https://schema.org',
@@ -58,7 +58,7 @@ const jsonLd = [
 ---
 <Layout
   title="Partner Program for Compliance Assessors & Bid Writers | Open IT Tenders"
-  description="Earn 30% recurring revenue share referring software, cloud, cybersecurity, and AI agencies to Open IT Tenders. Free co-marketing links and live tender feeds included."
+  description="Earn 10% recurring revenue share referring software, cloud, cybersecurity, and AI agencies to Open IT Tenders. Free co-marketing links and live tender feeds included."
   jsonLd={jsonLd}
 >
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer is:inline></script>
@@ -180,7 +180,7 @@ const jsonLd = [
       <div>
         <h1 style="margin: 0 0 14px;">Partner Program for Compliance Assessors and IT Bid Writers</h1>
         <p class="hero-subtitle" style="margin: 0 0 22px;">
-          Earn 30 percent recurring revenue ($23.70/month per active Pro subscriber) by connecting your agency clients to active public-sector software, cloud, cybersecurity, data, and AI contracts across the UK, Ireland, Australia, Canada, and English-language Europe.
+          Earn 10 percent recurring revenue ($7.90/month per active Pro subscriber) by connecting your agency clients to active public-sector software, cloud, cybersecurity, data, and AI contracts across the UK, Ireland, Australia, Canada, and English-language Europe.
         </p>
         <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
           <a class="btn-primary" href="#apply">Request partner code</a>
@@ -356,6 +356,31 @@ const jsonLd = [
         }
         if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
         try {
+          let utmLine = '';
+          try {
+            const qs = new URLSearchParams(window.location.search);
+            let u = null;
+            if (qs.get('utm_source') || qs.get('utm_campaign')) {
+              u = {
+                source: qs.get('utm_source') || '',
+                medium: qs.get('utm_medium') || '',
+                campaign: qs.get('utm_campaign') || '',
+                content: qs.get('utm_content') || '',
+              };
+            } else {
+              u = JSON.parse(localStorage.getItem('oit_utm') || 'null');
+            }
+            if (u && (u.source || u.medium || u.campaign)) {
+              const parts = [
+                u.source ? `utm_source=${u.source}` : '',
+                u.medium ? `utm_medium=${u.medium}` : '',
+                u.campaign ? `utm_campaign=${u.campaign}` : '',
+                u.content ? `utm_content=${u.content}` : '',
+              ].filter(Boolean);
+              if (parts.length) utmLine = `\n\n[Attribution] ${parts.join(' | ')}`;
+            }
+          } catch {}
+
           const res = await fetch('/api/contact', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -364,7 +389,7 @@ const jsonLd = [
               work_email: email,
               company,
               topic: `Partner Application (${ptype})`,
-              message: `[Partner Program] Type: ${ptype}\n\n${notes}`,
+              message: `[Partner Program] Type: ${ptype}\n\n${notes}${utmLine}`,
               website: hp,
               turnstile_token: tsInput ? tsInput.value : '',
             }),

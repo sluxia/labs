@@ -138,6 +138,36 @@ const intlCategoryCombos = [
               localStorage.setItem('oit_ref', JSON.stringify({ code: refParam.trim().toLowerCase(), ts: Date.now() }));
             }
           }
+          const qs = new URLSearchParams(window.location.search);
+          const utmSource = (qs.get('utm_source') || '').trim().slice(0, 80);
+          const utmMedium = (qs.get('utm_medium') || '').trim().slice(0, 80);
+          const utmCampaign = (qs.get('utm_campaign') || '').trim().slice(0, 120);
+          const utmContent = (qs.get('utm_content') || '').trim().slice(0, 120);
+          if (utmSource || utmMedium || utmCampaign) {
+            const existingUtmRaw = localStorage.getItem('oit_utm');
+            let keepExistingUtm = false;
+            if (existingUtmRaw) {
+              try {
+                const parsedUtm = JSON.parse(existingUtmRaw);
+                if (parsedUtm?.source && Date.now() - Number(parsedUtm.ts || 0) < 30 * 24 * 60 * 60 * 1000) {
+                  keepExistingUtm = true;
+                }
+              } catch {}
+            }
+            if (!keepExistingUtm) {
+              localStorage.setItem(
+                'oit_utm',
+                JSON.stringify({
+                  source: utmSource,
+                  medium: utmMedium,
+                  campaign: utmCampaign,
+                  content: utmContent,
+                  landing: window.location.pathname,
+                  ts: Date.now(),
+                })
+              );
+            }
+          }
         } catch {}
       })();
     </script>

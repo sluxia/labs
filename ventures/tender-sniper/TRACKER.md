@@ -46,7 +46,7 @@
 5. **Phase 1 Market Lock:** Rich English markets only (`UK`, `IE`, `AU`, `CA`, `EU_EN`) until reaching the validation milestone (`30 agency signups / 2 paid trials`).
 6. **Authenticated Subscriber MCP Roadmap:** Expose an authenticated MCP server for paying subscribers once core delivery + hardening is complete (kept strictly behind paid auth and off public marketing copy).
 7. **Single Multiplexed Cloudflare Worker Cron (`*/15 * * * *`):** Drives all 7 scheduled jobs (daily `05:30` native D1 stale-lead pruning, `06:00` portal sync & digests, 30m enrichment backfill, 2h single reels, 4h roundup reels, Mon `07:45` weekly `/digest/` + Dev.to API, Tue/Fri `09:15` partner lead finder) from 1 Worker cron slot.
-8. **3-Gate Partner Lead Pipeline & Manual Monthly Payouts:** Zero AI for lead discovery; every lead passes deterministic ICP filtering + Cloudflare DoH DNS `MX` verification + 20-lead batch AI ICP audit before entering D1 (`2`-email cap, 14-day stale pruning). Partner commissions (`30%` recurring) clear a 30-day refund hold and `$50` threshold before founder-approved 1st-of-month Wise/PayPal batch payouts.
+8. **3-Gate Partner Lead Pipeline & Manual Monthly Payouts:** Zero AI for lead discovery; every lead passes deterministic ICP filtering + Cloudflare DoH DNS `MX` verification + 20-lead batch AI ICP audit before entering D1 (`2`-email cap, 14-day stale pruning). Partner commissions (**`10%` recurring**, `$7.90/mo` on `$79/mo`) clear a 30-day refund hold and `$50` threshold before founder-approved 1st-of-month Wise/PayPal batch payouts.
 9. **Build-Time Live D1 Snapshot Sync (`prebuild`):** Every `astro build` automatically syncs live public-safe tenders from `/api/public/active-snapshot` unless local `manifest.json` is `< 6 hours` old.
 
 ---

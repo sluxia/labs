@@ -52,7 +52,7 @@ BLOCKED_DOMAINS = frozenset({
     "cookiebot.com", "gmpg.org", "nitrocdn.com", "typekit.net", "browsehappy.com",
     "smartsimple.ca", "jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com",
     "hubspot.com", "mailchimp.com", "eventbrite.com", "zoom.us",
-    # Mega-enterprises & global SI/Big-4 firms (not 30% affiliate partners)
+    # Mega-enterprises & global SI/Big-4 firms (not 10% affiliate partners)
     "airbus.com", "deloitte.com", "deloittece.com", "accenture.com", "ibm.com",
     "pwc.com", "kpmg.com", "ey.com", "capgemini.com", "atos.net", "thalesgroup.com",
     "sap.com", "ericsson.com", "siemens.com", "vodafone.com", "bt.com", "bdr.de",

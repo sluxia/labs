@@ -101,8 +101,8 @@ All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `v
 | **Workspace & Qualification** | `api_keys` | `002_phase2_journey.sql` | `id`. Pro-only personal workspace tokens (`oit_live_...`), storing only `key_prefix` and SHA-256 `key_hash` with `revoked_at` rotation. |
 | **Workspace & Qualification** | `saved_tenders` | `005_saved_tenders.sql` | `(user_id, slug)`. Cross-device saved tender shortlist and per-tender notes in `/workspace/`. |
 | **Tender Vault** | `live_tenders` | `003` + `004` + `006` | `slug`. Active normalized tenders (`payload_json`, `score`/`fit_score`, `budget_eur`, `deadline_at`), subscriber-only deep intelligence (`analysis_json`, `analyzed_at`), single-reel status (`social_status`, `social_updated_at`), and roundup cooldown (`roundup_featured_at`). |
-| **Partners & Leads** | `partners` | `007_partners_and_commissions.sql` | `code`. Approved affiliate registry (`name`, `email`, corporate `domain`, `payout_method` [`wise`/`paypal`], `payout_details`, `commission_pct` [`30`], `status` [`active`/`paused`]). |
-| **Partners & Leads** | `partner_commissions` | `007_partners_and_commissions.sql` | `id` (`stripe_invoice_id` unique). Ledger of 30% recurring commissions (`pending_hold` with 30-day `eligible_at`, `paid` with `payout_batch_id` & `payout_reference`, or `voided` on refund/dispute). |
+| **Partners & Leads** | `partners` | `007_partners_and_commissions.sql` | `code`. Approved affiliate registry (`name`, `email`, corporate `domain`, `payout_method` [`wise`/`paypal`], `payout_details`, `commission_pct` [`10`], `status` [`active`/`paused`]). |
+| **Partners & Leads** | `partner_commissions` | `007_partners_and_commissions.sql` | `id` (`stripe_invoice_id` unique). Ledger of 10% recurring commissions (`pending_hold` with 30-day `eligible_at`, `paid` with `payout_batch_id` & `payout_reference`, or `voided` on refund/dispute). |
 | **Partners & Leads** | `partner_leads` | `009_partner_leads.sql` | `id` (`email` unique). MX-verified SME gatekeeper outreach pipeline (`contact_name`, `role`, `business_name`, `website`, `country`, `category`, `personalization_note`, `source_url`, `status`, `emails_sent`, `last_emailed_at`, `replied_at`). |
 
 ---
@@ -158,7 +158,7 @@ Never commit secret values to git or print secret names in public web pages.
   - Sends branded HTML briefings from `Maria at Open IT Tenders <maria@mail.openittenders.com>` and signs outbound HTTPS webhook deliveries with `X-OIT-Signature` (`HMAC-SHA256`), blocking private/loopback IPs against SSRF.
 - **Stripe Subscription Lifecycle (`POST /api/webhooks/stripe`):**
   - `checkout.session.completed`: Links `stripe_customer_id` and `stripe_subscription_id`, sets `plan_status = 'trialing'` (or `'pro'`), logs `payment_events`, and sends Maria's welcome email with initial matched tenders.
-  - `invoice.paid`: When `amount_paid > 0`, upgrades `plan_status = 'pro'`, logs `payment_events`, and records a 30% `pending_hold` commission in `partner_commissions` (`eligible_at = paid_at + 30 days`) if `users.referred_by` maps to an active partner.
+  - `invoice.paid`: When `amount_paid > 0`, upgrades `plan_status = 'pro'`, logs `payment_events`, and records a 10% `pending_hold` commission in `partner_commissions` (`eligible_at = paid_at + 30 days`) if `users.referred_by` maps to an active partner.
   - `charge.refunded` and `charge.dispute.created`: Automatically updates any `pending_hold` commission matching that `stripe_charge_id` or `stripe_invoice_id` to `voided`.
   - `customer.subscription.deleted`: Sets `plan_status = 'cancelled'`.
 
@@ -167,11 +167,14 @@ Never commit secret values to git or print secret names in public web pages.
 ## 8. Partner Program, 3-Gate Lead Pipeline, and Monthly Payouts
 
 ### Attribution, Anti-Spoofing, and Payout Rules
-- **Commission Structure:** **30% recurring revenue share** (`$23.70/month` per `$79/month` Pro subscriber) for the lifetime of the subscription.
+- **Commission Structure:** **10% recurring revenue share** (`$7.90/month` per `$79/month` Pro subscriber) for the lifetime of the subscription.
 - **First-Touch 30-Day Browser Lock:** Visitors arriving with `?ref=<code>` or `?via=<code>` store `{ code, ts }` in `localStorage.oit_ref` (`Layout.astro`). Existing unexpired (< 30 days) codes are never overwritten by later clicks.
 - **Server-Side Allowlist & Self-Referral Block:** During signup, the Worker checks that `code` exists with `status = 'active'` in `partners` and runs `!isSelfReferral(signupEmail, partner)` (blocks exact email matches and matching corporate domains while permitting distinct consumer providers such as `gmail.com`). Unregistered codes are ignored silently, and `users.referred_by` is immutable once set.
 - **Founder-Approved Monthly Payouts:** Paid manually on the **1st of each month** via **Wise** (batch CSV upload) or **PayPal** after a **30-day refund hold** (`eligible_at <= current_utc`), subject to a **`$50` (`5000` cents) minimum payout threshold** (smaller eligible balances automatically roll over).
-- **Isolated Partner Outreach Subdomain and Inbox (`connect.openittenders.com`):** Partner outreach sends and receives through **`robert.m@connect.openittenders.com`** on Resend Ireland (`eu-west-1`, `Resend Forge: Ready`, DKIM + SPF + Inbound `MX 10 receive-euw1.forge.rmta.net` + organizational `_dmarc` TXT verified), keeping partner outreach reputation strictly separated from subscriber transactional and daily digest delivery on `maria@mail.openittenders.com` (`mail.openittenders.com`).
+- **Isolated Partner Outreach Subdomain, 2-Paragraph Format & Hybrid Link Strategy (`connect.openittenders.com`):**
+  - Sends and receives through **`robert.m@connect.openittenders.com`** on Resend Ireland (`eu-west-1`, `Resend Forge: Ready`, DKIM + SPF + Inbound `MX 10 receive-euw1.forge.rmta.net` + organizational `_dmarc` TXT verified), keeping partner outreach reputation strictly separated from subscriber transactional and daily digest delivery on `maria@mail.openittenders.com` (`mail.openittenders.com`).
+  - **Email 1:** Plain 1-to-1 text format (2 substantive paragraphs + short CTA line, zero heavy HTML/tables/images) with **one single UTM-tagged `<a href>` link** (`https://openittenders.com/partners/?utm_source=partner_outreach&utm_medium=email&utm_campaign=email_1`). `Layout.astro` + `partners.astro` capture first-touch `oit_utm` so `/ops-desk/` logs exact outreach attribution on every Partner Application.
+  - **Email 2 (Final follow-up, 5 to 7 days later):** Direct UTM-tagged link to the free Readiness and Turnover Checker (`https://openittenders.com/tools/readiness-check/?utm_source=partner_outreach&utm_medium=email&utm_campaign=email_2`) so prospects land 1-click inside the live diagnostic tool with full `email_2` UTM attribution and zero Google AI Overview lag on a young domain.
 
 ### 3-Gate Partner Gatekeeper Lead Finder (`sniper/partner_lead_finder.py`)
 Runs every Tuesday and Friday at `09:15 UTC` via `.github/workflows/partner-lead-finder.yml` with **zero AI used for web discovery**:
