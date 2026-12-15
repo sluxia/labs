@@ -590,9 +590,9 @@ import { withBase } from '../lib/tenders.js';
           <div class="ops-kpi-sub" id="leadsKpiConvSub">0 replied · 0 converted</div>
         </div>
         <div class="ops-card">
-          <div class="ops-kpi-label">Stale (2 Emails, 14d+ No Reply)</div>
+          <div class="ops-kpi-label">Stale / Suppressed Hygiene</div>
           <div class="ops-kpi-val" id="leadsKpiStale">0</div>
-          <div class="ops-kpi-sub">Auto-prunable from board</div>
+          <div class="ops-kpi-sub" id="leadsKpiSuppressed">0 bounced/unsub blocked</div>
         </div>
       </div>
 
@@ -641,7 +641,7 @@ import { withBase } from '../lib/tenders.js';
                 <span class="ops-tip-wrap">
                   <span>Actions</span>
                   <button type="button" class="ops-tip-btn" data-tip="tip-convert" aria-expanded="false" aria-label="About Convert">?</button>
-                  <span id="tip-convert" class="ops-tip-pop right" role="tooltip">Convert opens the Add Partner form pre-filled with this lead, activates their ?ref= link and 10% Stripe commission tracking, and marks them Converted.</span>
+                  <span id="tip-convert" class="ops-tip-pop right" role="tooltip">Convert opens the Add Partner form pre-filled with this lead, activates their ?ref= link and 10% Stripe commission tracking, and marks them Converted. Remove deletes the lead and adds their domain to the permanent bounce/unsubscribe blocklist.</span>
                 </span>
               </th>
             </tr>
@@ -1264,6 +1264,8 @@ import { withBase } from '../lib/tenders.js';
         document.getElementById('leadsKpiConv').textContent = String((s.replied || 0) + (s.converted || 0));
         document.getElementById('leadsKpiConvSub').textContent = `${s.replied || 0} replied · ${s.converted || 0} converted`;
         document.getElementById('leadsKpiStale').textContent = String(s.stale_prunable || 0);
+        const suppSub = document.getElementById('leadsKpiSuppressed');
+        if (suppSub) suppSub.textContent = `${s.suppressed || 0} bounced/unsub blocked`;
 
         const cFilter = document.getElementById('leadCountryFilter')?.value || 'all';
         const sFilter = document.getElementById('leadStatusFilter')?.value || 'all';
@@ -1302,7 +1304,7 @@ import { withBase } from '../lib/tenders.js';
         const leadActions = (l) => {
           const st = l.status || 'new';
           if (st === 'converted') return '<span class="ops-badge ops-badge-ok">Partner</span>';
-          return `<button type="button" class="cta-btn ops-cta-teal" data-lead-convert="${esc(l.id)}">Convert</button>`;
+          return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><button type="button" class="cta-btn ops-cta-teal" data-lead-convert="${esc(l.id)}">Convert</button><button type="button" class="icon-btn" data-lead-remove="${esc(l.id)}">Remove</button></div>`;
         };
 
         if (!slice.length) {
@@ -1354,6 +1356,23 @@ import { withBase } from '../lib/tenders.js';
               status: 'active',
               notes: `${lead.country} · ${lead.category}`,
             }, lead.id);
+          });
+        });
+
+        document.querySelectorAll('[data-lead-remove]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const lead = state.leads.find((x) => x.id === btn.getAttribute('data-lead-remove'));
+            if (!lead) return;
+            if (!confirm(`Delete ${lead.email} from Leads and block this address/domain from future outreach or scraping?`)) return;
+            const { ok, data } = await api('/api/admin/leads', {
+              method: 'DELETE',
+              body: JSON.stringify({ email: lead.email, reason: 'unsubscribed' }),
+            });
+            if (!ok) {
+              alert(data.error || 'Could not remove lead.');
+              return;
+            }
+            await loadLeads();
           });
         });
       };

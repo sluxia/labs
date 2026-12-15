@@ -192,6 +192,105 @@ export function isAdminEmail(email, env) {
   return allowed.includes(target);
 }
 
+const OPT_OUT_REPLY_RE =
+  /\b(unsubscribe|remove\s+me|take\s+me\s+off|opt[\s-]?out|stop\s+emailing|do\s+not\s+contact|don'?t\s+contact|don'?t\s+email|please\s+remove)\b/i;
+
+export function isOptOutReplyText(subject, bodyText) {
+  const combined = `${String(subject || '').slice(0, 200)}\n${String(bodyText || '').slice(0, 800)}`;
+  return OPT_OUT_REPLY_RE.test(combined);
+}
+
+export function extractEmailAddress(raw) {
+  const s = String(raw || '').trim();
+  const angle = s.match(/<([^<>\s]+@[^<>\s]+)>/);
+  const candidate = (angle ? angle[1] : s).trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate) ? candidate : '';
+}
+
+export async function signOutreachUnsubToken(email, secret) {
+  const clean = String(email || '').trim().toLowerCase();
+  return hmacSha256Hex(String(secret || ''), `outreach-unsub:${clean}`);
+}
+
+export async function verifyOutreachUnsubToken(email, sig, secret) {
+  const clean = String(email || '').trim().toLowerCase();
+  const s = String(secret || '').trim();
+  const provided = String(sig || '').trim().toLowerCase();
+  if (!clean || !s || !provided) return false;
+  const expected = await signOutreachUnsubToken(clean, s);
+  return constantTimeEqual(provided, expected);
+}
+
+export async function verifySvixSignature(rawBody, headers, webhookSecret, nowMs = Date.now()) {
+  const secretStr = String(webhookSecret || '').trim();
+  if (!secretStr) return false;
+  const getH = (k) => (typeof headers?.get === 'function' ? headers.get(k) : headers?.[k] || headers?.[k.toLowerCase()]);
+  const svixId = String(getH('svix-id') || '').trim();
+  const svixTs = String(getH('svix-timestamp') || '').trim();
+  const svixSig = String(getH('svix-signature') || '').trim();
+  if (!svixId || !svixTs || !svixSig) return false;
+
+  const tsSec = Number(svixTs);
+  if (!Number.isFinite(tsSec) || Math.abs(nowMs / 1000 - tsSec) > 300) return false;
+
+  const base64Secret = secretStr.startsWith('whsec_') ? secretStr.slice(6) : secretStr;
+  let keyBytes;
+  try {
+    const bin = atob(base64Secret);
+    keyBytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) keyBytes[i] = bin.charCodeAt(i);
+  } catch {
+    return false;
+  }
+
+  const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signedPayload = new TextEncoder().encode(`${svixId}.${svixTs}.${rawBody}`);
+  const macBuf = await crypto.subtle.sign('HMAC', cryptoKey, signedPayload);
+  const macBytes = new Uint8Array(macBuf);
+  let binOut = '';
+  for (let i = 0; i < macBytes.length; i += 1) binOut += String.fromCharCode(macBytes[i]);
+  const expectedB64 = btoa(binOut);
+
+  const candidates = svixSig.split(/\s+/).filter(Boolean);
+  for (const token of candidates) {
+    const [ver, val] = token.split(',', 2);
+    if (ver === 'v1' && val && constantTimeEqual(val, expectedB64)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function suppressAndDeleteLead(env, rawEmail, reason = 'unsubscribed') {
+  const email = extractEmailAddress(rawEmail);
+  if (!email) return { ok: false, deleted: 0 };
+  const domain = extractBusinessDomain(email);
+  const cleanReason = ['bounced', 'complained', 'unsubscribed'].includes(reason) ? reason : 'unsubscribed';
+  const nowIso = new Date().toISOString();
+
+  await env.DB.prepare(
+    `INSERT INTO outreach_suppressions (email, domain, reason, created_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(email) DO UPDATE SET domain = excluded.domain, reason = excluded.reason`
+  )
+    .bind(email, domain, cleanReason, nowIso)
+    .run();
+
+  const delRes = await env.DB.prepare('DELETE FROM partner_leads WHERE lower(email) = ?').bind(email).run();
+
+  if (cleanReason === 'bounced' || cleanReason === 'complained') {
+    const u = await env.DB.prepare('SELECT id FROM users WHERE lower(email) = ?').bind(email).first().catch(() => null);
+    if (u?.id) {
+      await env.DB.prepare("UPDATE preferences SET digest_frequency = 'paused', updated_at = ? WHERE user_id = ?")
+        .bind(nowIso, u.id)
+        .run()
+        .catch(() => null);
+    }
+  }
+
+  return { ok: true, email, domain, reason: cleanReason, deleted: delRes?.meta?.changes ?? 0 };
+}
+
 export function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -2033,6 +2132,87 @@ export default {
         );
       }
 
+      // 16a-2. Zero-Resend-Quota Partner Outreach 1-Click Unsubscribe (RFC 8058 GET & POST)
+      if ((request.method === 'GET' || request.method === 'POST') && path === '/api/outreach/unsubscribe') {
+        const email = extractEmailAddress(url.searchParams.get('e') || '');
+        const sig = String(url.searchParams.get('sig') || '').trim();
+        const valid = await verifyOutreachUnsubToken(email, sig, env.INTERNAL_DIGEST_SECRET);
+        if (!valid) {
+          return jsonResponse(request, 400, { error: 'Invalid unsubscribe link.' });
+        }
+        await suppressAndDeleteLead(env, email, 'unsubscribed');
+        if (request.method === 'POST') {
+          return jsonResponse(request, 200, { ok: true, status: 'unsubscribed' });
+        }
+        return new Response(
+          `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Removed | Open IT Tenders</title></head>
+           <body style="font-family:-apple-system,sans-serif;background:#F6F5F1;color:#111827;padding:48px 20px;">
+             <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #d6d3c9;border-radius:8px;padding:28px;">
+               <h1 style="font-family:Georgia,serif;margin:0 0 12px;">You have been removed</h1>
+               <p style="color:#4B5563;line-height:1.6;margin:0;">Your address has been permanently removed from our partner outreach list and will not receive further messages.</p>
+             </div>
+           </body></html>`,
+          { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow' } }
+        );
+      }
+
+      // 16a-3. Resend Lifecycle Webhook (Svix HMAC-SHA256: Bounce, Complaint & Inbound Reply Hygiene)
+      if (request.method === 'POST' && path === '/api/webhooks/resend') {
+        if (!env.RESEND_WEBHOOK_SECRET) {
+          return jsonResponse(request, 503, { error: 'Resend webhook secret not configured.' });
+        }
+        const rawBody = await request.text();
+        const validSig = await verifySvixSignature(rawBody, request.headers, env.RESEND_WEBHOOK_SECRET);
+        if (!validSig) {
+          return jsonResponse(request, 401, { error: 'Invalid webhook signature.' });
+        }
+        let payload = {};
+        try {
+          payload = JSON.parse(rawBody);
+        } catch {
+          return jsonResponse(request, 400, { error: 'Malformed JSON.' });
+        }
+
+        const evtType = String(payload?.type || '').trim();
+        const evtData = payload?.data || {};
+        const nowIso = new Date().toISOString();
+
+        if (evtType === 'email.bounced' || evtType === 'email.complained') {
+          const reason = evtType === 'email.complained' ? 'complained' : 'bounced';
+          const rawTargets = Array.isArray(evtData.to) ? evtData.to : evtData.to ? [evtData.to] : [];
+          let deletedTotal = 0;
+          for (const t of rawTargets) {
+            const res = await suppressAndDeleteLead(env, t, reason);
+            deletedTotal += res.deleted || 0;
+          }
+          return jsonResponse(request, 200, { ok: true, action: 'suppressed', reason, deleted_leads: deletedTotal });
+        }
+
+        if (evtType === 'email.received') {
+          const sender = extractEmailAddress(evtData.from || '');
+          if (sender) {
+            const subject = String(evtData.subject || '');
+            const textBody = String(evtData.text || evtData.html || '');
+            if (isOptOutReplyText(subject, textBody)) {
+              const res = await suppressAndDeleteLead(env, sender, 'unsubscribed');
+              return jsonResponse(request, 200, { ok: true, action: 'unsubscribed_and_deleted', deleted_leads: res.deleted || 0 });
+            }
+            await env.DB.prepare(
+              `UPDATE partner_leads
+               SET status = CASE WHEN status = 'converted' THEN 'converted' ELSE 'replied' END,
+                   replied_at = COALESCE(replied_at, ?),
+                   updated_at = ?
+               WHERE lower(email) = ?`
+            )
+              .bind(nowIso, nowIso, sender)
+              .run();
+            return jsonResponse(request, 200, { ok: true, action: 'marked_replied', sender });
+          }
+        }
+
+        return jsonResponse(request, 200, { ok: true, ignored: evtType });
+      }
+
       // 16b. Authenticated Subscriber Matched Tenders Feed (Trial & Pro)
       if (request.method === 'GET' && path === '/api/matched-tenders') {
         const user = await getAuthenticatedUser(request, env);
@@ -2789,12 +2969,13 @@ export default {
         });
       }
 
-      // 19b. Internal Partner Leads Bulk Sync, Known Domains & Auto-Pruner (Protected by INTERNAL_DIGEST_SECRET)
+      // 19b. Internal Partner Leads Bulk Sync, Known Domains, Suppression & Outreach Queue (Protected by INTERNAL_DIGEST_SECRET)
       if (request.method === 'GET' && path === '/api/internal/leads/domains') {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
-        const [leadRows, partnerRows] = await Promise.all([
+        const [leadRows, partnerRows, suppRows] = await Promise.all([
           env.DB.prepare('SELECT email, website FROM partner_leads').all(),
           env.DB.prepare('SELECT email, domain FROM partners').all(),
+          env.DB.prepare('SELECT email, domain FROM outreach_suppressions').all().catch(() => ({ results: [] })),
         ]);
         const domains = new Set();
         const emails = new Set();
@@ -2819,6 +3000,12 @@ export default {
           const d = String(p.domain || '').trim().toLowerCase() || extractBusinessDomain(em);
           if (d) domains.add(d);
         }
+        for (const s of suppRows.results || []) {
+          const em = String(s.email || '').trim().toLowerCase();
+          if (em) emails.add(em);
+          const d = String(s.domain || '').trim().toLowerCase() || extractBusinessDomain(em);
+          if (d) domains.add(d);
+        }
         return jsonResponse(request, 200, {
           ok: true,
           domains: Array.from(domains),
@@ -2831,12 +3018,23 @@ export default {
         const body = await readJsonBody(request);
         const rows = Array.isArray(body?.leads) ? body.leads : [];
         if (!rows.length) return jsonResponse(request, 400, { error: 'leads array required' });
+
+        const suppRes = await env.DB.prepare('SELECT email, domain FROM outreach_suppressions').all().catch(() => ({ results: [] }));
+        const suppressedEmails = new Set((suppRes.results || []).map((s) => String(s.email || '').toLowerCase()).filter(Boolean));
+        const suppressedDomains = new Set((suppRes.results || []).map((s) => String(s.domain || '').toLowerCase()).filter(Boolean));
+
         const nowIso = new Date().toISOString();
         let inserted = 0;
+        let skippedSuppressed = 0;
         const stmts = [];
         for (const r of rows.slice(0, 200)) {
           const email = String(r.email || '').trim().toLowerCase().slice(0, 160);
           if (!email || !email.includes('@')) continue;
+          const bDom = extractBusinessDomain(email);
+          if (suppressedEmails.has(email) || (bDom && suppressedDomains.has(bDom))) {
+            skippedSuppressed += 1;
+            continue;
+          }
           stmts.push(
             env.DB.prepare(
               `INSERT OR IGNORE INTO partner_leads
@@ -2865,7 +3063,114 @@ export default {
             inserted += res?.meta?.changes ?? 0;
           }
         }
-        return jsonResponse(request, 200, { ok: true, received: rows.length, inserted });
+        return jsonResponse(request, 200, { ok: true, received: rows.length, inserted, skipped_suppressed: skippedSuppressed });
+      }
+
+      if (request.method === 'GET' && path === '/api/internal/leads/outreach-queue') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const maxEmail1 = Math.max(0, Math.min(25, Number(url.searchParams.get('max_email1') ?? 4)));
+        const maxEmail2 = Math.max(0, Math.min(15, Number(url.searchParams.get('max_email2') ?? 2)));
+        const followupDays = Math.max(3, Math.min(30, Number(url.searchParams.get('followup_days') ?? 6)));
+        const market = String(url.searchParams.get('market') || 'all').trim();
+        const followupCutoffIso = new Date(Date.now() - followupDays * 24 * 60 * 60 * 1000).toISOString();
+
+        const [suppRes, partnerRes, dueFollowupsRes, newLeadsRes] = await Promise.all([
+          env.DB.prepare('SELECT email, domain FROM outreach_suppressions').all().catch(() => ({ results: [] })),
+          env.DB.prepare('SELECT email, domain FROM partners').all(),
+          env.DB.prepare(
+            `SELECT * FROM partner_leads
+             WHERE status = 'email_1_sent'
+               AND emails_sent = 1
+               AND replied_at IS NULL
+               AND last_emailed_at IS NOT NULL
+               AND last_emailed_at <= ?
+             ORDER BY last_emailed_at ASC
+             LIMIT 60`
+          ).bind(followupCutoffIso).all(),
+          env.DB.prepare(
+            `SELECT * FROM partner_leads
+             WHERE status = 'new'
+               AND emails_sent = 0
+               AND replied_at IS NULL
+             ORDER BY (contact_name != '') DESC, created_at ASC
+             LIMIT 120`
+          ).all(),
+        ]);
+
+        const blockedEmails = new Set();
+        const blockedDomains = new Set();
+        for (const s of [...(suppRes.results || []), ...(partnerRes.results || [])]) {
+          const em = String(s.email || '').trim().toLowerCase();
+          if (em) blockedEmails.add(em);
+          const d = String(s.domain || '').trim().toLowerCase() || extractBusinessDomain(em);
+          if (d) blockedDomains.add(d);
+        }
+
+        const isAllowedLead = (l) => {
+          const em = String(l.email || '').trim().toLowerCase();
+          if (!em || blockedEmails.has(em)) return false;
+          const d = extractBusinessDomain(em);
+          if (d && blockedDomains.has(d)) return false;
+          if (market !== 'all' && String(l.country || '').toLowerCase() !== market.toLowerCase()) return false;
+          return true;
+        };
+
+        const email2Candidates = (dueFollowupsRes.results || []).filter(isAllowedLead).slice(0, maxEmail2);
+        const email1Candidates = (newLeadsRes.results || []).filter(isAllowedLead).slice(0, maxEmail1);
+
+        return jsonResponse(request, 200, {
+          ok: true,
+          followup_cutoff_iso: followupCutoffIso,
+          email_2_due: email2Candidates,
+          email_1_new: email1Candidates,
+        });
+      }
+
+      if (request.method === 'POST' && path === '/api/internal/leads/mark-sent') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const body = await readJsonBody(request);
+        const id = String(body?.id || '').trim();
+        const step = Number(body?.step || 0);
+        const subject = String(body?.subject || '').trim().slice(0, 200);
+        const resendId = String(body?.resend_id || '').trim().slice(0, 120);
+        if (!id || (step !== 1 && step !== 2)) {
+          return jsonResponse(request, 400, { error: 'Valid lead id and step (1 or 2) required.' });
+        }
+        const nowIso = new Date().toISOString();
+        const nextStatus = step === 1 ? 'email_1_sent' : 'email_2_sent';
+        const expectedPrevStatus = step === 1 ? 'new' : 'email_1_sent';
+        const res = await env.DB.prepare(
+          `UPDATE partner_leads
+           SET status = ?,
+               emails_sent = ?,
+               last_emailed_at = ?,
+               first_subject = COALESCE(NULLIF(first_subject, ''), ?),
+               last_resend_id = ?,
+               updated_at = ?
+           WHERE id = ?
+             AND status = ?
+             AND replied_at IS NULL
+             AND emails_sent < 2`
+        )
+          .bind(nextStatus, step, nowIso, subject || null, resendId || null, nowIso, id, expectedPrevStatus)
+          .run();
+        return jsonResponse(request, 200, {
+          ok: true,
+          id,
+          status: nextStatus,
+          updated: res?.meta?.changes ?? 0,
+          sent_at: nowIso,
+        });
+      }
+
+      if (request.method === 'POST' && path === '/api/internal/leads/suppress') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const body = await readJsonBody(request);
+        const email = String(body?.email || '').trim();
+        const reason = String(body?.reason || 'bounced').trim().toLowerCase();
+        const res = await suppressAndDeleteLead(env, email, reason);
+        if (!res.ok) return jsonResponse(request, 400, { error: 'Valid email required.' });
+        return jsonResponse(request, 200, res);
       }
 
       if (request.method === 'POST' && path === '/api/internal/leads/prune') {
@@ -3257,10 +3562,11 @@ export default {
         }
 
         if (request.method === 'GET' && path === '/api/admin/leads') {
-          const { results: leads } = await env.DB.prepare(
-            'SELECT * FROM partner_leads ORDER BY created_at DESC LIMIT 2000'
-          ).all();
-          const all = leads || [];
+          const [leadsRes, suppCountRow] = await Promise.all([
+            env.DB.prepare('SELECT * FROM partner_leads ORDER BY created_at DESC LIMIT 2000').all(),
+            env.DB.prepare('SELECT COUNT(*) AS cnt FROM outreach_suppressions').first().catch(() => ({ cnt: 0 })),
+          ]);
+          const all = leadsRes.results || [];
           const cutoffIso = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
           const stats = {
             total: all.length,
@@ -3270,6 +3576,7 @@ export default {
             replied: 0,
             converted: 0,
             stale_prunable: 0,
+            suppressed: Number(suppCountRow?.cnt || 0),
           };
           for (const l of all) {
             const st = l.status || 'new';
@@ -3279,6 +3586,15 @@ export default {
             }
           }
           return jsonResponse(request, 200, { ok: true, stats, leads: all });
+        }
+
+        if (request.method === 'DELETE' && path === '/api/admin/leads') {
+          const body = await readJsonBody(request);
+          const email = String(body?.email || '').trim();
+          const reason = String(body?.reason || 'unsubscribed').trim().toLowerCase();
+          const res = await suppressAndDeleteLead(env, email, reason);
+          if (!res.ok) return jsonResponse(request, 400, { error: 'Valid lead email required.' });
+          return jsonResponse(request, 200, res);
         }
 
         if (request.method === 'PATCH' && path === '/api/admin/leads') {

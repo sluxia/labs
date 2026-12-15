@@ -7,19 +7,24 @@ import {
   escapeHtml,
   evaluateTenderReadiness,
   extractBusinessDomain,
+  extractEmailAddress,
   generateTotpCode,
   generateTotpSecret,
   hashPassword,
   hmacSha256Hex,
   isAdminEmail,
+  isOptOutReplyText,
   isSafeWebhookUrl,
   isSelfReferral,
   isValidSocialStatus,
   matchTendersForPrefs,
   pickRandomSocialCandidate,
   renderDigestHtml,
+  signOutreachUnsubToken,
   summarizeMonthlyPayouts,
+  verifyOutreachUnsubToken,
   verifyPassword,
+  verifySvixSignature,
   verifyTotpCode,
 } from '../src/index.js';
 
@@ -202,5 +207,44 @@ test('RFC 6238 TOTP 2FA code generation, verification, clock skew window, and ad
   assert.equal(isAdminEmail('ops@openittenders.com', env), true);
   assert.equal(isAdminEmail('random@agency.co.uk', env), false);
   assert.equal(isAdminEmail('founder@openittenders.com', {}), false);
+});
+
+test('Outreach hygiene: Svix webhook HMAC, 1-click unsubscribe HMAC, email extraction, and opt-out reply detection', async () => {
+  assert.equal(extractEmailAddress('Christina West <Hello@BidQuest.co.uk>'), 'hello@bidquest.co.uk');
+  assert.equal(extractEmailAddress('  robert.m@connect.openittenders.com '), 'robert.m@connect.openittenders.com');
+  assert.equal(extractEmailAddress('not-an-email'), '');
+
+  assert.equal(isOptOutReplyText('Re: BidQuest', 'Please unsubscribe and remove me from your list.'), true);
+  assert.equal(isOptOutReplyText('Re: BidQuest', 'Stop emailing us.'), true);
+  assert.equal(isOptOutReplyText('Re: BidQuest', 'Sounds interesting, please send over the referral link.'), false);
+
+  const secret = 'test_digest_secret_xyz';
+  const sig = await signOutreachUnsubToken('Hello@BidQuest.co.uk', secret);
+  assert.equal(await verifyOutreachUnsubToken('hello@bidquest.co.uk', sig, secret), true);
+  assert.equal(await verifyOutreachUnsubToken('other@bidquest.co.uk', sig, secret), false);
+  assert.equal(await verifyOutreachUnsubToken('hello@bidquest.co.uk', 'deadbeef', secret), false);
+
+  // Svix webhook verification test
+  const rawKey = new Uint8Array(24).fill(7);
+  let bin = '';
+  for (const b of rawKey) bin += String.fromCharCode(b);
+  const whSecret = `whsec_${btoa(bin)}`;
+  const nowMs = 1765800000000;
+  const tsSec = String(Math.floor(nowMs / 1000));
+  const msgId = 'msg_test_123';
+  const body = JSON.stringify({ type: 'email.bounced', data: { to: ['bounce@deadfirm.co.uk'] } });
+  const cryptoKey = await crypto.subtle.importKey('raw', rawKey, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', cryptoKey, new TextEncoder().encode(`${msgId}.${tsSec}.${body}`));
+  let macBin = '';
+  for (const b of new Uint8Array(mac)) macBin += String.fromCharCode(b);
+  const headers = new Map([
+    ['svix-id', msgId],
+    ['svix-timestamp', tsSec],
+    ['svix-signature', `v1,wrongsig v1,${btoa(macBin)}`],
+  ]);
+  assert.equal(await verifySvixSignature(body, headers, whSecret, nowMs), true);
+  assert.equal(await verifySvixSignature(body + ' ', headers, whSecret, nowMs), false);
+  // Replay outside 5-min window rejected
+  assert.equal(await verifySvixSignature(body, headers, whSecret, nowMs + 400_000), false);
 });
 
