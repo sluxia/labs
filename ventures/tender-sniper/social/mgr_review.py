@@ -31,7 +31,7 @@ if str(VENTURE_ROOT) not in sys.path:
     sys.path.insert(0, str(VENTURE_ROOT))
 
 from social.run_social import DEFAULT_API_BASE, _api_request, _post_slack, _upload_file_to_slack  # noqa: E402
-from social.script_and_captions import OPSEC_FORBIDDEN_RE  # noqa: E402
+from social.script_and_captions import OPSEC_FORBIDDEN_RE, URL_FORBIDDEN_RE  # noqa: E402
 
 
 def _check_frame0_not_blank(mp4_path: Path) -> tuple[bool, str]:
@@ -90,10 +90,22 @@ def run_hard_qa_checks(bundle: dict[str, Any], *, check_media: bool = True) -> l
 
     if not caption:
         failures.append("Unified caption is empty")
-    elif len(caption) > 280:
-        failures.append(f"Unified caption exceeds 280 chars ({len(caption)})")
-    elif "openittenders.com" not in caption.lower():
-        failures.append("Unified caption missing openittenders.com link")
+    else:
+        if len(caption) > 280:
+            failures.append(f"Unified caption exceeds 280 chars ({len(caption)})")
+        if "\n" not in caption:
+            failures.append("Unified caption must be multi-lined")
+        if URL_FORBIDDEN_RE.search(caption):
+            failures.append("Unified caption must not contain a URL")
+
+    yt_caption = str((bundle.get("captions") or {}).get("youtube") or "").strip()
+    if not yt_caption:
+        failures.append("YouTube caption is missing")
+    else:
+        if "\n" not in yt_caption:
+            failures.append("YouTube caption must be multi-lined")
+        if URL_FORBIDDEN_RE.search(yt_caption):
+            failures.append("YouTube caption must not contain a URL")
 
     if check_media:
         mp4 = Path(str((bundle.get("files") or {}).get("video_mp4") or ""))
@@ -215,7 +227,7 @@ def evaluate_bundle(bundle: dict[str, Any], *, check_media: bool = True, use_llm
             "2. Mid-word truncation in caption or script (e.g. 'Improvem', cut-off sentences, unclosed quotes).\n"
             "3. Unnatural raw symbols or procurement ref codes left in spoken script (e.g. '210901/8077', underscores, raw currency codes like 'GBP' instead of spoken words, or broken phrasing like 'in European').\n"
             "4. OpSec violation (tech stack, backend, scrapers, APIs, databases, AI agents) or prescriptive Go/No-Go verdict.\n"
-            "5. Missing 3-day free trial CTA to openittenders.com.\n\n"
+            "5. Single-line caption, URL inside caption, missing YouTube caption, or missing 3-day free trial CTA.\n\n"
             "PASS CONDITION (score 4-5, decision='APPROVED'):\n"
             "If NONE of the 5 defects above are present, APPROVE with score 4 or 5. Do NOT reject clean Variant B reels for subjective hook preferences.\n\n"
             f"Kind: {bundle.get('kind', 'single')}\n"

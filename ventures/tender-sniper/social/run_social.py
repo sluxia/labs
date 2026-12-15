@@ -408,6 +408,7 @@ def cmd_push_approved(args: argparse.Namespace) -> int:
         f"*Instagram:*\n```{captions.get('instagram')}```\n"
         f"*Facebook:*\n```{captions.get('facebook')}```\n"
         f"*X:*\n```{captions.get('x')}```\n"
+        f"*YouTube Shorts:*\n```{captions.get('youtube')}```\n"
         f"_Reply in thread with `published` + any feedback to update the DB._"
     )
     uploaded = _upload_file_to_slack("SLACK_CH_SOCIAL", mp4_path, f"{slug}.mp4", msg)

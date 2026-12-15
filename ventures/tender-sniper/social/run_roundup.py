@@ -372,10 +372,10 @@ def build_roundup_content(
     )
     segments.append(("cta", cta_spoken))
 
-    # Build OpSec-safe 4-platform captions (known facts only)
+    # Build OpSec-safe, multi-line, zero-URL platform captions (known facts only)
     bullet_lines = []
     for c in cards:
-        parts = [f"{c['rank']}. {c['buyer']} — {c['title']}"]
+        parts = [f"{c['rank']}. {c['buyer']}: {c['title']}"]
         extras = [x for x in (c["budget"], f"Due {c['deadline']}" if c["deadline"] else "") if x]
         if extras:
             parts.append(f"({' · '.join(extras)})")
@@ -385,36 +385,45 @@ def build_roundup_content(
     linkedin = (
         f"{headline}\n\n"
         f"{bullets_block}\n\n"
-        f"Start your 3-day free trial to receive daily matched public-sector briefs: https://openittenders.com/\n\n"
+        f"Start your 3-day free trial for daily matched public-sector IT briefs via the link in bio.\n\n"
         f"#PublicSectorIT #GovTech #ITTenders #SoftwareAgencies"
     )
     instagram = (
         f"{headline}\n\n"
         f"{bullets_block}\n\n"
-        f"Get daily matched tender briefs across UK, Ireland, Canada, Australia, and Europe — "
-        f"start your 3-day free trial at openittenders.com (link in bio).\n\n"
+        f"Get daily matched tender briefs across the UK, Ireland, Canada, Australia, and Europe.\n"
+        f"Start your 3-day free trial via the link in bio.\n\n"
         f"#OpenITTenders #GovTech #PublicSectorIT #SoftwareAgency #TechTenders"
     )
     facebook = (
         f"{headline}\n\n"
         f"{bullets_block}\n\n"
-        f"Read the full structured briefs and start a 3-day free trial: https://openittenders.com/"
+        f"Read the full structured briefs and start a 3-day free trial via the link in bio."
     )
-    x_first = f"{headline}: " + "; ".join(f"{c['buyer']} ({c['budget'] or c['region']})" for c in cards)
-    x_url = "https://openittenders.com/"
-    x_text = f"{x_first}. Start your 3-day free trial: {x_url}"
-    if len(x_text) > 280:
-        x_text = f"{x_first[:220].rsplit(' ', 1)[0]} — 3-day free trial: {x_url}"[:280]
 
-    # Single unified publish-ready caption (<= 260 chars, works everywhere + Buffer/Make ready)
+    # Multi-line zero-URL unified caption (<= 260 chars, works everywhere + Buffer/Make ready)
     uni_tags = "#GovTech #ITTenders #PublicSectorIT"
-    uni_items = ", ".join(f"{c['buyer']}{' (' + c['budget'] + ')' if c['budget'] else ''}" for c in cards[:3])
-    uni_core = f"{headline}: {uni_items}."
-    unified = f"{uni_core} 3-day free trial: {x_url} {uni_tags}"
+    uni_cta = "Full bid briefs and 3-day free trial in bio."
+    short_lines = []
+    for c in cards[:3]:
+        b_short = c["buyer"] if len(c["buyer"]) <= 28 else c["buyer"][:28].rsplit(" ", 1)[0].rstrip(",;:-")
+        extra = f" ({c['budget']})" if c["budget"] else ""
+        short_lines.append(f"{c['rank']}. {b_short}{extra}")
+    uni_body = "\n".join(short_lines)
+    unified = f"{headline}\n\n{uni_body}\n\n{uni_cta}\n{uni_tags}"
     if len(unified) > 260:
-        avail = max(40, 260 - len(f" 3-day free trial: {x_url} {uni_tags}"))
-        uni_core = uni_core[:avail].rsplit(" ", 1)[0].rstrip(",;:-(") + "."
-        unified = f"{uni_core} 3-day free trial: {x_url} {uni_tags}"
+        avail = max(30, 260 - len(f"{headline}\n\n\n\n{uni_cta}\n{uni_tags}"))
+        uni_body = uni_body[:avail].rsplit("\n", 1)[0].strip() or short_lines[0][:avail]
+        unified = f"{headline}\n\n{uni_body}\n\n{uni_cta}\n{uni_tags}"
+
+    x_text = unified
+    youtube_title = headline if len(headline) <= 98 else headline[:95].rsplit(" ", 1)[0].rstrip(",;:-")
+    youtube = (
+        f"{youtube_title}\n\n"
+        f"{bullets_block}\n\n"
+        f"Check the link in our channel bio for the full structured bid briefs and a 3-day free trial.\n\n"
+        f"#Shorts #GovTech #ITTenders #PublicSectorIT #SoftwareAgency"
+    )
 
     validated = validate_social_copy(
         {
@@ -426,6 +435,8 @@ def build_roundup_content(
                 "instagram": instagram,
                 "facebook": facebook,
                 "x": x_text,
+                "youtube_title": youtube_title,
+                "youtube": youtube,
             },
         }
     )

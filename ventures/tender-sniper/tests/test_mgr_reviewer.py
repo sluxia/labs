@@ -22,15 +22,35 @@ class MgrReviewerTests(unittest.TestCase):
                 "take action today and start your free three-day trial at Open I T Tenders dot com."
             ),
             "caption": (
-                "Top 3 UK IT Tenders Closing Soon: Teesside University (GBP 1.0M). "
-                "3-day free trial: https://openittenders.com/ #GovTech #ITTenders #PublicSectorIT"
+                "Top 3 UK IT Tenders Closing Soon\n\n"
+                "1. Teesside University (GBP 1.0M)\n\n"
+                "Full bid briefs and 3-day free trial in bio.\n"
+                "#GovTech #ITTenders #PublicSectorIT"
             ),
+            "captions": {
+                "youtube_title": "Top 3 UK IT & Digital Tenders Closing Soon",
+                "youtube": (
+                    "Top 3 UK IT & Digital Tenders Closing Soon\n\n"
+                    "1. Teesside University: Curriculum Management System (GBP 1.0M)\n\n"
+                    "Check the link in our channel bio for full bid briefs and a 3-day free trial.\n\n"
+                    "#Shorts #GovTech #ITTenders #PublicSectorIT"
+                ),
+            },
         }
 
     def test_valid_bundle_approves_cleanly(self):
         verdict = evaluate_bundle(self._valid_bundle(), check_media=False, use_llm=False)
         self.assertEqual(verdict["decision"], "APPROVED")
         self.assertGreaterEqual(verdict["score"], 4)
+
+    def test_rejects_single_line_url_and_missing_youtube_caption(self):
+        b = self._valid_bundle()
+        b["caption"] = "Single line caption with https://openittenders.com/ #GovTech"
+        b["captions"] = {}
+        failures = run_hard_qa_checks(b, check_media=False)
+        self.assertTrue(any("multi-lined" in f for f in failures))
+        self.assertTrue(any("not contain a URL" in f for f in failures))
+        self.assertTrue(any("YouTube caption" in f for f in failures))
 
     def test_rejects_opsec_leak_and_undisclosed_and_ellipsis(self):
         b = self._valid_bundle()
