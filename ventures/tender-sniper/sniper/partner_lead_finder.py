@@ -224,7 +224,142 @@ def update_source_cursor(
         source["status"] = "exhausted"
 
 
-def probe_candidate_site(url: str, country: str, category: str) -> dict[str, Any] | None:
+def has_valid_mx_record(email: str, timeout: int = 8) -> bool:
+    """Deterministic Gate 2: Verify recipient email domain has active MX mail servers via Cloudflare DoH."""
+    e = str(email or "").strip().lower()
+    if "@" not in e:
+        return False
+    domain = e.split("@", 1)[1].strip()
+    if not domain or "." not in domain:
+        return False
+    url = f"https://cloudflare-dns.com/dns-query?name={urllib.parse.quote(domain, safe='')}&type=MX"
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"Accept": "application/dns-json", "User-Agent": "OpenITTenders-MXCheck/1.0"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if int(data.get("Status", 2)) != 0:
+            return False
+        answers = [a for a in (data.get("Answer") or []) if int(a.get("type", 0)) == 15 and str(a.get("data") or "").strip() not in ("", "0 .")]
+        return len(answers) > 0
+    except Exception:
+        # Fail open on transient DNS network timeout so valid domains are not dropped by runner blips
+        return True
+
+
+def ai_audit_leads_batch(leads: list[dict[str, Any]], *, max_batch: int = 20) -> list[dict[str, Any]]:
+    """Gate 3: Small-batch AI quality & irregularity auditor (<= 20 leads/call, zero AI discovery).
+
+    Uses rotating CSV GEMINI -> GROQ slots to reject non-ICP orgs (mega-corps, universities,
+    foundations, non-consultancies, broken emails) and clean names/roles/notes.
+    Falls back to deterministic leads if no LLM slots are configured or all slots are exhausted.
+    """
+    if not leads:
+        return []
+    from sniper.deep_enricher import _extract_json_object, build_provider_slots
+
+    slots = build_provider_slots(os.environ)
+    if not slots:
+        return leads
+
+    approved: list[dict[str, Any]] = []
+    for i in range(0, len(leads), max_batch):
+        chunk = leads[i : i + max_batch]
+        compact = [
+            {
+                "idx": j,
+                "contact_name": l.get("contact_name", ""),
+                "business_name": l.get("business_name", ""),
+                "email": l.get("email", ""),
+                "website": l.get("website", ""),
+                "country": l.get("country", ""),
+                "category": l.get("category", ""),
+                "excerpt": l.get("_excerpt", "")[:220],
+            }
+            for j, l in enumerate(chunk)
+        ]
+        prompt = (
+            "You are a B2B partner qualification auditor for Open IT Tenders (openittenders.com).\n"
+            "We ONLY partner with boutique SME consultancies, freelance public-sector IT bid writers, "
+            "independent Cyber Essentials / ISO 27001 / IRAP / SOC 2 assessors, and fractional CTOs.\n"
+            "Review this small batch of ALREADY-VERIFIED leads and reject (keep=false) any mega-corporation "
+            "(>500 staff, Big-4, defense/telecom giant), university, government body, non-profit foundation, "
+            "unrelated consumer/retail site, or irregular/broken email.\n"
+            "For keep=true rows, clean contact_name, business_name, role, and write a concise 1-sentence "
+            "personalization_note grounded ONLY in the provided excerpt (no em dashes, no exclamation marks).\n"
+            'Return ONLY valid JSON: {"results": [{"idx": 0, "keep": true, "contact_name": "...", "business_name": "...", "role": "...", "personalization_note": "..."}]}\n\n'
+            f"Batch:\n{json.dumps(compact, ensure_ascii=False)}"
+        )
+
+        parsed = None
+        for provider, api_key, model in slots:
+            try:
+                if provider == "gemini":
+                    api_url = (
+                        f"https://generativelanguage.googleapis.com/v1beta/models/"
+                        f"{urllib.parse.quote(model, safe='')}:generateContent?key={urllib.parse.quote(api_key, safe='')}"
+                    )
+                    payload = {
+                        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
+                    }
+                    headers = {"Content-Type": "application/json"}
+                else:
+                    api_url = "https://api.groq.com/openai/v1/chat/completions"
+                    payload = {
+                        "model": model,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0.1,
+                        "response_format": {"type": "json_object"},
+                    }
+                    headers = {
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json",
+                        "User-Agent": "OpenITTenders-LeadAuditor/1.0",
+                    }
+                req = urllib.request.Request(api_url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
+                with urllib.request.urlopen(req, timeout=25) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                if provider == "gemini":
+                    parts = (((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                    text = "".join(str(p.get("text") or "") for p in parts if isinstance(p, dict))
+                else:
+                    text = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+                parsed = _extract_json_object(text)
+                if isinstance(parsed, dict) and isinstance(parsed.get("results"), list):
+                    break
+            except Exception:
+                continue
+
+        if not parsed or not isinstance(parsed.get("results"), list):
+            for l in chunk:
+                clean_l = {k: v for k, v in l.items() if not k.startswith("_")}
+                approved.append(clean_l)
+            continue
+
+        by_idx = {int(r["idx"]): r for r in parsed["results"] if isinstance(r, dict) and r.get("idx") is not None}
+        for j, l in enumerate(chunk):
+            verdict = by_idx.get(j)
+            if verdict and verdict.get("keep") is False:
+                continue
+            clean_l = {k: v for k, v in l.items() if not k.startswith("_")}
+            if verdict:
+                if str(verdict.get("contact_name") or "").strip():
+                    clean_l["contact_name"] = str(verdict["contact_name"]).strip()[:120]
+                if str(verdict.get("business_name") or "").strip():
+                    clean_l["business_name"] = str(verdict["business_name"]).strip()[:160]
+                if str(verdict.get("role") or "").strip():
+                    clean_l["role"] = str(verdict["role"]).strip()[:120]
+                if str(verdict.get("personalization_note") or "").strip():
+                    clean_l["personalization_note"] = str(verdict["personalization_note"]).replace("—", ", ").replace("!", ".").strip()[:360]
+            approved.append(clean_l)
+    return approved
+
+
+def probe_candidate_site(url: str, country: str, category: str, *, check_mx: bool = True) -> dict[str, Any] | None:
     """Deterministically visit live website (/, /contact, /about, /team) and extract real email."""
     dom = extract_domain(url)
     base = f"https://{dom}"
@@ -246,6 +381,8 @@ def probe_candidate_site(url: str, country: str, category: str) -> dict[str, Any
 
     if not email:
         return None
+    if check_mx and not has_valid_mx_record(email):
+        return None
 
     raw_title = extract_page_title(home_html)
     if raw_title and NON_PARTNER_TITLE_RE.search(raw_title):
@@ -259,6 +396,9 @@ def probe_candidate_site(url: str, country: str, category: str) -> dict[str, Any
     if "." in local and len(local.split(".")) == 2 and all(p.isalpha() and len(p) >= 2 for p in local.split(".")):
         contact_name = " ".join(p.capitalize() for p in local.split("."))
 
+    plain_excerpt = re.sub(r"<[^>]+>", " ", re.sub(r"<(?:script|style)[^>]*>.*?</(?:script|style)>", " ", home_html, flags=re.I | re.S))
+    plain_excerpt = html.unescape(re.sub(r"\s+", " ", plain_excerpt)).strip()[:260]
+
     return {
         "contact_name": contact_name or firm_title,
         "role": category,
@@ -270,6 +410,7 @@ def probe_candidate_site(url: str, country: str, category: str) -> dict[str, Any
         "services_focus": category,
         "personalization_note": f"Accredited {country} {category.lower()} firm ({dom}).",
         "source_url": url,
+        "_excerpt": plain_excerpt,
     }
 
 
@@ -379,6 +520,11 @@ def run_lead_pipeline(
             known_domains.add(dom)
             leads.append(lead)
         time.sleep(0.5)
+
+    pre_audit_count = len(leads)
+    leads = ai_audit_leads_batch(leads, max_batch=20)
+    summary["pre_audit_mx_verified"] = pre_audit_count
+    summary["ai_audited_kept"] = len(leads)
 
     inserted = 0
     if leads and not dry_run:
