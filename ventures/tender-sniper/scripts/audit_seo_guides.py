@@ -7,7 +7,7 @@ import re
 import sys
 from pathlib import Path
 
-DIST_GUIDES = Path("ventures/tender-sniper/web/dist/guides")
+DIST_ROOT = Path("ventures/tender-sniper/web/dist")
 MIN_WORDS = 1200
 
 OPSEC_RE = re.compile(
@@ -56,20 +56,26 @@ def audit_guide(html_path: Path) -> list[str]:
 
 
 def main() -> int:
-    if not DIST_GUIDES.exists():
-        print(f"Missing built guides dir: {DIST_GUIDES}", file=sys.stderr)
+    if not DIST_ROOT.exists():
+        print(f"Missing built dist dir: {DIST_ROOT}", file=sys.stderr)
         return 1
 
+    targets = sorted(
+        list((DIST_ROOT / "guides").glob("*/index.html"))
+        + list((DIST_ROOT / "tenders").glob("*/*/index.html"))
+        + list((DIST_ROOT / "buyers").glob("*/index.html"))
+    )
+
     failed = 0
-    for p in sorted(DIST_GUIDES.glob("*/index.html")):
-        slug = p.parent.name
+    for p in targets:
+        slug = str(p.parent.relative_to(DIST_ROOT))
         html = p.read_text(encoding="utf-8")
         m = re.search(r"<article\b.*?</article>", html, re.S)
         plain = re.sub(r"<[^>]+>", " ", m.group(0) if m else html)
         wc = len([w for w in plain.split() if any(c.isalpha() for c in w)])
         errs = audit_guide(p)
         status = "PASS" if not errs else "FAIL"
-        print(f"[{status}] {slug:45s} ({wc} words) {'; '.join(errs)}")
+        print(f"[{status}] {slug:48s} ({wc} words) {'; '.join(errs)}")
         if errs:
             failed += 1
 

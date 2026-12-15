@@ -39,6 +39,7 @@ const jsonLd = [
     headline: 'UK Software, Cloud, and AI Tenders: Agency Qualification Guide',
     description:
       'Practitioner guide for software, cloud, data, cybersecurity, and AI consultancies qualifying and winning UK public-sector technology tenders across central departments, NHS trusts, councils, universities, and devolved boards.',
+    image: absUrl(Astro.site, '/images/guide-uk-it-hero.jpg'),
     wordCount: 1410,
     datePublished: '2026-12-13',
     dateModified: '2026-12-15',
@@ -80,6 +81,16 @@ const jsonLd = [
     <p style="color: var(--ink-muted); margin-bottom: 24px;">
       The United Kingdom operates one of the largest and most SME-accessible public software markets in the English-speaking world. Every week, Whitehall departments, NHS trusts, integrated care boards, county and borough councils, police forces, transport authorities, universities, housing associations, and devolved administrations in Scotland, Wales, and Northern Ireland publish live technology tenders spanning custom web engineering, cloud hosting, cybersecurity operations, CRM replacements, data platforms, and applied AI pilots.
     </p>
+    <figure style="margin: 0 0 28px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden;">
+      <img
+        src={withBase('/images/guide-uk-it-hero.jpg')}
+        alt="Whitehall London institutional stone and glass government buildings"
+        width="1376"
+        height="768"
+        loading="eager"
+        style="display: block; width: 100%; height: auto; max-height: 360px; object-fit: cover;"
+      />
+    </figure>
 
     <h2>1. Above-threshold notices versus sub-threshold direct awards</h2>
     <p style="color: var(--ink-muted); margin-bottom: 16px;">

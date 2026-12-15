@@ -51,6 +51,27 @@ export const AEO_GUIDES = [
     summary:
       'How English-speaking technology agencies evaluate Irish public-sector frameworks and English-language European institutional software, data, cybersecurity, and cloud tenders.',
   },
+  {
+    slug: 'uk-software-development-tenders',
+    href: '/tenders/uk/software-development/',
+    title: 'UK Public-Sector Software Development Tenders',
+    summary:
+      'Live UK government, NHS, university, and council software development tenders paired with a practical guide to GDS delivery, WCAG 2.2 AA, Cyber Essentials, and bid scoring.',
+  },
+  {
+    slug: 'uk-local-council-it-tenders',
+    href: '/buyers/uk-local-council-it-tenders/',
+    title: 'UK Local Council IT and Software Tenders',
+    summary:
+      'Live UK county, borough, and combined authority IT contracts with guidance on sub-threshold awards, regional council portals, and National TOMs Social Value scoring.',
+  },
+  {
+    slug: 'uk-nhs-it-tenders',
+    href: '/buyers/uk-nhs-it-tenders/',
+    title: 'UK NHS and Public Health IT Tenders',
+    summary:
+      'Live UK NHS trust and Integrated Care Board software, cloud, cybersecurity, and AI tenders with practical guidance on Atamis, DTAC, DSPT, and DCB0129 compliance.',
+  },
 ];
 
 export const CORE_PAGES = [

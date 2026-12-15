@@ -37,6 +37,7 @@ const jsonLd = [
     headline: 'How Software, Cloud, and AI Agencies Find and Qualify Public IT Tenders',
     description:
       'A practitioner qualification playbook for software consultancies, cloud practices, cybersecurity firms, and AI agencies evaluating public-sector technology contracts across English-speaking markets.',
+    image: absUrl(Astro.site, '/images/guide-agency-find-hero.jpg'),
     wordCount: 1420,
     datePublished: '2026-12-13',
     dateModified: '2026-12-15',
@@ -78,6 +79,16 @@ const jsonLd = [
     <p style="color: var(--ink-muted); margin-bottom: 24px;">
       Winning institutional and public-sector technology contracts depends on ruthless upfront qualification rather than submitting higher volumes of proposals. Writing a compliant public-sector response consumes between 30 and 120 hours of senior engineering, architecture, and partner time. When you qualify opportunities against hard administrative, commercial, and technical gates inside the first fifteen minutes, you protect billable delivery capacity and raise win rates across every submission.
     </p>
+    <figure style="margin: 0 0 28px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden;">
+      <img
+        src={withBase('/images/guide-agency-find-hero.jpg')}
+        alt="Technology consultancy partners reviewing structured public IT tender briefs in a daylight studio"
+        width="1376"
+        height="768"
+        loading="eager"
+        style="display: block; width: 100%; height: auto; max-height: 360px; object-fit: cover;"
+      />
+    </figure>
 
     <h2>1. Verify the procurement vehicle before reading the technical specification</h2>
     <p style="color: var(--ink-muted); margin-bottom: 16px;">

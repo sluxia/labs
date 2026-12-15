@@ -42,6 +42,7 @@ const jsonLd = [
     headline: 'Canada and Australia IT Tenders: Practical Guide for Software and Cloud Agencies',
     description:
       'Practitioner guide for software, cloud, data, cybersecurity, and AI agencies qualifying federal, provincial, state, and territory public IT tenders across Canada and Australia.',
+    image: absUrl(Astro.site, '/images/guide-ca-au-hero.jpg'),
     wordCount: 1390,
     datePublished: '2026-12-13',
     dateModified: '2026-12-15',
@@ -83,6 +84,16 @@ const jsonLd = [
     <p style="color: var(--ink-muted); margin-bottom: 24px;">
       Canada and Australia represent two high-budget, transparent English-language technology procurement markets where federal ministries, Crown corporations, healthcare networks, universities, and state or provincial governments buy custom software engineering, cloud migration, cybersecurity augmentation, spatial analytics, and enterprise AI tooling year-round. Because both countries operate federal-plus-subnational procurement architectures, agencies that understand how national panels interact with open provincial and state solicitations win significantly larger pipelines than agencies watching only one national portal.
     </p>
+    <figure style="margin: 0 0 28px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden;">
+      <img
+        src={withBase('/images/guide-ca-au-hero.jpg')}
+        alt="Contemporary civic government center in limestone, glass, and brushed steel"
+        width="1376"
+        height="768"
+        loading="eager"
+        style="display: block; width: 100%; height: auto; max-height: 360px; object-fit: cover;"
+      />
+    </figure>
 
     <h2>1. Canadian federal procurement: open RFPs versus TBIPS and SBIPS</h2>
     <p style="color: var(--ink-muted); margin-bottom: 16px;">
