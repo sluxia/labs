@@ -1,0 +1,113 @@
+{
+  "slug": "2026-12-15",
+  "date": "2026-12-15",
+  "date_label": "15 December 2026",
+  "headline": "This Week in Public IT Tenders (15 December 2026): EUR 138.6M in Disclosed Software, Cloud, and AI Contracts",
+  "pot_str": "EUR 138.6M",
+  "priced_count": 4,
+  "intro": "Public buyers across the United Kingdom, Ireland, Australia, Canada, and English-language European institutions opened 10 notable technology contracts closing in the coming weeks. Disclosed budgets across 4 of these notices total EUR 138.6M, with submission windows open for agency bids.",
+  "items": [
+    {
+      "rank": 1,
+      "slug": "uk-fts-gb-national-screening-services-6ff412ad",
+      "title": "National Screening Services",
+      "buyer": "The Common Services Agency (more commonly known as Public Services Delivery Scotland) (PSD Scotland)",
+      "market": "United Kingdom",
+      "budget": "GBP 88.3M",
+      "deadline": "2027-01-05",
+      "summary": "PSD Scotland wants a digital platform to run and evolve NHS Scotland\u2019s national screening services, ensuring continuity and future\u2011ready capability."
+    },
+    {
+      "rank": 2,
+      "slug": "uk-fts-gb-id-6539628-invest-northern-ireland-customer-relation-3ec9b786",
+      "title": "Invest Northern Ireland Customer Relation Management (CRM) System",
+      "buyer": "Invest Northern Ireland",
+      "market": "United Kingdom",
+      "budget": "GBP 19.0M",
+      "deadline": "2027-01-18",
+      "summary": "As Northern Ireland\u2019s regional business development agency, Invest NI's role is to grow the local economy. We do this by helping new and existing businesses to compete internationally, and by attracting new investment to Northern Ireland."
+    },
+    {
+      "rank": 3,
+      "slug": "uk-fts-gb-real-time-information-hardware-and-software-single-f6c2b206",
+      "title": "Real Time Information Hardware and Software Single Party Framework",
+      "buyer": "Merseytravel",
+      "market": "United Kingdom",
+      "budget": "GBP 8.0M",
+      "deadline": "2027-01-22",
+      "summary": "A new single supplier for both RTI hardware and software is sought to continue with the delivery of real time information and static messaging across existing bus station and bus stop screens and QR codes, and to expand and enhance the RTI offer across the Liverpool City Region."
+    },
+    {
+      "rank": 4,
+      "slug": "uk-fts-gb-educational-psychology-advice-for-education-health-and-0a4d6d20",
+      "title": "EDUCATIONAL PSYCHOLOGY ADVICE FOR EDUCATION HEALTH AND CARE NEEDS ASSESSMENTS",
+      "buyer": "Cumberland Council",
+      "market": "United Kingdom",
+      "budget": "GBP 2.2M",
+      "deadline": "2027-01-25",
+      "summary": "Cumberland Council seeks a Provider to co\u2011ordinate and deliver statutory Educational Psychology (EP) advice exclusively for Education, Health and Care Needs Assessments (EHCNAs)."
+    },
+    {
+      "rank": 5,
+      "slug": "ca-canadabuys-ca-cloud-based-command-and-control-cbc2-bf732430",
+      "title": "Cloud Based Command and Control (CBC2)",
+      "buyer": "Department of National Defence (DND)",
+      "market": "Canada",
+      "budget": "Budget not disclosed",
+      "deadline": "2027-01-04",
+      "summary": "The Department of National Defence needs a 12-person IT and cybersecurity team to support its Cloud Based Command and Control (CBC2) Development and Support Team for the NORAD mission."
+    },
+    {
+      "rank": 6,
+      "slug": "eu-ted-ie-tii517-single-saas-commercial-product-platform-for-b7e78e7a",
+      "title": "Single SAAS Commercial Product Platform For An Enterprise Risk Management System \u2013 (Erms)",
+      "buyer": "Transport Infrastructure Ireland (TII)",
+      "market": "Ireland",
+      "budget": "Budget not disclosed",
+      "deadline": "2027-01-27",
+      "summary": "Transport Infrastructure Ireland (TII) is procuring a single commercial SaaS platform to operate as its Enterprise Risk Management System (ERMS)."
+    },
+    {
+      "rank": 7,
+      "slug": "eu-ted-ie-renewal-and-support-of-the-darktrace-cybersecurity-65ed0fe8",
+      "title": "Renewal and Support of the Darktrace Cybersecurity Platform",
+      "buyer": "Tusla Child and Family Agency",
+      "market": "Ireland",
+      "budget": "Budget not disclosed",
+      "deadline": "2027-01-08",
+      "summary": "Tusla Child and Family Agency in Ireland is procuring the renewal and ongoing support of its existing Darktrace cybersecurity platform."
+    },
+    {
+      "rank": 8,
+      "slug": "eu-ted-ie-single-supplier-framework-for-the-provision-of-dec838ee",
+      "title": "Single Supplier Framework for the provision of ETL Software Tool, ETL Software Training and Professional Services SLA (3 lots) for NCSE",
+      "buyer": "National Council for Special Education",
+      "market": "Ireland",
+      "budget": "Budget not disclosed",
+      "deadline": "2027-01-04",
+      "summary": "The National Council for Special Education seeks a single supplier to provide an ETL software platform, associated training, and ongoing professional services under a framework agreement."
+    },
+    {
+      "rank": 9,
+      "slug": "ca-canadabuys-ca-programmer-analyst-services-c4f321c9",
+      "title": "Programmer/Analyst Services",
+      "buyer": "Department of National Defence (DND)",
+      "market": "Canada",
+      "budget": "Budget not disclosed",
+      "deadline": "2027-01-04",
+      "summary": "The Canadian Coast Guard needs up to two senior programmer/analyst resources to maintain, support and enhance its MariTime\u00ae human\u2011resources system."
+    },
+    {
+      "rank": 10,
+      "slug": "ca-canadabuys-ca-a-7-programmer-analyst-level-3-31469e23",
+      "title": "A.7 Programmer/Analyst - Level 3",
+      "buyer": "Department of Industry (ISED)",
+      "market": "Canada",
+      "budget": "Budget not disclosed",
+      "deadline": "2027-01-11",
+      "summary": "The Department of Industry (ISED) requires a Level 3 Programmer/Analyst and BI Developer for a 24-month engagement supporting the Office of the Superintendent of Bankruptcy and other internal clients."
+    }
+  ],
+  "markdown": "# This Week in Public IT Tenders (15 December 2026): EUR 138.6M in Disclosed Software, Cloud, and AI Contracts\n\nPublic buyers across the United Kingdom, Ireland, Australia, Canada, and English-language European institutions opened 10 notable technology contracts closing in the coming weeks. Disclosed budgets across 4 of these notices total EUR 138.6M, with submission windows open for agency bids.\n\nEach contract links directly to its summary page on openittenders.com, where subscribers read the full structured bid brief, deliverables, evaluation weightings, mandatory certifications, buyer reference codes, and official submission portal details.\n\n## 1. National Screening Services\nBuyer: The Common Services Agency (more commonly known as Public Services Delivery Scotland) (PSD Scotland) (United Kingdom) | Budget: GBP 88.3M | Deadline: 2027-01-05\nPSD Scotland wants a digital platform to run and evolve NHS Scotland\u2019s national screening services, ensuring continuity and future\u2011ready capability.\nRead brief and official notice link: https://openittenders.com/tender/uk-fts-gb-national-screening-services-6ff412ad/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 2. Invest Northern Ireland Customer Relation Management (CRM) System\nBuyer: Invest Northern Ireland (United Kingdom) | Budget: GBP 19.0M | Deadline: 2027-01-18\nAs Northern Ireland\u2019s regional business development agency, Invest NI's role is to grow the local economy.\nRead brief and official notice link: https://openittenders.com/tender/uk-fts-gb-id-6539628-invest-northern-ireland-customer-relation-3ec9b786/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 3. Real Time Information Hardware and Software Single Party Framework\nBuyer: Merseytravel (United Kingdom) | Budget: GBP 8.0M | Deadline: 2027-01-22\nA new single supplier for both RTI hardware and software is sought to continue with the delivery of real time information and static messaging across existing bus station and bus stop screens and QR codes, and to expand and enhance the RTI offer across the Liverpool City Region.\nRead brief and official notice link: https://openittenders.com/tender/uk-fts-gb-real-time-information-hardware-and-software-single-f6c2b206/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 4. EDUCATIONAL PSYCHOLOGY ADVICE FOR EDUCATION HEALTH AND CARE NEEDS ASSESSMENTS\nBuyer: Cumberland Council (United Kingdom) | Budget: GBP 2.2M | Deadline: 2027-01-25\nCumberland Council seeks a Provider to co\u2011ordinate and deliver statutory Educational Psychology (EP) advice exclusively for Education, Health and Care Needs Assessments (EHCNAs).\nRead brief and official notice link: https://openittenders.com/tender/uk-fts-gb-educational-psychology-advice-for-education-health-and-0a4d6d20/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 5. Cloud Based Command and Control (CBC2)\nBuyer: Department of National Defence (DND) (Canada) | Budget: Budget not disclosed | Deadline: 2027-01-04\nThe Department of National Defence needs a 12-person IT and cybersecurity team to support its Cloud Based Command and Control (CBC2) Development and Support Team for the NORAD mission.\nRead brief and official notice link: https://openittenders.com/tender/ca-canadabuys-ca-cloud-based-command-and-control-cbc2-bf732430/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 6. Single SAAS Commercial Product Platform For An Enterprise Risk Management System \u2013 (Erms)\nBuyer: Transport Infrastructure Ireland (TII) (Ireland) | Budget: Budget not disclosed | Deadline: 2027-01-27\nTransport Infrastructure Ireland (TII) is procuring a single commercial SaaS platform to operate as its Enterprise Risk Management System (ERMS).\nRead brief and official notice link: https://openittenders.com/tender/eu-ted-ie-tii517-single-saas-commercial-product-platform-for-b7e78e7a/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 7. Renewal and Support of the Darktrace Cybersecurity Platform\nBuyer: Tusla Child and Family Agency (Ireland) | Budget: Budget not disclosed | Deadline: 2027-01-08\nTusla Child and Family Agency in Ireland is procuring the renewal and ongoing support of its existing Darktrace cybersecurity platform.\nRead brief and official notice link: https://openittenders.com/tender/eu-ted-ie-renewal-and-support-of-the-darktrace-cybersecurity-65ed0fe8/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 8. Single Supplier Framework for the provision of ETL Software Tool, ETL Software Training and Professional Services SLA (3 lots) for NCSE\nBuyer: National Council for Special Education (Ireland) | Budget: Budget not disclosed | Deadline: 2027-01-04\nThe National Council for Special Education seeks a single supplier to provide an ETL software platform, associated training, and ongoing professional services under a framework agreement.\nRead brief and official notice link: https://openittenders.com/tender/eu-ted-ie-single-supplier-framework-for-the-provision-of-dec838ee/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 9. Programmer/Analyst Services\nBuyer: Department of National Defence (DND) (Canada) | Budget: Budget not disclosed | Deadline: 2027-01-04\nThe Canadian Coast Guard needs up to two senior programmer/analyst resources to maintain, support and enhance its MariTime\u00ae human\u2011resources system.\nRead brief and official notice link: https://openittenders.com/tender/ca-canadabuys-ca-programmer-analyst-services-c4f321c9/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## 10. A.7 Programmer/Analyst - Level 3\nBuyer: Department of Industry (ISED) (Canada) | Budget: Budget not disclosed | Deadline: 2027-01-11\nThe Department of Industry (ISED) requires a Level 3 Programmer/Analyst and BI Developer for a 24-month engagement supporting the Office of the Superintendent of Bankruptcy and other internal clients.\nRead brief and official notice link: https://openittenders.com/tender/ca-canadabuys-ca-a-7-programmer-analyst-level-3-31469e23/?utm_source=linkedin_newsletter&utm_medium=organic\n\n## Check how many live public IT tenders fit your agency\nUse the free Public IT Tender Readiness and Turnover Checker to see your aligned contract count across all five English markets: https://openittenders.com/tools/readiness-check/?utm_source=linkedin_newsletter&utm_medium=organic\n\nStart a 3-day free trial ($0 for 3 days, cancel anytime) for matched alerts and structured bid briefs inside your private workspace: https://openittenders.com/#access",
+  "linkedin_post": "This Week in Public IT Tenders (15 December 2026): EUR 138.6M in Disclosed Software, Cloud, and AI Contracts\n\n1. National Screening Services (The Common Services Agency (more commonly known as Public Services Delivery Scotland) (PSD Scotland) | GBP 88.3M)\n2. Invest Northern Ireland Customer Relation Management (CRM) System (Invest Northern Ireland | GBP 19.0M)\n3. Real Time Information Hardware and Software Single Party Framework (Merseytravel | GBP 8.0M)\n4. EDUCATIONAL PSYCHOLOGY ADVICE FOR EDUCATION HEALTH AND CARE NEEDS ASSESSMENTS (Cumberland Council | GBP 2.2M)\n5. Cloud Based Command and Control (CBC2) (Department of National Defence (DND) | Budget not disclosed)\n\nFull Top 10 breakdown and direct links: https://openittenders.com/digest/2026-12-15/\nCheck your agency alignment in 15 seconds: https://openittenders.com/tools/readiness-check/\n#GovTech #ITTenders #PublicSectorIT"
+}
