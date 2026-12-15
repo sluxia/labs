@@ -20,12 +20,12 @@
       "country": "Ireland",
       "category": "Cyber & ISO Certification",
       "directory_url": "https://cyberireland.ie/members/",
-      "status": "active",
-      "cursor_offset": 0,
-      "total_links_last_seen": 0,
-      "total_inserted": 0,
+      "status": "exhausted",
+      "cursor_offset": 4,
+      "total_links_last_seen": 4,
+      "total_inserted": 1,
       "consecutive_zero_new": 0,
-      "last_run_at": ""
+      "last_run_at": "2026-12-15T16:54:48Z"
     }
   ]
 }
