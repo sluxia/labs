@@ -18,6 +18,88 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 const MAGIC_LINK_TTL_MS = 1000 * 60 * 30;
 const PBKDF2_ITERATIONS = 100000;
 
+const CONSUMER_EMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'yahoo.com',
+  'icloud.com',
+  'me.com',
+  'proton.me',
+  'protonmail.com',
+  'aol.com',
+]);
+
+export function extractBusinessDomain(email) {
+  const parts = String(email || '').trim().toLowerCase().split('@');
+  if (parts.length !== 2 || !parts[1] || !parts[1].includes('.')) return '';
+  return CONSUMER_EMAIL_DOMAINS.has(parts[1]) ? '' : parts[1];
+}
+
+export function isSelfReferral(signupEmail, partner) {
+  if (!partner) return false;
+  const sEmail = String(signupEmail || '').trim().toLowerCase();
+  const pEmail = String(partner.email || '').trim().toLowerCase();
+  if (sEmail && pEmail && sEmail === pEmail) return true;
+  const sDomain = extractBusinessDomain(sEmail);
+  const pDomain = String(partner.domain || '').trim().toLowerCase() || extractBusinessDomain(pEmail);
+  if (sDomain && pDomain && sDomain === pDomain) return true;
+  return false;
+}
+
+export function computeCommissionCents(grossCents, commissionPct = 30) {
+  const gross = Math.max(0, Number(grossCents) || 0);
+  const pct = Math.max(0, Math.min(100, Number(commissionPct) || 0));
+  return Math.round((gross * pct) / 100);
+}
+
+export function summarizeMonthlyPayouts(commissionRows, partnerMap, nowIso, minPayoutCents = 5000) {
+  const grouped = new Map();
+  for (const row of commissionRows || []) {
+    if (row.status !== 'pending_hold') continue;
+    if (String(row.eligible_at || '') > nowIso) continue;
+    const code = String(row.partner_code || '').trim().toLowerCase();
+    if (!code) continue;
+    if (!grouped.has(code)) {
+      const p = partnerMap instanceof Map ? partnerMap.get(code) : partnerMap?.[code];
+      grouped.set(code, {
+        partner_code: code,
+        partner_name: p?.name || code,
+        partner_email: p?.email || '',
+        payout_method: p?.payout_method || 'wise',
+        payout_details: p?.payout_details || '',
+        invoice_count: 0,
+        gross_cents: 0,
+        commission_cents: 0,
+        currency: String(row.currency || 'USD').toUpperCase(),
+        commission_ids: [],
+        stripe_invoice_ids: [],
+      });
+    }
+    const entry = grouped.get(code);
+    entry.invoice_count += 1;
+    entry.gross_cents += Number(row.gross_cents || 0);
+    entry.commission_cents += Number(row.commission_cents || 0);
+    entry.commission_ids.push(row.id);
+    if (row.stripe_invoice_id) entry.stripe_invoice_ids.push(row.stripe_invoice_id);
+  }
+  const items = Array.from(grouped.values()).map((entry) => ({
+    ...entry,
+    payable: entry.commission_cents >= minPayoutCents,
+    rollover_reason: entry.commission_cents < minPayoutCents ? `Below $${(minPayoutCents / 100).toFixed(0)} minimum payout threshold` : '',
+  }));
+  items.sort((a, b) => b.commission_cents - a.commission_cents);
+  return {
+    as_of: nowIso,
+    min_payout_cents: minPayoutCents,
+    payable_partners: items.filter((i) => i.payable),
+    rollover_partners: items.filter((i) => !i.payable),
+    total_payable_cents: items.filter((i) => i.payable).reduce((acc, i) => acc + i.commission_cents, 0),
+  };
+}
+
 export function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -943,14 +1025,29 @@ export default {
         const mustHaveKeywords = String(body.keywords || body.must_have_keywords || '').trim().slice(0, 300);
         const excludeKeywords = String(body.exclude_keywords || '').trim().slice(0, 300);
         const rawRef = String(body.referred_by || '').trim().toLowerCase();
-        const referredBy = /^[a-z0-9_-]{2,48}$/.test(rawRef) ? rawRef : '';
+        const candidateRef = /^[a-z0-9_-]{2,48}$/.test(rawRef) ? rawRef : '';
+        let verifiedRef = '';
+        if (candidateRef) {
+          try {
+            const partner = await env.DB.prepare(
+              "SELECT code, email, domain, status FROM partners WHERE code = ? AND status = 'active'"
+            )
+              .bind(candidateRef)
+              .first();
+            if (partner && !isSelfReferral(email, partner)) {
+              verifiedRef = partner.code;
+            }
+          } catch (partnerErr) {
+            console.error('Partner lookup skipped:', partnerErr);
+          }
+        }
 
         const now = new Date();
         const nowIso = now.toISOString();
         const trialEndsIso = new Date(now.getTime() + 1000 * 60 * 60 * 24 * 3).toISOString();
 
         let existing = await env.DB.prepare(
-          'SELECT id, plan_status, stripe_customer_id FROM users WHERE email = ?'
+          'SELECT id, plan_status, stripe_customer_id, referred_by FROM users WHERE email = ?'
         )
           .bind(email)
           .first();
@@ -958,19 +1055,26 @@ export default {
         let userId;
         const stripeEnabled = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID_PRO);
         const initialPlan = stripeEnabled ? 'pending_checkout' : 'trial';
+        const effectiveReferredBy = (existing?.referred_by || verifiedRef || '').trim();
 
         if (existing) {
           userId = existing.id;
-          await env.DB.prepare('UPDATE users SET company_name = ?, updated_at = ? WHERE id = ?')
-            .bind(company, nowIso, userId)
-            .run();
+          if (!existing.referred_by && verifiedRef) {
+            await env.DB.prepare('UPDATE users SET company_name = ?, referred_by = ?, updated_at = ? WHERE id = ?')
+              .bind(company, verifiedRef, nowIso, userId)
+              .run();
+          } else {
+            await env.DB.prepare('UPDATE users SET company_name = ?, updated_at = ? WHERE id = ?')
+              .bind(company, nowIso, userId)
+              .run();
+          }
         } else {
           userId = crypto.randomUUID();
           await env.DB.prepare(
-            `INSERT INTO users (id, email, company_name, auth_provider, plan_status, trial_ends_at, unsubscribe_token, created_at, updated_at)
-             VALUES (?, ?, ?, 'email', ?, ?, ?, ?, ?)`
+            `INSERT INTO users (id, email, company_name, auth_provider, plan_status, trial_ends_at, unsubscribe_token, referred_by, created_at, updated_at)
+             VALUES (?, ?, ?, 'email', ?, ?, ?, ?, ?, ?)`
           )
-            .bind(userId, email, company, initialPlan, trialEndsIso, randomToken(24), nowIso, nowIso)
+            .bind(userId, email, company, initialPlan, trialEndsIso, randomToken(24), verifiedRef || null, nowIso, nowIso)
             .run();
         }
 
@@ -1025,7 +1129,7 @@ export default {
         if (stripeEnabled && (!existing || existing.plan_status !== 'pro')) {
           const checkout = await createStripeCheckout(
             env,
-            { id: userId, email, stripe_customer_id: existing?.stripe_customer_id || null, referred_by: referredBy },
+            { id: userId, email, stripe_customer_id: existing?.stripe_customer_id || null, referred_by: effectiveReferredBy },
             appOrigin
           );
           return jsonResponse(
@@ -1561,7 +1665,9 @@ export default {
           const customerId = obj.customer || null;
           const amountPaid = Number(obj.amount_paid || 0);
           if (customerId) {
-            const u = await env.DB.prepare('SELECT id FROM users WHERE stripe_customer_id = ?').bind(customerId).first();
+            const u = await env.DB.prepare('SELECT id, email, referred_by FROM users WHERE stripe_customer_id = ?')
+              .bind(customerId)
+              .first();
             if (u) {
               const nextStatus = amountPaid > 0 ? 'pro' : 'trialing';
               await env.DB.prepare('UPDATE users SET plan_status = ?, updated_at = ? WHERE id = ?')
@@ -1572,6 +1678,66 @@ export default {
               )
                 .bind(crypto.randomUUID(), u.id, customerId, obj.subscription || null, event.type, amountPaid, (obj.currency || 'usd').toUpperCase(), nowIso)
                 .run();
+
+              // Record partner commission ONLY on actual collected cash (> 0 cents), with 30-day refund hold
+              const invoiceId = String(obj.id || '').trim();
+              const subRef = String(obj.subscription_details?.metadata?.referred_by || obj.metadata?.referred_by || '').trim().toLowerCase();
+              const partnerCode = String(u.referred_by || subRef || '').trim().toLowerCase();
+              if (amountPaid > 0 && invoiceId && partnerCode) {
+                try {
+                  const partner = await env.DB.prepare(
+                    "SELECT code, email, domain, commission_pct, status FROM partners WHERE code = ? AND status = 'active'"
+                  )
+                    .bind(partnerCode)
+                    .first();
+                  if (partner && !isSelfReferral(u.email, partner)) {
+                    const pct = Number(partner.commission_pct || 30);
+                    const commCents = computeCommissionCents(amountPaid, pct);
+                    const eligibleIso = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString();
+                    await env.DB.prepare(
+                      `INSERT OR IGNORE INTO partner_commissions
+                       (id, partner_code, user_id, stripe_invoice_id, stripe_charge_id, stripe_subscription_id,
+                        gross_cents, commission_pct, commission_cents, currency, status, paid_at, eligible_at, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_hold', ?, ?, ?, ?)`
+                    )
+                      .bind(
+                        crypto.randomUUID(),
+                        partner.code,
+                        u.id,
+                        invoiceId,
+                        obj.charge || null,
+                        obj.subscription || null,
+                        amountPaid,
+                        pct,
+                        commCents,
+                        (obj.currency || 'usd').toUpperCase(),
+                        nowIso,
+                        eligibleIso,
+                        nowIso,
+                        nowIso
+                      )
+                      .run();
+                  }
+                } catch (commErr) {
+                  console.error('Partner commission ledger warning:', commErr);
+                }
+              }
+            }
+          }
+        } else if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
+          const chargeId = String(event.type === 'charge.dispute.created' ? obj.charge || '' : obj.id || '').trim();
+          const invoiceId = String(obj.invoice || '').trim();
+          if (chargeId || invoiceId) {
+            try {
+              await env.DB.prepare(
+                `UPDATE partner_commissions
+                 SET status = 'voided', void_reason = ?, updated_at = ?
+                 WHERE status = 'pending_hold' AND ((stripe_charge_id IS NOT NULL AND stripe_charge_id = ?) OR (stripe_invoice_id = ?))`
+              )
+                .bind(event.type, nowIso, chargeId || '__none__', invoiceId || '__none__')
+                .run();
+            } catch (voidErr) {
+              console.error('Partner commission void warning:', voidErr);
             }
           }
         } else if (event.type === 'customer.subscription.deleted') {
@@ -2182,6 +2348,184 @@ export default {
           status,
           updated_at: nowIso,
           changes: result?.meta?.changes ?? 0,
+        });
+      }
+
+      // 19. Internal Partner Registry & Monthly Payout Ledger (Protected by INTERNAL_DIGEST_SECRET)
+      if (request.method === 'POST' && path === '/api/internal/partners') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const body = await readJsonBody(request);
+        const code = String(body?.code || '').trim().toLowerCase();
+        const name = String(body?.name || '').trim().slice(0, 120);
+        const email = String(body?.email || '').trim().toLowerCase().slice(0, 160);
+        const payoutMethod = String(body?.payout_method || 'wise').trim().toLowerCase();
+        const payoutDetails = String(body?.payout_details || '').trim().slice(0, 240);
+        const commissionPct = Math.max(1, Math.min(80, Math.round(Number(body?.commission_pct ?? 30))));
+        const status = String(body?.status || 'active').trim().toLowerCase();
+        const notes = String(body?.notes || '').trim().slice(0, 500);
+
+        if (!/^[a-z0-9_-]{2,48}$/.test(code)) {
+          return jsonResponse(request, 400, { error: 'code must match [a-z0-9_-]{2,48}' });
+        }
+        if (!name || !email.includes('@')) {
+          return jsonResponse(request, 400, { error: 'Valid name and email are required' });
+        }
+        if (!['wise', 'paypal'].includes(payoutMethod)) {
+          return jsonResponse(request, 400, { error: 'payout_method must be wise or paypal' });
+        }
+        if (!['active', 'paused'].includes(status)) {
+          return jsonResponse(request, 400, { error: 'status must be active or paused' });
+        }
+
+        const domain = String(body?.domain || '').trim().toLowerCase() || extractBusinessDomain(email);
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare(
+          `INSERT INTO partners (code, name, email, domain, payout_method, payout_details, commission_pct, status, notes, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(code) DO UPDATE SET
+             name = excluded.name,
+             email = excluded.email,
+             domain = excluded.domain,
+             payout_method = excluded.payout_method,
+             payout_details = excluded.payout_details,
+             commission_pct = excluded.commission_pct,
+             status = excluded.status,
+             notes = excluded.notes,
+             updated_at = excluded.updated_at`
+        )
+          .bind(code, name, email, domain, payoutMethod, payoutDetails, commissionPct, status, notes, nowIso, nowIso)
+          .run();
+
+        return jsonResponse(request, 200, {
+          ok: true,
+          partner: {
+            code,
+            name,
+            email,
+            domain,
+            payout_method: payoutMethod,
+            payout_details: payoutDetails,
+            commission_pct: commissionPct,
+            status,
+            referral_url: `${appOrigin}/?ref=${code}`,
+            readiness_url: `${appOrigin}/tools/readiness-check/?ref=${code}`,
+          },
+        });
+      }
+
+      if (request.method === 'GET' && path === '/api/internal/partners') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const nowIso = new Date().toISOString();
+        const { results: partnerRows } = await env.DB.prepare(
+          'SELECT * FROM partners ORDER BY created_at DESC'
+        ).all();
+        const { results: signupRows } = await env.DB.prepare(
+          'SELECT referred_by, COUNT(*) AS signups FROM users WHERE referred_by IS NOT NULL GROUP BY referred_by'
+        ).all();
+        const { results: commRows } = await env.DB.prepare(
+          'SELECT partner_code, status, commission_cents, eligible_at FROM partner_commissions'
+        ).all();
+
+        const signupMap = new Map((signupRows || []).map((r) => [r.referred_by, Number(r.signups || 0)]));
+        const statsMap = new Map();
+        for (const c of commRows || []) {
+          const cur = statsMap.get(c.partner_code) || {
+            pending_hold_cents: 0,
+            eligible_cents: 0,
+            paid_cents: 0,
+            voided_cents: 0,
+          };
+          const amt = Number(c.commission_cents || 0);
+          if (c.status === 'paid') cur.paid_cents += amt;
+          else if (c.status === 'voided') cur.voided_cents += amt;
+          else if (c.status === 'pending_hold') {
+            if (String(c.eligible_at || '') <= nowIso) cur.eligible_cents += amt;
+            else cur.pending_hold_cents += amt;
+          }
+          statsMap.set(c.partner_code, cur);
+        }
+
+        return jsonResponse(request, 200, {
+          ok: true,
+          as_of: nowIso,
+          partners: (partnerRows || []).map((p) => ({
+            ...p,
+            referred_signups: signupMap.get(p.code) || 0,
+            ...(statsMap.get(p.code) || {
+              pending_hold_cents: 0,
+              eligible_cents: 0,
+              paid_cents: 0,
+              voided_cents: 0,
+            }),
+            referral_url: `${appOrigin}/?ref=${p.code}`,
+          })),
+        });
+      }
+
+      if (request.method === 'GET' && path === '/api/internal/partners/payout-preview') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const nowIso = url.searchParams.get('as_of') || new Date().toISOString();
+        const minPayoutCents = Math.max(0, Number(url.searchParams.get('min_cents') || 5000));
+        const { results: partners } = await env.DB.prepare('SELECT * FROM partners').all();
+        const { results: pending } = await env.DB.prepare(
+          "SELECT * FROM partner_commissions WHERE status = 'pending_hold' AND eligible_at <= ? ORDER BY paid_at ASC"
+        )
+          .bind(nowIso)
+          .all();
+        const partnerMap = new Map((partners || []).map((p) => [p.code, p]));
+        return jsonResponse(request, 200, {
+          ok: true,
+          ...summarizeMonthlyPayouts(pending || [], partnerMap, nowIso, minPayoutCents),
+        });
+      }
+
+      if (request.method === 'POST' && path === '/api/internal/partners/mark-paid') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const body = await readJsonBody(request);
+        const partnerCode = String(body?.partner_code || '').trim().toLowerCase();
+        const payoutBatchId = String(body?.payout_batch_id || `batch-${new Date().toISOString().slice(0, 7)}`).trim().slice(0, 80);
+        const payoutReference = String(body?.payout_reference || '').trim().slice(0, 160);
+        const commissionIds = Array.isArray(body?.commission_ids)
+          ? body.commission_ids.map((x) => String(x || '').trim()).filter(Boolean)
+          : [];
+
+        if (!payoutReference) {
+          return jsonResponse(request, 400, { error: 'payout_reference (Wise/PayPal transaction reference) is required' });
+        }
+        if (!partnerCode && commissionIds.length === 0) {
+          return jsonResponse(request, 400, { error: 'Provide partner_code or commission_ids' });
+        }
+
+        const nowIso = new Date().toISOString();
+        let updated = 0;
+        if (commissionIds.length > 0) {
+          for (const cid of commissionIds) {
+            const res = await env.DB.prepare(
+              `UPDATE partner_commissions
+               SET status = 'paid', payout_batch_id = ?, payout_reference = ?, payout_sent_at = ?, updated_at = ?
+               WHERE id = ? AND status = 'pending_hold'`
+            )
+              .bind(payoutBatchId, payoutReference, nowIso, nowIso, cid)
+              .run();
+            updated += res?.meta?.changes ?? 0;
+          }
+        } else {
+          const res = await env.DB.prepare(
+            `UPDATE partner_commissions
+             SET status = 'paid', payout_batch_id = ?, payout_reference = ?, payout_sent_at = ?, updated_at = ?
+             WHERE partner_code = ? AND status = 'pending_hold' AND eligible_at <= ?`
+          )
+            .bind(payoutBatchId, payoutReference, nowIso, nowIso, partnerCode, nowIso)
+            .run();
+          updated = res?.meta?.changes ?? 0;
+        }
+
+        return jsonResponse(request, 200, {
+          ok: true,
+          payout_batch_id: payoutBatchId,
+          payout_reference: payoutReference,
+          marked_paid_count: updated,
+          marked_at: nowIso,
         });
       }
 
