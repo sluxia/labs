@@ -1123,6 +1123,10 @@ export default {
           'SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at FROM live_tenders ORDER BY score DESC, updated_at DESC'
         ).all();
 
+        const now = new Date();
+        const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+        const nonEnEuRe = /\b(fourniture|prestations|march[eé]s|beschaffung|rahmenvertrag|bereitstellung|ausschreibung|wartung|aanbesteding|overeenkomst|levering|oplossing|beheer|upphandling|systemst[oö]d|dostawa|zakup|wdro[zż]enie|dynamick[yý]|hankinta|contrataci[oó]n|suministro|affidamento|fornitura|automatizavimo)\b/i;
+
         const tenders = [];
         const countsByRegion = {};
         const countsByCategory = {};
@@ -1136,6 +1140,25 @@ export default {
             p = {};
           }
           const region = String(p.region || r.region || 'OTHER').toUpperCase();
+          const title = String(p.title || r.title || '').trim();
+          const summary = String(p.summary || '').trim();
+          if (region === 'EU' && (nonEnEuRe.test(title) || nonEnEuRe.test(summary.slice(0, 160)))) {
+            continue;
+          }
+
+          const deadlineRaw = p.deadline_at || r.deadline_at || null;
+          let daysRemaining = null;
+          if (deadlineRaw) {
+            const m = String(deadlineRaw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (m) {
+              const dlUtcMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+              daysRemaining = Math.round((dlUtcMs - todayUtcMs) / 86400000);
+            }
+          }
+          if (daysRemaining !== null && daysRemaining < 0) {
+            continue;
+          }
+
           const regKey = region.toLowerCase();
           countsByRegion[regKey] = (countsByRegion[regKey] || 0) + 1;
 
@@ -1147,26 +1170,41 @@ export default {
           const upd = String(r.updated_at || '');
           if (upd > latestUpdated) latestUpdated = upd;
 
+          const budgetObj =
+            p.budget ||
+            (r.budget_eur != null ? { amount: r.budget_eur, currency: 'EUR', amount_eur: r.budget_eur } : null);
+          const rawScore = Number(p.fit_score ?? p.score ?? r.score ?? 0);
+          const hasDisclosed = Number(budgetObj?.amount_eur || budgetObj?.amount || 0) > 0;
+          const computedFit =
+            rawScore > 0
+              ? rawScore
+              : 55 + (hasDisclosed ? 22 : 0) + (daysRemaining !== null && daysRemaining >= 7 ? 10 : 0) + (['UK', 'IE', 'CA', 'AU'].includes(region) ? 5 : 0);
+
           tenders.push({
             uid: p.uid || r.uid,
             slug: p.slug || r.slug,
-            title: p.title || r.title,
-            summary: p.summary || '',
+            title,
+            summary,
             region,
             country_code: p.country_code || r.country_code || '',
             country_name: p.country_name || '',
             language: p.language || 'en',
             buyer: p.buyer || { name: r.buyer_name || 'Public Buyer' },
-            budget: p.budget || (r.budget_eur != null ? { amount: r.budget_eur, currency: 'EUR', amount_eur: r.budget_eur } : null),
+            budget: budgetObj,
             published_at: p.published_at || null,
-            deadline_at: p.deadline_at || r.deadline_at || null,
+            deadline_at: deadlineRaw,
+            days_remaining: daysRemaining,
             portal_url: p.portal_url || '',
             taxonomy: { categories: cats },
-            fit_score: Number(p.fit_score ?? r.score ?? 50),
+            fit_score: computedFit,
+            verdict: p.verdict || (computedFit >= 78 ? 'STRONG_GO' : 'REVIEW'),
+            first_seen_at: p.first_seen_at || null,
           });
         }
 
-        const generatedAt = latestUpdated || new Date().toISOString();
+        tenders.sort((a, b) => (b.fit_score - a.fit_score) || String(b.published_at || '').localeCompare(String(a.published_at || '')));
+
+        const generatedAt = latestUpdated || now.toISOString();
         return jsonResponse(request, 200, {
           ok: true,
           manifest: {
@@ -2294,7 +2332,8 @@ export default {
               taxonomy: { categories: t.taxonomy?.categories || [] },
               summary: t.summary || '',
               portal_url: t.portal_url || '',
-              score: Number(t.score || 0),
+              fit_score: Number(t.fit_score ?? t.score ?? 0),
+              score: Number(t.fit_score ?? t.score ?? 0),
               verdict: t.verdict || 'REVIEW',
             };
             const analysisJson = t.analysis ? JSON.stringify(t.analysis) : null;
