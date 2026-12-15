@@ -76,6 +76,7 @@ export const AEO_GUIDES = [
 
 export const CORE_PAGES = [
   { href: '/', label: 'Open IT Tenders Directory', priority: '1.0', changefreq: 'daily' },
+  { href: '/mcp/', label: 'AI Workspace and MCP Integration', priority: '0.9', changefreq: 'weekly' },
   { href: '/tools/readiness-check/', label: 'Public IT Tender Readiness Checker', priority: '0.9', changefreq: 'daily' },
   { href: '/digest/', label: 'Weekly Public IT Tenders Digest', priority: '0.9', changefreq: 'weekly' },
   { href: '/feeds/', label: 'Public IT Tender RSS Feeds', priority: '0.8', changefreq: 'daily' },

@@ -31,6 +31,8 @@ export function GET({ site }) {
     '',
     '## Core Directory & Product',
     `- [All Open IT Tenders](${absUrl(site, '/')}): Filter active software, cloud, data, cybersecurity, and AI tenders by market, capability, budget, and lead time.`,
+    `- [AI Workspace & MCP Integration](${absUrl(site, '/mcp/')}): Connect OpenCode, Claude Code, Claude Desktop, Cursor, Codex, and VS Code directly to your matched shortlist and structured bid briefs on the Pro Plan.`,
+    `- [Public IT Tender Readiness Checker](${absUrl(site, '/tools/readiness-check/')}): Free multi-market certification, turnover, and framework readiness check for IT agencies.`,
     `- [How Preference-Matched Briefings Work](${absUrl(site, '/how-matching-works/')}): How multi-market consolidation, deduplication, and custom agency match criteria work.`,
     `- [Frequently Asked Questions](${absUrl(site, '/faq/')}): Direct answers on coverage, budgets, trial access, SME eligibility, and daily digests.`,
     `- [About Open IT Tenders](${absUrl(site, '/about/')}): Editorial standards and market focus.`,
