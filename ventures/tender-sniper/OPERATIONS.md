@@ -81,9 +81,9 @@ GitHub Actions native `schedule:` triggers drop runs during `:00` and `:30` runn
 
 ---
 
-## 5. Cloudflare D1 Database Schema Map (17 Tables)
+## 5. Cloudflare D1 Database Schema Map (18 Tables)
 
-All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `ventures/tender-sniper/worker/migrations/002_*.sql` through `009_*.sql`:
+All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `ventures/tender-sniper/worker/migrations/002_*.sql` through `010_*.sql`:
 
 | Domain | Table | Source Migration | Identifier & Purpose |
 |---|---|---|---|
@@ -103,7 +103,8 @@ All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `v
 | **Tender Vault** | `live_tenders` | `003` + `004` + `006` | `slug`. Active normalized tenders (`payload_json`, `score`/`fit_score`, `budget_eur`, `deadline_at`), subscriber-only deep intelligence (`analysis_json`, `analyzed_at`), single-reel status (`social_status`, `social_updated_at`), and roundup cooldown (`roundup_featured_at`). |
 | **Partners & Leads** | `partners` | `007_partners_and_commissions.sql` | `code`. Approved affiliate registry (`name`, `email`, corporate `domain`, `payout_method` [`wise`/`paypal`], `payout_details`, `commission_pct` [`10`], `status` [`active`/`paused`]). |
 | **Partners & Leads** | `partner_commissions` | `007_partners_and_commissions.sql` | `id` (`stripe_invoice_id` unique). Ledger of 10% recurring commissions (`pending_hold` with 30-day `eligible_at`, `paid` with `payout_batch_id` & `payout_reference`, or `voided` on refund/dispute). |
-| **Partners & Leads** | `partner_leads` | `009_partner_leads.sql` | `id` (`email` unique). MX-verified SME gatekeeper outreach pipeline (`contact_name`, `role`, `business_name`, `website`, `country`, `category`, `personalization_note`, `source_url`, `status`, `emails_sent`, `last_emailed_at`, `replied_at`). |
+| **Partners & Leads** | `partner_leads` | `009` + `010` | `id` (`email` unique). MX-verified SME gatekeeper outreach pipeline (`contact_name`, `role`, `business_name`, `website`, `country`, `category`, `personalization_note`, `source_url`, `status`, `emails_sent`, `last_emailed_at`, `replied_at`, `first_subject`, `last_resend_id`). |
+| **Partners & Leads** | `outreach_suppressions` | `010_outreach_hygiene.sql` | `email` (`domain` indexed). Zero-Resend-quota D1 blocklist of bounced, complained, or unsubscribed addresses/domains so deleted rows are never re-scraped or re-emailed. |
 
 ---
 
@@ -175,6 +176,10 @@ Never commit secret values to git or print secret names in public web pages.
   - Sends and receives through **`robert.m@connect.openittenders.com`** on Resend Ireland (`eu-west-1`, `Resend Forge: Ready`, DKIM + SPF + Inbound `MX 10 receive-euw1.forge.rmta.net` + organizational `_dmarc` TXT verified), keeping partner outreach reputation strictly separated from subscriber transactional and daily digest delivery on `maria@mail.openittenders.com` (`mail.openittenders.com`).
   - **Email 1:** Plain 1-to-1 text format (2 substantive paragraphs + short CTA line, zero heavy HTML/tables/images) with **one single UTM-tagged `<a href>` link** (`https://openittenders.com/partners/?utm_source=partner_outreach&utm_medium=email&utm_campaign=email_1`). `Layout.astro` + `partners.astro` capture first-touch `oit_utm` so `/ops-desk/` logs exact outreach attribution on every Partner Application.
   - **Email 2 (Final follow-up, 5 to 7 days later):** Direct UTM-tagged link to the free Readiness and Turnover Checker (`https://openittenders.com/tools/readiness-check/?utm_source=partner_outreach&utm_medium=email&utm_campaign=email_2`) so prospects land 1-click inside the live diagnostic tool with full `email_2` UTM attribution and zero Google AI Overview lag on a young domain.
+- **Resend-Lean Outreach Dispatcher & Bounce/Unsubscribe Auto-Deletion (`sniper/partner_outreach.py`, `.github/workflows/partner-outreach.yml`):**
+  - **Triple Zero-Send Safety Lock:** Defaults to `--dry-run` (`0` emails sent, `0` Resend calls); `--live` is still refused unless `OUTREACH_LIVE_ENABLED == "true"`, and the workflow is manual `workflow_dispatch`-only (not wired into the Worker Cron until founder activates outreach).
+  - **Free-Plan Quota Discipline (`<= 6` emails/weekday = `< 4.5%` of Resend's 3,000/mo Free Plan):** Zero Resend Audience contacts used, pre-send live DNS `MX` + website `HTTP 200` gate (deletes dead domains before calling Resend), and automatic early stop if Resend's daily remaining quota drops below `50` so `Maria` subscriber digests and `FindMeATool` always have headroom.
+  - **4-Path Bounce & Unsubscribe Auto-Deletion:** Bounced, complained, or unsubscribed contacts are **immediately deleted from `partner_leads`** and recorded in D1 `outreach_suppressions` (`0` Resend storage used; merged into `GET /api/internal/leads/domains` so the scraper never re-adds them) via: (1) pre-send dead-`MX`/404 gate, (2) Svix-verified `POST /api/webhooks/resend` (`email.bounced`, `email.complained`, and `email.received` opt-out replies; genuine replies flip `status = 'replied'` automatically), (3) zero-Resend-credit RFC 8058 `List-Unsubscribe` Worker endpoint (`GET`/`POST /api/outreach/unsubscribe`), and (4) 1-click **Remove** button in `/ops-desk/` -> **Leads**.
 
 ### 3-Gate Partner Gatekeeper Lead Finder (`sniper/partner_lead_finder.py`)
 Runs every Tuesday and Friday at `09:15 UTC` via `.github/workflows/partner-lead-finder.yml` with **zero AI used for web discovery**:
