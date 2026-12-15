@@ -4,28 +4,100 @@
   "max_consecutive_zero_new": 2,
   "sources": [
     {
-      "id": "uk_iasme_cyber_essentials",
-      "country": "UK",
+      "id": "eu_ecso_members",
+      "country": "EU",
       "category": "Cyber & ISO Certification",
-      "directory_url": "https://iasme.co.uk/cyber-essentials/find-a-certification-body/",
-      "status": "exhausted",
-      "cursor_offset": 3,
-      "total_links_last_seen": 3,
+      "directory_url": "https://ecs-org.eu/members",
+      "status": "active",
+      "cursor_offset": 0,
+      "total_links_last_seen": 343,
       "total_inserted": 0,
-      "consecutive_zero_new": 1,
-      "last_run_at": "2026-12-15T16:53:45Z"
+      "consecutive_zero_new": 0,
+      "last_run_at": ""
     },
     {
-      "id": "ie_cyber_ireland_members",
-      "country": "Ireland",
+      "id": "eu_be_cyber_coalition",
+      "country": "EU",
       "category": "Cyber & ISO Certification",
-      "directory_url": "https://cyberireland.ie/members/",
-      "status": "exhausted",
-      "cursor_offset": 4,
-      "total_links_last_seen": 4,
-      "total_inserted": 1,
+      "directory_url": "https://cybersecuritycoalition.be/about-us/members/",
+      "status": "active",
+      "cursor_offset": 0,
+      "total_links_last_seen": 231,
+      "total_inserted": 0,
       "consecutive_zero_new": 0,
-      "last_run_at": "2026-12-15T16:54:48Z"
+      "last_run_at": ""
+    },
+    {
+      "id": "au_crest_approved",
+      "country": "Australia",
+      "category": "Cyber & ISO Certification",
+      "directory_url": "https://crestaustralia.org/approved-companies",
+      "status": "active",
+      "cursor_offset": 0,
+      "total_links_last_seen": 30,
+      "total_inserted": 0,
+      "consecutive_zero_new": 0,
+      "last_run_at": ""
+    },
+    {
+      "id": "ca_security_consultants",
+      "country": "Canada",
+      "category": "Cyber & ISO Certification",
+      "directory_url": "https://securitystandards.ca/consultants",
+      "status": "active",
+      "cursor_offset": 0,
+      "total_links_last_seen": 26,
+      "total_inserted": 0,
+      "consecutive_zero_new": 0,
+      "last_run_at": ""
+    },
+    {
+      "id": "uk_nwcsc_members",
+      "country": "UK",
+      "category": "Cyber & ISO Certification",
+      "directory_url": "https://nwcsc.org.uk/members",
+      "status": "active",
+      "cursor_offset": 0,
+      "total_links_last_seen": 18,
+      "total_inserted": 0,
+      "consecutive_zero_new": 0,
+      "last_run_at": ""
+    },
+    {
+      "id": "ca_ncc_members",
+      "country": "Canada",
+      "category": "Cyber & ISO Certification",
+      "directory_url": "https://ncc-cnc.ca/our-members",
+      "status": "active",
+      "cursor_offset": 0,
+      "total_links_last_seen": 53,
+      "total_inserted": 0,
+      "consecutive_zero_new": 0,
+      "last_run_at": ""
+    },
+    {
+      "id": "eu_digital_sme",
+      "country": "EU",
+      "category": "Agency Growth & Fractional CTO",
+      "directory_url": "https://www.digitalsme.eu/about-us/our-members/",
+      "status": "active",
+      "cursor_offset": 0,
+      "total_links_last_seen": 17,
+      "total_inserted": 0,
+      "consecutive_zero_new": 0,
+      "last_run_at": ""
+    },
+    {
+      "id": "uk_ukc3_clusters",
+      "country": "UK",
+      "category": "Cyber & ISO Certification",
+      "directory_url": "https://www.ukc3.co.uk/clusters/",
+      "status": "active",
+      "cursor_offset": 0,
+      "total_links_last_seen": 19,
+      "total_inserted": 0,
+      "consecutive_zero_new": 0,
+      "last_run_at": ""
     }
   ]
 }

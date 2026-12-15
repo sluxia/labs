@@ -49,6 +49,8 @@ BLOCKED_DOMAINS = frozenset({
     "gstatic.com", "googletagmanager.com", "duckduckgo.com", "bing.com",
     "apple.com", "cloudflare.com", "w3.org", "schema.org", "wordpress.org",
     "wp.com", "gravatar.com", "fonts.google.com", "cookieyes.com", "onetrust.com",
+    "cookiebot.com", "gmpg.org", "nitrocdn.com", "typekit.net", "browsehappy.com",
+    "smartsimple.ca", "jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com",
     "hubspot.com", "mailchimp.com", "eventbrite.com", "zoom.us",
 })
 
