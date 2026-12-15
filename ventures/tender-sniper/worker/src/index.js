@@ -2815,7 +2815,7 @@ export default {
             env.DB.prepare('SELECT * FROM partners').all(),
             env.DB.prepare(
               `SELECT
-                 SUM(CASE WHEN first_seen_at >= ? THEN 1 ELSE 0 END) AS new_tenders_24h,
+                 SUM(CASE WHEN COALESCE(json_extract(payload_json, '$.first_seen_at'), updated_at) >= ? THEN 1 ELSE 0 END) AS new_tenders_24h,
                  SUM(CASE WHEN analyzed_at >= ? THEN 1 ELSE 0 END) AS enriched_24h,
                  SUM(CASE WHEN social_updated_at >= ? THEN 1 ELSE 0 END) AS social_runs_24h,
                  SUM(CASE WHEN social_updated_at >= ? AND social_status IN ('approved', 'published') THEN 1 ELSE 0 END) AS social_approved_24h

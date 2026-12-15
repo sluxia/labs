@@ -8,14 +8,12 @@ import { withBase } from '../lib/tenders.js';
   noindex={true}
   minimalFooter={true}
 >
-  <style>
+  <style is:global>
+    #opsApp {
+      padding-bottom: 48px;
+    }
     .ops-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
     .ops-head h1 {
       margin: 0 0 6px;
@@ -25,18 +23,27 @@ import { withBase } from '../lib/tenders.js';
       color: var(--ink-muted);
       font-size: var(--text-sm);
     }
-    .ops-head-actions {
+    .ops-tabs-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+      padding-bottom: 8px;
     }
     .ops-tabs {
       display: flex;
       flex-wrap: wrap;
       gap: 24px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 28px;
+      margin-bottom: -9px;
+    }
+    .ops-head-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
     }
     .ops-tab {
       background: none;
@@ -144,7 +151,7 @@ import { withBase } from '../lib/tenders.js';
     }
     .ops-table th {
       text-align: left;
-      padding: 12px 16px;
+      padding: 14px 20px;
       font-size: var(--text-xs);
       font-weight: 600;
       color: var(--ink-muted);
@@ -153,7 +160,7 @@ import { withBase } from '../lib/tenders.js';
       white-space: nowrap;
     }
     .ops-table td {
-      padding: 14px 16px;
+      padding: 16px 20px;
       border-bottom: 1px solid var(--border);
       vertical-align: middle;
       color: var(--ink);
@@ -368,24 +375,23 @@ import { withBase } from '../lib/tenders.js';
   <!-- Main Authenticated Operations Desk -->
   <section id="opsApp" style="display: none;">
     <div class="ops-head">
-      <div>
-        <h1>Operations Desk</h1>
-        <p>Private founder view for live automation health, partner leads, attribution, and monthly Wise or PayPal payouts.</p>
+      <h1>Operations Desk</h1>
+      <p>Private founder view for live automation health, partner leads, attribution, and monthly Wise or PayPal payouts.</p>
+    </div>
+
+    <div class="ops-tabs-bar">
+      <div class="ops-tabs" role="tablist" aria-label="Operations Desk sections">
+        <button type="button" class="ops-tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+        <button type="button" class="ops-tab" role="tab" data-tab="partners" aria-selected="false">Partners</button>
+        <button type="button" class="ops-tab" role="tab" data-tab="leads" aria-selected="false">Leads</button>
+        <button type="button" class="ops-tab" role="tab" data-tab="payouts" aria-selected="false">Monthly Payouts</button>
+        <button type="button" class="ops-tab" role="tab" data-tab="subscribers" aria-selected="false">Subscribers</button>
+        <button type="button" class="ops-tab" role="tab" data-tab="audit" aria-selected="false">Audit Log</button>
       </div>
       <div class="ops-head-actions">
-        <span id="opsAdminEmail" style="font-size: var(--text-xs); color: var(--ink-muted);"></span>
         <button type="button" id="ops2faToggleBtn" class="icon-btn">2FA: Off</button>
         <button type="button" id="opsRefreshBtn" class="icon-btn">Refresh</button>
       </div>
-    </div>
-
-    <div class="ops-tabs" role="tablist" aria-label="Operations Desk sections">
-      <button type="button" class="ops-tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
-      <button type="button" class="ops-tab" role="tab" data-tab="partners" aria-selected="false">Partners</button>
-      <button type="button" class="ops-tab" role="tab" data-tab="leads" aria-selected="false">Leads</button>
-      <button type="button" class="ops-tab" role="tab" data-tab="payouts" aria-selected="false">Monthly Payouts</button>
-      <button type="button" class="ops-tab" role="tab" data-tab="subscribers" aria-selected="false">Subscribers</button>
-      <button type="button" class="ops-tab" role="tab" data-tab="audit" aria-selected="false">Audit Log</button>
     </div>
 
     <!-- TAB 1: OVERVIEW -->
@@ -1178,21 +1184,21 @@ import { withBase } from '../lib/tenders.js';
           return '<span class="ops-badge ops-badge-muted">New</span>';
         };
 
+        const leadStatusSelect = (l) => {
+          const st = l.status || 'new';
+          return `<select class="ops-select" data-lead-status-select="${esc(l.id)}" aria-label="Outreach status for ${esc(l.contact_name || l.business_name)}">
+            <option value="new" ${st === 'new' ? 'selected' : ''}>New</option>
+            <option value="email_1_sent" ${st === 'email_1_sent' ? 'selected' : ''}>Email 1 Sent</option>
+            <option value="email_2_sent" ${st === 'email_2_sent' ? 'selected' : ''}>Email 2 Sent</option>
+            <option value="replied" ${st === 'replied' ? 'selected' : ''}>Replied</option>
+            <option value="converted" ${st === 'converted' ? 'selected' : ''}>Converted</option>
+          </select>`;
+        };
+
         const leadActions = (l) => {
           const st = l.status || 'new';
-          const nextBtn =
-            st === 'new'
-              ? `<button type="button" class="icon-btn" data-lead-step="${esc(l.id)}" data-next-status="email_1_sent">Email 1 Sent</button>`
-              : st === 'email_1_sent'
-                ? `<button type="button" class="icon-btn" data-lead-step="${esc(l.id)}" data-next-status="email_2_sent">Email 2 Sent</button>`
-                : st === 'email_2_sent'
-                  ? `<button type="button" class="icon-btn" data-lead-step="${esc(l.id)}" data-next-status="replied">Mark Replied</button>`
-                  : '';
-          const convertBtn =
-            st !== 'converted'
-              ? `<button type="button" class="cta-btn ops-cta-teal" data-lead-convert="${esc(l.id)}">Convert</button>`
-              : '';
-          return `<div style="display:flex;gap:8px;flex-wrap:wrap;">${nextBtn}${convertBtn}</div>`;
+          if (st === 'converted') return '<span class="ops-badge ops-badge-ok">Partner</span>';
+          return `<button type="button" class="cta-btn ops-cta-teal" data-lead-convert="${esc(l.id)}">Convert</button>`;
         };
 
         if (!slice.length) {
@@ -1201,10 +1207,10 @@ import { withBase } from '../lib/tenders.js';
         } else {
           tbody.innerHTML = slice
             .map((l) => `<tr>
-              <td><strong>${esc(l.contact_name || l.business_name)}</strong><div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(l.role)}${l.business_name ? ` · ${esc(l.business_name)}` : ''}</div></td>
-              <td>${esc(l.country)}<div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(l.category)}</div></td>
-              <td><a href="mailto:${esc(l.email)}">${esc(l.email)}</a>${l.website ? `<div style="font-size:var(--text-xs);"><a href="${esc(l.website)}" target="_blank" rel="noopener noreferrer">${esc(l.website.replace(/^https?:\/\//, '').slice(0, 32))}</a></div>` : ''}</td>
-              <td>${leadBadge(l)}${l.last_emailed_at ? `<div style="font-size:var(--text-xs);color:var(--ink-muted);margin-top:4px;">Last: ${fmtDate(l.last_emailed_at)}</div>` : ''}</td>
+              <td><strong>${esc(l.contact_name || l.business_name)}</strong><div style="font-size:var(--text-xs);color:var(--ink-muted);margin-top:3px;">${esc(l.role)}${l.business_name ? ` · ${esc(l.business_name)}` : ''}</div></td>
+              <td>${esc(l.country)}<div style="font-size:var(--text-xs);color:var(--ink-muted);margin-top:3px;">${esc(l.category)}</div></td>
+              <td><a href="mailto:${esc(l.email)}">${esc(l.email)}</a>${l.website ? `<div style="font-size:var(--text-xs);margin-top:3px;"><a href="${esc(l.website)}" target="_blank" rel="noopener noreferrer">${esc(l.website.replace(/^https?:\/\//, '').slice(0, 32))}</a></div>` : ''}</td>
+              <td>${leadStatusSelect(l)}${l.last_emailed_at ? `<div style="font-size:var(--text-xs);color:var(--ink-muted);margin-top:4px;">Last: ${fmtDate(l.last_emailed_at)}</div>` : ''}</td>
               <td>${leadActions(l)}</td>
             </tr>`)
             .join('');
@@ -1214,16 +1220,16 @@ import { withBase } from '../lib/tenders.js';
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong>${esc(l.contact_name || l.business_name)}</strong>${leadBadge(l)}</div>
               <div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(l.country)} · ${esc(l.category)}</div>
               <div><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></div>
-              ${leadActions(l)}
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">${leadStatusSelect(l)}${leadActions(l)}</div>
             </div>`)
             .join('');
         }
         renderPager('leadsPager', 'leads', cur, totalPages, total, renderLeads);
 
-        document.querySelectorAll('[data-lead-step]').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const id = btn.getAttribute('data-lead-step');
-            const status = btn.getAttribute('data-next-status');
+        document.querySelectorAll('[data-lead-status-select]').forEach((sel) => {
+          sel.addEventListener('change', async () => {
+            const id = sel.getAttribute('data-lead-status-select');
+            const status = sel.value;
             await api('/api/admin/leads', { method: 'PATCH', body: JSON.stringify({ id, status }) });
             await loadLeads();
           });
@@ -1579,7 +1585,6 @@ import { withBase } from '../lib/tenders.js';
         }
         state.email = data.email || '';
         state.totpEnabled = Boolean(data.totp_enabled);
-        document.getElementById('opsAdminEmail').textContent = state.email;
         update2faBadge();
         if (data.needs_2fa) {
           show('ops2faGate', true);
