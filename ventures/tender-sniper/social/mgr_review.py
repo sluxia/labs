@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -98,14 +99,20 @@ def run_hard_qa_checks(bundle: dict[str, Any], *, check_media: bool = True) -> l
         if URL_FORBIDDEN_RE.search(caption):
             failures.append("Unified caption must not contain a URL")
 
-    yt_caption = str((bundle.get("captions") or {}).get("youtube") or "").strip()
+    caps = bundle.get("captions") or {}
+    for plat in ("instagram", "facebook", "youtube"):
+        val = str(caps.get(plat) or "").strip()
+        if val and URL_FORBIDDEN_RE.search(val):
+            failures.append(f"{plat} caption must not contain a URL")
+    x_cap = str(caps.get("x") or "").strip()
+    if x_cap and len(x_cap) > 280:
+        failures.append(f"X caption exceeds 280 chars ({len(x_cap)})")
+
+    yt_caption = str(caps.get("youtube") or "").strip()
     if not yt_caption:
         failures.append("YouTube caption is missing")
-    else:
-        if "\n" not in yt_caption:
-            failures.append("YouTube caption must be multi-lined")
-        if URL_FORBIDDEN_RE.search(yt_caption):
-            failures.append("YouTube caption must not contain a URL")
+    elif "\n" not in yt_caption:
+        failures.append("YouTube caption must be multi-lined")
 
     if check_media:
         mp4 = Path(str((bundle.get("files") or {}).get("video_mp4") or ""))
@@ -145,60 +152,54 @@ def run_hard_qa_checks(bundle: dict[str, Any], *, check_media: bool = True) -> l
     return failures
 
 
-def _call_gemini_review(prompt: str) -> dict[str, Any] | None:
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    model = os.environ.get("GEMINI_MODEL", "").strip()
-    if not api_key or not model:
-        return None
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        text = data["candidates"][0]["content"]["parts"][0]["text"]
-        return json.loads(text)
-    except Exception as exc:
-        print(f"[mgr-reviewer] Gemini unavailable: {exc}", file=sys.stderr)
-        return None
+def _call_llm_review(prompt: str) -> dict[str, Any] | None:
+    """Evaluate editorial rubric using rotating CSV Gemini -> Groq slots (zero hardcoded models)."""
+    from sniper.deep_enricher import _extract_json_object, build_provider_slots
 
-
-def _call_groq_review(prompt: str) -> dict[str, Any] | None:
-    api_key = os.environ.get("GROQ_API_KEY", "").strip()
-    model = os.environ.get("GROQ_MODEL", "").strip()
-    if not api_key or not model:
-        return None
-    payload = {
-        "model": model,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.2,
-        "response_format": {"type": "json_object"},
-    }
-    req = urllib.request.Request(
-        "https://api.groq.com/openai/v1/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        return json.loads(data["choices"][0]["message"]["content"])
-    except Exception as exc:
-        print(f"[mgr-reviewer] Groq unavailable: {exc}", file=sys.stderr)
-        return None
+    slots = build_provider_slots(os.environ)
+    for provider, api_key, model in slots:
+        try:
+            if provider == "gemini":
+                url = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{urllib.parse.quote(model, safe='')}:generateContent?key={urllib.parse.quote(api_key, safe='')}"
+                )
+                payload = {
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
+                }
+                headers = {"Content-Type": "application/json"}
+            else:
+                url = "https://api.groq.com/openai/v1/chat/completions"
+                payload = {
+                    "model": model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": 0.2,
+                    "response_format": {"type": "json_object"},
+                }
+                headers = {
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "OpenITTenders-Reviewer/1.0",
+                }
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if provider == "gemini":
+                parts = (((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                text = "".join(str(p.get("text") or "") for p in parts if isinstance(p, dict))
+            else:
+                text = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+            return _extract_json_object(text)
+        except Exception as exc:
+            print(f"[mgr-reviewer] {provider}({model}) unavailable: {exc}", file=sys.stderr)
+            continue
+    return None
 
 
 def evaluate_bundle(bundle: dict[str, Any], *, check_media: bool = True, use_llm: bool = True) -> dict[str, Any]:
@@ -237,7 +238,7 @@ def evaluate_bundle(bundle: dict[str, Any], *, check_media: bool = True, use_llm
             f"Unified Caption: {bundle.get('caption')}\n\n"
             'Return ONLY valid JSON: {"score": 1-5, "decision": "APPROVED" or "REJECTED", "notes": "1-2 concise sentences"}'
         )
-        llm_out = _call_gemini_review(prompt) or _call_groq_review(prompt)
+        llm_out = _call_llm_review(prompt)
         if isinstance(llm_out, dict) and llm_out.get("score") is not None:
             score = max(1, min(5, int(llm_out["score"])))
             decision = "APPROVED" if (score >= 4 and str(llm_out.get("decision", "")).upper() != "REJECTED") else "REJECTED"

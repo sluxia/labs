@@ -385,7 +385,7 @@ def build_roundup_content(
     linkedin = (
         f"{headline}\n\n"
         f"{bullets_block}\n\n"
-        f"Start your 3-day free trial for daily matched public-sector IT briefs via the link in bio.\n\n"
+        f"Start your 3-day free trial for daily matched public-sector IT briefs:\nhttps://openittenders.com/\n\n"
         f"#PublicSectorIT #GovTech #ITTenders #SoftwareAgencies"
     )
     instagram = (
@@ -401,7 +401,7 @@ def build_roundup_content(
         f"Read the full structured briefs and start a 3-day free trial via the link in bio."
     )
 
-    # Multi-line zero-URL unified caption (<= 260 chars, works everywhere + Buffer/Make ready)
+    # Multi-line zero-URL unified caption (<= 260 chars, safe universal fallback)
     uni_tags = "#GovTech #ITTenders #PublicSectorIT"
     uni_cta = "Full bid briefs and 3-day free trial in bio."
     short_lines = []
@@ -416,12 +416,12 @@ def build_roundup_content(
         uni_body = uni_body[:avail].rsplit("\n", 1)[0].strip() or short_lines[0][:avail]
         unified = f"{headline}\n\n{uni_body}\n\n{uni_cta}\n{uni_tags}"
 
-    x_text = unified
+    x_text = f"{headline}\n\n{uni_body}\n\nFull briefs + 3-day free trial:\nhttps://openittenders.com/"
     youtube_title = headline if len(headline) <= 98 else headline[:95].rsplit(" ", 1)[0].rstrip(",;:-")
     youtube = (
         f"{youtube_title}\n\n"
         f"{bullets_block}\n\n"
-        f"Check the link in our channel bio for the full structured bid briefs and a 3-day free trial.\n\n"
+        f"Search Open IT Tenders or check our channel bio for the full structured bid briefs and a 3-day free trial.\n\n"
         f"#Shorts #GovTech #ITTenders #PublicSectorIT #SoftwareAgency"
     )
 

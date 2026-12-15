@@ -33,8 +33,14 @@ class SocialAgentTests(unittest.TestCase):
             self.assertIn(platform, res["captions"])
             self.assertTrue(res["captions"][platform])
             self.assertIn("\n", res["captions"][platform])
-            self.assertNotIn("http://", res["captions"][platform].lower())
-            self.assertNotIn("https://", res["captions"][platform].lower())
+        # Direct tender URLs on X & LinkedIn
+        expected_url = "https://openittenders.com/tender/uk-nhs-cloud-modernization/"
+        self.assertIn(expected_url, res["captions"]["x"])
+        self.assertIn(expected_url, res["captions"]["linkedin"])
+        # Strictly zero URLs on Instagram, Facebook, YouTube, and unified fallback caption
+        for zero_url_platform in ("instagram", "facebook", "youtube", "youtube_title"):
+            self.assertNotIn("http://", res["captions"][zero_url_platform].lower())
+            self.assertNotIn("https://", res["captions"][zero_url_platform].lower())
         self.assertIn("\n", res["caption"])
         self.assertNotIn("http://", res["caption"].lower())
         self.assertNotIn("https://", res["caption"].lower())
