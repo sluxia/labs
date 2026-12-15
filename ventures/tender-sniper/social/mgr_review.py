@@ -259,6 +259,24 @@ def evaluate_bundle(bundle: dict[str, Any], *, check_media: bool = True, use_llm
     }
 
 
+def build_publish_json(bundle: dict[str, Any]) -> str:
+    """Build a raw, parseable JSON payload (zero markdown wrappers) for #social-ready publishing automation."""
+    caps = dict(bundle.get("captions") or {})
+    unified = str(bundle.get("caption") or caps.get("x") or "").strip()
+    payload = {
+        "slug": str(bundle.get("slug") or "reel"),
+        "kind": str(bundle.get("kind") or "single"),
+        "caption": unified,
+        "youtube_title": str(caps.get("youtube_title") or bundle.get("headline") or "")[:100].strip(),
+        "youtube_caption": str(caps.get("youtube") or unified).strip(),
+        "instagram": str(caps.get("instagram") or unified).strip(),
+        "facebook": str(caps.get("facebook") or unified).strip(),
+        "linkedin": str(caps.get("linkedin") or unified).strip(),
+        "x": str(caps.get("x") or unified).strip(),
+    }
+    return json.dumps(payload, ensure_ascii=False)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Automated AI @mgr-reviewer for social reels")
     parser.add_argument("--bundle", required=True, help="Path to produced bundle.json")
@@ -290,10 +308,11 @@ def main() -> int:
             )
             _post_slack("SLACK_CH_REVIEWS", reply_text, username="mgr-reviewer", thread_ts=thread_ts)
 
-            # Pure automation-ready handoff in #social-ready: ONLY raw unified caption + MP4 (zero wrapper text)
-            uploaded = _upload_file_to_slack("SLACK_CH_SOCIAL", mp4_path, f"{slug}.mp4", caption)
+            # Pure automation-ready handoff in #social-ready: raw parseable JSON + MP4 (zero markdown wrapper)
+            publish_json = build_publish_json(bundle)
+            uploaded = _upload_file_to_slack("SLACK_CH_SOCIAL", mp4_path, f"{slug}.mp4", publish_json)
             if not uploaded:
-                _post_slack("SLACK_CH_SOCIAL", caption, username="mgr-reviewer")
+                _post_slack("SLACK_CH_SOCIAL", publish_json, username="mgr-reviewer")
             if secret and kind == "single":
                 try:
                     _api_request("POST", f"{api_base}/api/internal/social/status", secret, {"slug": slug, "status": "approved"})
