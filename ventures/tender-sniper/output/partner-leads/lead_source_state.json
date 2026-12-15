@@ -8,12 +8,12 @@
       "country": "UK",
       "category": "Cyber & ISO Certification",
       "directory_url": "https://iasme.co.uk/cyber-essentials/find-a-certification-body/",
-      "status": "active",
-      "cursor_offset": 0,
-      "total_links_last_seen": 0,
+      "status": "exhausted",
+      "cursor_offset": 3,
+      "total_links_last_seen": 3,
       "total_inserted": 0,
-      "consecutive_zero_new": 0,
-      "last_run_at": ""
+      "consecutive_zero_new": 1,
+      "last_run_at": "2026-12-15T16:53:45Z"
     },
     {
       "id": "ie_cyber_ireland_members",
