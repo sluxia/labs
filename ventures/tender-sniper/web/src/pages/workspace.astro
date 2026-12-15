@@ -418,8 +418,11 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
             Connect your internal tools directly to your matched tender feed and structured bid briefs. Activates automatically on the Pro Plan.
           </p>
           <div id="wsKeyBox" style="font-size: var(--text-sm); color: var(--ink-muted);"></div>
+          <div id="wsConnectorQuota" style="display: none; font-size: var(--text-xs); color: var(--ink-muted);"></div>
+          <pre id="wsConnectorConfig" style="display: none; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: var(--text-xs); overflow-x: auto; color: var(--ink);"></pre>
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
             <button id="wsRotateKeyBtn" type="button" class="icon-btn">Generate / rotate token</button>
+            <button id="wsCopyConfigBtn" type="button" class="icon-btn" style="display: none;">Copy connection config</button>
             <span id="wsKeyMsg" style="font-size: var(--text-sm);"></span>
           </div>
         </div>
@@ -693,13 +696,36 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         }
 
         const keyBox = document.getElementById('wsKeyBox');
+        const quotaBox = document.getElementById('wsConnectorQuota');
+        const cfgPre = document.getElementById('wsConnectorConfig');
+        const copyCfgBtn = document.getElementById('wsCopyConfigBtn');
         if (keyBox) {
           if (currentUser.plan_status !== 'pro') {
             keyBox.textContent = 'Locked during trial. Activates automatically when your Pro subscription starts.';
+            if (quotaBox) quotaBox.style.display = 'none';
+            if (cfgPre) cfgPre.style.display = 'none';
+            if (copyCfgBtn) copyCfgBtn.style.display = 'none';
           } else if (data.api_key) {
             keyBox.textContent = `Active token prefix: ${data.api_key.key_prefix}... (created ${data.api_key.created_at.slice(0, 10)})`;
+            if (data.connector_info) {
+              const ci = data.connector_info;
+              if (quotaBox) {
+                quotaBox.textContent = `Deep brief allowance: ${ci.daily_used} / ${ci.daily_limit} unique briefs used today · ${ci.monthly_used} / ${ci.monthly_limit} this month (re-reading opened briefs is unlimited).`;
+                quotaBox.style.display = '';
+              }
+              if (cfgPre && ci.config_json) {
+                cfgPre.textContent = ci.config_json;
+                cfgPre.style.display = '';
+              }
+              if (copyCfgBtn && ci.config_json) copyCfgBtn.style.display = '';
+            }
           } else {
             keyBox.textContent = 'No token generated yet. Select below to create your Pro token.';
+            if (data.connector_info && quotaBox) {
+              const ci = data.connector_info;
+              quotaBox.textContent = `Deep brief allowance: ${ci.daily_used} / ${ci.daily_limit} unique briefs/day · ${ci.monthly_used} / ${ci.monthly_limit} unique briefs/month.`;
+              quotaBox.style.display = '';
+            }
           }
         }
 
@@ -1153,15 +1179,46 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       document.getElementById('wsRotateKeyBtn')?.addEventListener('click', async () => {
         const msg = document.getElementById('wsKeyMsg');
         const box = document.getElementById('wsKeyBox');
+        const cfgPre = document.getElementById('wsConnectorConfig');
+        const copyCfgBtn = document.getElementById('wsCopyConfigBtn');
+        const quotaBox = document.getElementById('wsConnectorQuota');
         const res = await fetch(`${API_BASE}/api/api-keys/rotate`, { method: 'POST', credentials: 'include' });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data?.api_key && box) {
-          box.innerHTML = `<strong>Copy your new key now (shown once):</strong><br/><code style="word-break:break-all;">${data.api_key}</code>`;
-          if (msg) { msg.style.color = 'var(--status-go)'; msg.textContent = 'Key rotated.'; }
+          box.innerHTML = '';
+          const strong = document.createElement('strong');
+          strong.textContent = 'Copy your new token now (shown once):';
+          const br = document.createElement('br');
+          const code = document.createElement('code');
+          code.style.wordBreak = 'break-all';
+          code.textContent = data.api_key;
+          box.append(strong, br, code);
+          if (data.connector_info?.config_json && cfgPre) {
+            cfgPre.textContent = data.connector_info.config_json;
+            cfgPre.style.display = '';
+            if (copyCfgBtn) copyCfgBtn.style.display = '';
+          }
+          if (data.connector_info && quotaBox) {
+            const ci = data.connector_info;
+            quotaBox.textContent = `Deep brief allowance: ${ci.daily_used} / ${ci.daily_limit} unique briefs used today · ${ci.monthly_used} / ${ci.monthly_limit} this month.`;
+            quotaBox.style.display = '';
+          }
+          localStorage.removeItem('oit_ws_me_v1');
+          if (msg) { msg.style.color = 'var(--status-go)'; msg.textContent = 'Token rotated.'; }
         } else if (msg) {
           msg.style.color = 'var(--status-exclude)';
-          msg.textContent = data?.error || 'Upgrade to Pro to unlock.';
+          msg.textContent = data?.error || 'Upgrade to Pro to activate.';
         }
+      });
+
+      document.getElementById('wsCopyConfigBtn')?.addEventListener('click', async () => {
+        const cfgPre = document.getElementById('wsConnectorConfig');
+        const msg = document.getElementById('wsKeyMsg');
+        if (!cfgPre?.textContent) return;
+        try {
+          await navigator.clipboard.writeText(cfgPre.textContent);
+          if (msg) { msg.style.color = 'var(--status-go)'; msg.textContent = 'Configuration copied.'; }
+        } catch {}
       });
 
       document.getElementById('wsSetPwBtn')?.addEventListener('click', async () => {

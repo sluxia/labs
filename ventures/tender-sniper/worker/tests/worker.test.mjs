@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   classifyContractVehicle,
+  computeBriefCanaryRef,
   computeCommissionCents,
   constantTimeEqual,
   escapeHtml,
@@ -20,6 +21,9 @@ import {
   matchTendersForPrefs,
   pickRandomSocialCandidate,
   renderDigestHtml,
+  sanitizeMcpFullBrief,
+  sanitizeMcpTenderSummary,
+  shouldTriggerVelocityRevoke,
   signOutreachUnsubToken,
   summarizeMonthlyPayouts,
   verifyOutreachUnsubToken,
@@ -246,5 +250,67 @@ test('Outreach hygiene: Svix webhook HMAC, 1-click unsubscribe HMAC, email extra
   assert.equal(await verifySvixSignature(body + ' ', headers, whSecret, nowMs), false);
   // Replay outside 5-min window rejected
   assert.equal(await verifySvixSignature(body, headers, whSecret, nowMs + 400_000), false);
+});
+
+test('Pro Workspace Connector anti-scraping locks: canary watermark, velocity auto-revoke tripwire, and OpSec projection', async () => {
+  const refUserA = await computeBriefCanaryRef('user-aaa', 'uk-fts-cloud-1', 'sec_123');
+  const refUserB = await computeBriefCanaryRef('user-bbb', 'uk-fts-cloud-1', 'sec_123');
+  const refUserASame = await computeBriefCanaryRef('user-aaa', 'uk-fts-cloud-1', 'sec_123');
+  assert.match(refUserA, /^OIT-[0-9A-F]{10}$/);
+  assert.equal(refUserA, refUserASame);
+  assert.notEqual(refUserA, refUserB);
+
+  // Velocity tripwire: 15 unique briefs inside 3 minutes triggers auto-revoke
+  const baseMs = Date.parse('2026-12-15T12:00:00Z');
+  const rapid15 = Array.from({ length: 15 }, (_, i) => new Date(baseMs + i * 8000).toISOString());
+  assert.equal(shouldTriggerVelocityRevoke(rapid15, 15, 300_000), true);
+
+  // Spread across 45 minutes -> normal agency review, no tripwire
+  const organic15 = Array.from({ length: 15 }, (_, i) => new Date(baseMs + i * 200_000).toISOString());
+  assert.equal(shouldTriggerVelocityRevoke(organic15, 15, 300_000), false);
+  assert.equal(shouldTriggerVelocityRevoke(rapid15.slice(0, 14), 15, 300_000), false);
+
+  // Projection sanitization: strips uid, score, content_hash, and analysis._meta
+  const rawTender = {
+    uid: 'uk_fts:ocds-secret-id',
+    slug: 'uk-fts-cloud-1',
+    content_hash: 'sha256_internal',
+    fit_score: 92,
+    score: 92,
+    title: 'Cloud Platform Modernization',
+    summary: 'Public cloud migration.',
+    region: 'UK',
+    country_code: 'GB',
+    country_name: 'United Kingdom',
+    buyer: { name: 'NHS Digital' },
+    budget: { amount: 250000, currency: 'GBP', amount_eur: 295000 },
+    published_at: '2026-12-15',
+    deadline_at: '2027-01-20',
+    portal_url: 'https://www.find-tender.service.gov.uk/Notice/123',
+    taxonomy: { categories: ['cloud-infra'] },
+  };
+  const rawAnalysis = {
+    _meta: { provider: 'gemini', model: 'secret-model-id', analyzed_at: '2026-12-15T10:00:00Z' },
+    executive_summary: 'Migrate core clinical workloads.',
+    deliverables: ['Landing zone', 'IAM'],
+    red_flags: ['Tight timeline'],
+  };
+  const summary = sanitizeMcpTenderSummary(rawTender, { verdict: 'GO', vehicle: 'Direct Open Tender (RFP / RFT)' });
+  assert.equal('uid' in summary, false);
+  assert.equal('content_hash' in summary, false);
+  assert.equal('score' in summary, false);
+  assert.equal('fit_score' in summary, false);
+  assert.deepEqual(summary.categories, ['Cloud & Infrastructure']);
+
+  const full = sanitizeMcpFullBrief(
+    rawTender,
+    { readiness: { verdict: 'GO', checks: [{ label: 'Target market', status: 'pass', detail: 'UK' }] }, action_checklist: ['Step 1'] },
+    rawAnalysis,
+    refUserA
+  );
+  assert.equal(full.brief_ref, refUserA);
+  assert.equal('_meta' in full, false);
+  assert.equal('uid' in full, false);
+  assert.equal(full.executive_summary, 'Migrate core clinical workloads.');
 });
 

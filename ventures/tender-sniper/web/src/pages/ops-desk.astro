@@ -749,6 +749,13 @@ import { withBase } from '../lib/tenders.js';
         <input id="auditSearch" class="ops-input" type="search" placeholder="Filter partner or invoice..." />
       </div>
 
+      <div id="securityAlertsWrap" style="display: none; margin-bottom: 24px;">
+        <div class="ops-section-head">
+          <h2>Security &amp; Anti-Scraping Alerts</h2>
+        </div>
+        <div id="securityAlertsList" style="display: flex; flex-direction: column; gap: 10px;"></div>
+      </div>
+
       <div class="ops-section-head">
         <h2>Commission Events Ledger</h2>
       </div>
@@ -1621,6 +1628,26 @@ import { withBase } from '../lib/tenders.js';
         state.asOf = data.as_of || new Date().toISOString();
         state.commissions = data.commissions || [];
         state.subscribers = data.subscribers || [];
+        state.securityAlerts = data.security_alerts || [];
+
+        const alertsWrap = document.getElementById('securityAlertsWrap');
+        const alertsList = document.getElementById('securityAlertsList');
+        if (alertsWrap && alertsList) {
+          if (state.securityAlerts.length > 0) {
+            alertsWrap.style.display = '';
+            alertsList.innerHTML = state.securityAlerts
+              .map(
+                (a) => `<div class="ops-card" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;font-size:var(--text-sm);">
+                  <div><span class="ops-badge ops-badge-red">${esc(a.event_type)}</span> <strong style="margin-left:8px;">${esc(a.email || a.user_id)}</strong><div style="margin-top:4px;color:var(--ink-muted);font-size:var(--text-xs);">${esc(a.detail)}</div></div>
+                  <div style="font-size:var(--text-xs);color:var(--ink-muted);">${fmtDate(a.created_at)}</div>
+                </div>`
+              )
+              .join('');
+          } else {
+            alertsWrap.style.display = 'none';
+            alertsList.innerHTML = '';
+          }
+        }
         renderSubscribers();
         renderAudit();
       };

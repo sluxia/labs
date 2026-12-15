@@ -291,6 +291,152 @@ async function suppressAndDeleteLead(env, rawEmail, reason = 'unsubscribed') {
   return { ok: true, email, domain, reason: cleanReason, deleted: delRes?.meta?.changes ?? 0 };
 }
 
+export const MCP_MAX_RPM = 10;
+export const MCP_MAX_DAILY_UNIQUE_BRIEFS = 15;
+export const MCP_MAX_MONTHLY_UNIQUE_BRIEFS = 60;
+export const MCP_VELOCITY_WINDOW_MS = 5 * 60 * 1000;
+export const MAX_PREF_EDITS_PER_DAY = 5;
+
+export async function computeBriefCanaryRef(userId, slug, secret) {
+  const key = String(secret || 'oit-canary-v1');
+  const hex = await hmacSha256Hex(key, `brief-canary:${String(userId || '').trim()}:${String(slug || '').trim()}`);
+  return `OIT-${hex.slice(0, 10).toUpperCase()}`;
+}
+
+export function shouldTriggerVelocityRevoke(
+  accessTimestampsIso,
+  dailyCap = MCP_MAX_DAILY_UNIQUE_BRIEFS,
+  windowMs = MCP_VELOCITY_WINDOW_MS
+) {
+  if (!Array.isArray(accessTimestampsIso) || accessTimestampsIso.length < dailyCap) return false;
+  const parsed = accessTimestampsIso
+    .map((t) => Date.parse(String(t || '')))
+    .filter((n) => Number.isFinite(n))
+    .sort((a, b) => a - b);
+  if (parsed.length < dailyCap) return false;
+  const spanMs = parsed[parsed.length - 1] - parsed[parsed.length - dailyCap];
+  return spanMs >= 0 && spanMs <= windowMs;
+}
+
+export function sanitizeMcpTenderSummary(tender, readiness, appOrigin = 'https://openittenders.com') {
+  const origin = String(appOrigin || 'https://openittenders.com').replace(/\/$/, '');
+  const b = tender?.budget || null;
+  const budgetText =
+    b && b.amount != null
+      ? `${b.currency || 'EUR'} ${Number(b.amount).toLocaleString('en-US')}${
+          b.currency && b.currency !== 'EUR' && b.amount_eur != null
+            ? ` (~EUR ${Math.round(Number(b.amount_eur)).toLocaleString('en-US')})`
+            : ''
+        }`
+      : 'Not disclosed in notice';
+  const cats = Array.isArray(tender?.taxonomy?.categories)
+    ? tender.taxonomy.categories.map(formatHumanCategory)
+    : [];
+  const daysRemaining = computeUtcDaysRemaining(tender?.deadline_at);
+  return {
+    slug: String(tender?.slug || ''),
+    title: String(tender?.title || ''),
+    buyer_name: String(tender?.buyer?.name || 'Public Buyer'),
+    region: String(tender?.region || ''),
+    country_code: String(tender?.country_code || ''),
+    country_name: String(tender?.country_name || ''),
+    categories: cats,
+    budget: budgetText,
+    published_at: tender?.published_at || null,
+    deadline_at: tender?.deadline_at || null,
+    days_remaining: daysRemaining,
+    readiness_verdict: readiness?.verdict || 'REVIEW',
+    readiness_label: readiness?.verdict_label || (readiness?.verdict === 'GO' ? 'Aligned with your profile' : readiness?.verdict === 'NO_GO_BLOCKER' ? 'Potential blocker flagged' : 'Worth review'),
+    contract_vehicle: readiness?.vehicle || 'Direct Open Tender (RFP / RFT)',
+    brief_url: `${origin}/tender/${encodeURIComponent(String(tender?.slug || ''))}/`,
+    official_notice_url: String(tender?.portal_url || ''),
+  };
+}
+
+export function sanitizeMcpFullBrief(tender, brief, analysis, canaryRef, appOrigin = 'https://openittenders.com') {
+  const base = sanitizeMcpTenderSummary(tender, brief?.readiness, appOrigin);
+  const a = analysis && typeof analysis === 'object' ? analysis : null;
+  return {
+    brief_ref: canaryRef,
+    ...base,
+    public_summary: String(tender?.summary || ''),
+    readiness_checks: Array.isArray(brief?.readiness?.checks) ? brief.readiness.checks : [],
+    action_checklist: Array.isArray(brief?.action_checklist) ? brief.action_checklist : [],
+    executive_summary: a?.executive_summary || null,
+    deliverables: Array.isArray(a?.deliverables) ? a.deliverables : [],
+    how_to_bid: a?.how_to_bid
+      ? {
+          buyer_reference: a.how_to_bid.buyer_reference || null,
+          portal_name: a.how_to_bid.portal_name || null,
+          submission_portal_url: a.how_to_bid.submission_portal_url || null,
+          contact_name: a.how_to_bid.contact_name || null,
+          contact_email: a.how_to_bid.contact_email || null,
+          instructions: a.how_to_bid.instructions || null,
+        }
+      : null,
+    award_criteria: Array.isArray(a?.award_criteria) ? a.award_criteria : [],
+    key_dates: a?.key_dates || null,
+    tech_stack_signals: Array.isArray(a?.tech_stack_signals) ? a.tech_stack_signals : [],
+    mandatory_requirements: Array.isArray(a?.mandatory_requirements) ? a.mandatory_requirements : [],
+    bid_strategy: a?.bid_strategy
+      ? {
+          ideal_agency_profile: a.bid_strategy.ideal_agency_profile || null,
+          pricing_and_scoring_angle: a.bid_strategy.pricing_and_scoring_angle || null,
+          clarification_questions: Array.isArray(a.bid_strategy.clarification_questions)
+            ? a.bid_strategy.clarification_questions
+            : [],
+        }
+      : null,
+    incumbent_signals: a?.incumbent_signals || null,
+    cautions: Array.isArray(a?.red_flags) ? a.red_flags : [],
+    documents: Array.isArray(a?.documents)
+      ? a.documents.map((d) => ({ title: String(d?.title || 'Document'), url: String(d?.url || '') }))
+      : [],
+  };
+}
+
+async function getMcpQuotaUsage(env, userId, nowDate = new Date()) {
+  const dayUtc = nowDate.toISOString().slice(0, 10);
+  const monthUtc = nowDate.toISOString().slice(0, 7);
+  const [dayRow, monthRow] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(DISTINCT slug) AS cnt FROM mcp_brief_access WHERE user_id = ? AND day_utc = ?')
+      .bind(userId, dayUtc)
+      .first()
+      .catch(() => ({ cnt: 0 })),
+    env.DB.prepare('SELECT COUNT(DISTINCT slug) AS cnt FROM mcp_brief_access WHERE user_id = ? AND month_utc = ?')
+      .bind(userId, monthUtc)
+      .first()
+      .catch(() => ({ cnt: 0 })),
+  ]);
+  return {
+    daily_used: Number(dayRow?.cnt || 0),
+    daily_limit: MCP_MAX_DAILY_UNIQUE_BRIEFS,
+    monthly_used: Number(monthRow?.cnt || 0),
+    monthly_limit: MCP_MAX_MONTHLY_UNIQUE_BRIEFS,
+  };
+}
+
+function buildProConnectorInfo(appOrigin, quota, rawToken = '') {
+  const endpoint = `${String(appOrigin || 'https://openittenders.com').replace(/\/$/, '')}/api/mcp`;
+  const tokenPlaceholder = rawToken || '<YOUR_WORKSPACE_TOKEN>';
+  const configObj = {
+    mcpServers: {
+      'open-it-tenders': {
+        type: 'http',
+        url: endpoint,
+        headers: {
+          Authorization: `Bearer ${tokenPlaceholder}`,
+        },
+      },
+    },
+  };
+  return {
+    endpoint,
+    ...quota,
+    config_json: JSON.stringify(configObj, null, 2),
+  };
+}
+
 export function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -1712,6 +1858,11 @@ export default {
         const user = await getAuthenticatedUser(request, env);
         if (!user) return jsonResponse(request, 200, { authenticated: false }, buildAuthCookies('', 0));
         const state = await loadUserFullState(env, user.id);
+        let connectorInfo = null;
+        if (user.plan_status === 'pro') {
+          const quota = await getMcpQuotaUsage(env, user.id);
+          connectorInfo = buildProConnectorInfo(appOrigin, quota);
+        }
         return jsonResponse(request, 200, {
           authenticated: true,
           user: {
@@ -1723,17 +1874,45 @@ export default {
             has_billing: Boolean(user.stripe_customer_id),
           },
           ...state,
+          ...(connectorInfo ? { connector_info: connectorInfo } : {}),
         });
       }
 
-      // 10. Update Preferences
+      // 10. Update Preferences (with 5/day anti-category-walking cap when an active API token exists)
       if (request.method === 'PATCH' && path === '/api/preferences') {
         const user = await getAuthenticatedUser(request, env);
         if (!user) return jsonResponse(request, 401, { error: 'Please sign in to save preferences.' });
         const body = await readJsonBody(request);
         if (!body) return jsonResponse(request, 400, { error: 'Invalid request body.' });
+        const nowIso = new Date().toISOString();
+        const todayUtc = nowIso.slice(0, 10);
+
+        const rawPrefRow = await env.DB.prepare('SELECT pref_updates_today, pref_updates_day FROM preferences WHERE user_id = ?')
+          .bind(user.id)
+          .first()
+          .catch(() => null);
         const state = await loadUserFullState(env, user.id);
         const cur = state.preferences;
+
+        const editsToday = rawPrefRow?.pref_updates_day === todayUtc ? Number(rawPrefRow?.pref_updates_today || 0) : 0;
+        if (state.api_key && editsToday >= MAX_PREF_EDITS_PER_DAY) {
+          await env.DB.prepare(
+            'INSERT INTO security_alerts (id, user_id, email, event_type, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+          )
+            .bind(
+              crypto.randomUUID(),
+              user.id,
+              user.email || '',
+              'preference_walk_throttled',
+              `Blocked >${MAX_PREF_EDITS_PER_DAY} preference updates in 1 UTC day while workspace token is active.`,
+              nowIso
+            )
+            .run()
+            .catch(() => null);
+          return jsonResponse(request, 429, {
+            error: `Match criteria can be updated up to ${MAX_PREF_EDITS_PER_DAY} times per day while a private workspace token is active.`,
+          });
+        }
 
         const targetMarkets = Array.isArray(body.target_markets)
           ? body.target_markets.map(normalizeMarketCode).filter(Boolean).slice(0, 10)
@@ -1753,10 +1932,10 @@ export default {
         const exclude = body.exclude_keywords !== undefined ? String(body.exclude_keywords).trim().slice(0, 300) : cur.exclude_keywords;
         const freq = ['daily', 'weekly', 'paused'].includes(body.digest_frequency) ? body.digest_frequency : cur.digest_frequency;
 
-        const nowIso = new Date().toISOString();
+        const nextEditCount = editsToday + 1;
         await env.DB.prepare(
-          `INSERT INTO preferences (user_id, target_markets_json, categories_json, min_value_eur, min_lead_days, must_have_keywords, exclude_keywords, digest_frequency, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO preferences (user_id, target_markets_json, categories_json, min_value_eur, min_lead_days, must_have_keywords, exclude_keywords, digest_frequency, pref_updates_today, pref_updates_day, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(user_id) DO UPDATE SET
              target_markets_json = excluded.target_markets_json,
              categories_json = excluded.categories_json,
@@ -1765,9 +1944,23 @@ export default {
              must_have_keywords = excluded.must_have_keywords,
              exclude_keywords = excluded.exclude_keywords,
              digest_frequency = excluded.digest_frequency,
+             pref_updates_today = excluded.pref_updates_today,
+             pref_updates_day = excluded.pref_updates_day,
              updated_at = excluded.updated_at`
         )
-          .bind(user.id, JSON.stringify(targetMarkets), JSON.stringify(categories), minValueEur, minLeadDays, mustHave, exclude, freq, nowIso)
+          .bind(
+            user.id,
+            JSON.stringify(targetMarkets),
+            JSON.stringify(categories),
+            minValueEur,
+            minLeadDays,
+            mustHave,
+            exclude,
+            freq,
+            nextEditCount,
+            todayUtc,
+            nowIso
+          )
           .run();
 
         return jsonResponse(request, 200, { ok: true });
@@ -1881,12 +2074,12 @@ export default {
         return jsonResponse(request, 200, { ok: resp.ok, status_code: resp.status });
       }
 
-      // 13. Pro-Only Personal MCP / API Key Rotation
+      // 13. Pro-Only Private Workspace Token Rotation & Locked Streamable HTTP Connector (/api/mcp)
       if (request.method === 'POST' && path === '/api/api-keys/rotate') {
         const user = await getAuthenticatedUser(request, env);
         if (!user) return jsonResponse(request, 401, { error: 'Please sign in first.' });
         if (user.plan_status !== 'pro') {
-          return jsonResponse(request, 403, { error: 'Personal MCP / API keys unlock automatically on the Pro Plan ($79/mo).' });
+          return jsonResponse(request, 403, { error: 'Private workspace tokens activate automatically on the Pro Plan ($79/mo).' });
         }
         const nowIso = new Date().toISOString();
         await env.DB.prepare('UPDATE api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
@@ -1898,9 +2091,400 @@ export default {
         await env.DB.prepare(
           'INSERT INTO api_keys (id, user_id, key_prefix, key_hash, label, created_at) VALUES (?, ?, ?, ?, ?, ?)'
         )
-          .bind(crypto.randomUUID(), user.id, keyPrefix, keyHash, 'Pro MCP Key', nowIso)
+          .bind(crypto.randomUUID(), user.id, keyPrefix, keyHash, 'Pro Workspace Token', nowIso)
           .run();
-        return jsonResponse(request, 200, { ok: true, api_key: rawKey, key_prefix: keyPrefix });
+        const quota = await getMcpQuotaUsage(env, user.id);
+        return jsonResponse(request, 200, {
+          ok: true,
+          api_key: rawKey,
+          key_prefix: keyPrefix,
+          connector_info: buildProConnectorInfo(appOrigin, quota, rawKey),
+        });
+      }
+
+      if (request.method === 'POST' && path === '/api/mcp') {
+        const authHeader = String(request.headers.get('Authorization') || '').trim();
+        const rawBearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+        if (!rawBearer || !rawBearer.startsWith('oit_live_')) {
+          return jsonResponse(request, 401, {
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32001, message: 'Valid Pro workspace Bearer token required.' },
+          });
+        }
+
+        const keyHash = await sha256Hex(rawBearer);
+        const authRow = await env.DB.prepare(
+          `SELECT ak.id AS key_id, ak.user_id, ak.revoked_at, u.email, u.company_name, u.plan_status
+           FROM api_keys ak
+           JOIN users u ON u.id = ak.user_id
+           WHERE ak.key_hash = ?`
+        )
+          .bind(keyHash)
+          .first();
+
+        if (!authRow || authRow.revoked_at) {
+          return jsonResponse(request, 401, {
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32001, message: 'Workspace token is invalid or revoked.' },
+          });
+        }
+        if (authRow.plan_status !== 'pro') {
+          return jsonResponse(request, 403, {
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32002, message: 'Active paid Pro Plan subscription required.' },
+          });
+        }
+
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const minuteBucket = nowIso.slice(0, 16); // YYYY-MM-DDTHH:MM
+        await env.DB.prepare(
+          `INSERT INTO mcp_rate_buckets (user_id, minute_bucket, req_count)
+           VALUES (?, ?, 1)
+           ON CONFLICT(user_id, minute_bucket) DO UPDATE SET req_count = mcp_rate_buckets.req_count + 1`
+        )
+          .bind(authRow.user_id, minuteBucket)
+          .run();
+        const bucketRow = await env.DB.prepare(
+          'SELECT req_count FROM mcp_rate_buckets WHERE user_id = ? AND minute_bucket = ?'
+        )
+          .bind(authRow.user_id, minuteBucket)
+          .first();
+
+        if (Number(bucketRow?.req_count || 0) > MCP_MAX_RPM) {
+          return jsonResponse(request, 429, {
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32029, message: `Rate limit exceeded (${MCP_MAX_RPM} requests/minute). Slow down and retry.` },
+          });
+        }
+
+        await env.DB.prepare('UPDATE api_keys SET last_used_at = ? WHERE id = ?')
+          .bind(nowIso, authRow.key_id)
+          .run();
+
+        const rpc = await readJsonBody(request);
+        if (!rpc || rpc.jsonrpc !== '2.0' || typeof rpc.method !== 'string') {
+          return jsonResponse(request, 400, {
+            jsonrpc: '2.0',
+            id: rpc?.id ?? null,
+            error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request.' },
+          });
+        }
+
+        const rpcId = rpc.id !== undefined ? rpc.id : null;
+        const rpcMethod = rpc.method;
+        const rpcParams = rpc.params && typeof rpc.params === 'object' ? rpc.params : {};
+
+        if (rpcMethod === 'notifications/initialized') {
+          return new Response(null, { status: 202, headers: corsHeaders(request) });
+        }
+
+        if (rpcMethod === 'ping') {
+          return jsonResponse(request, 200, { jsonrpc: '2.0', id: rpcId, result: {} });
+        }
+
+        if (rpcMethod === 'initialize') {
+          return jsonResponse(request, 200, {
+            jsonrpc: '2.0',
+            id: rpcId,
+            result: {
+              protocolVersion: '2025-03-26',
+              capabilities: { tools: {} },
+              serverInfo: {
+                name: 'open-it-tenders-workspace',
+                version: '1.0.0',
+              },
+            },
+          });
+        }
+
+        if (rpcMethod === 'tools/list') {
+          return jsonResponse(request, 200, {
+            jsonrpc: '2.0',
+            id: rpcId,
+            result: {
+              tools: [
+                {
+                  name: 'list_matched_tenders',
+                  description:
+                    'Return up to 15 open public-sector IT tender summaries matched strictly to your saved Workspace preferences and Business Profile readiness.',
+                  inputSchema: {
+                    type: 'object',
+                    properties: {
+                      limit: {
+                        type: 'integer',
+                        minimum: 1,
+                        maximum: 15,
+                        description: 'Maximum matched summaries to return (1-15, default 15). No offset pagination.',
+                      },
+                      readiness_filter: {
+                        type: 'string',
+                        enum: ['ALL', 'GO', 'REVIEW'],
+                        description: 'Optional readiness filter against your Business Profile (default ALL).',
+                      },
+                    },
+                    additionalProperties: false,
+                  },
+                },
+                {
+                  name: 'get_tender_brief',
+                  description:
+                    'Retrieve the structured bid intelligence brief, deliverables, award split, key dates, documents, and tailored readiness checklist for one tender slug (subject to 15 unique briefs/day and 60/month).',
+                  inputSchema: {
+                    type: 'object',
+                    properties: {
+                      slug: {
+                        type: 'string',
+                        description: 'Exact tender slug from list_matched_tenders or get_saved_shortlist.',
+                      },
+                    },
+                    required: ['slug'],
+                    additionalProperties: false,
+                  },
+                },
+                {
+                  name: 'get_saved_shortlist',
+                  description: 'Return up to 25 tenders bookmarked to your Saved shortlist in Workspace.',
+                  inputSchema: {
+                    type: 'object',
+                    properties: {},
+                    additionalProperties: false,
+                  },
+                },
+              ],
+            },
+          });
+        }
+
+        if (rpcMethod === 'tools/call') {
+          const toolName = String(rpcParams.name || '').trim();
+          const toolArgs = rpcParams.arguments && typeof rpcParams.arguments === 'object' ? rpcParams.arguments : {};
+          const state = await loadUserFullState(env, authRow.user_id);
+
+          if (toolName === 'list_matched_tenders') {
+            const limit = Math.max(1, Math.min(15, Number(toolArgs.limit || 15)));
+            const rFilter = String(toolArgs.readiness_filter || 'ALL').toUpperCase();
+            const { results: rows } = await env.DB.prepare(
+              'SELECT payload_json FROM live_tenders ORDER BY score DESC, updated_at DESC LIMIT 400'
+            ).all();
+
+            const rawTenders = [];
+            for (const r of rows || []) {
+              try {
+                const t = JSON.parse(r.payload_json || '{}');
+                const dl = computeUtcDaysRemaining(t.deadline_at);
+                if (dl !== null && dl < 0) continue;
+                rawTenders.push(t);
+              } catch {}
+            }
+
+            const matched = matchTendersForPrefs(rawTenders, state.preferences, null);
+            const items = [];
+            for (const t of matched) {
+              const readiness = evaluateTenderReadiness(t, state.preferences, state.business_profile, state.credentials);
+              if (rFilter === 'GO' && readiness.verdict !== 'GO') continue;
+              if (rFilter === 'REVIEW' && readiness.verdict === 'NO_GO_BLOCKER') continue;
+              items.push(sanitizeMcpTenderSummary(t, readiness, appOrigin));
+              if (items.length >= limit) break;
+            }
+
+            const quota = await getMcpQuotaUsage(env, authRow.user_id, now);
+            return jsonResponse(request, 200, {
+              jsonrpc: '2.0',
+              id: rpcId,
+              result: {
+                content: [
+                  {
+                    type: 'text',
+                    text: JSON.stringify({ count: items.length, brief_quota: quota, tenders: items }, null, 2),
+                  },
+                ],
+              },
+            });
+          }
+
+          if (toolName === 'get_saved_shortlist') {
+            const { results: savedRows } = await env.DB.prepare(
+              `SELECT s.slug, s.note, s.created_at AS saved_at, lt.payload_json
+               FROM saved_tenders s
+               JOIN live_tenders lt ON lt.slug = s.slug
+               WHERE s.user_id = ?
+               ORDER BY s.created_at DESC
+               LIMIT 25`
+            )
+              .bind(authRow.user_id)
+              .all();
+
+            const items = [];
+            for (const r of savedRows || []) {
+              try {
+                const t = JSON.parse(r.payload_json || '{}');
+                const readiness = evaluateTenderReadiness(t, state.preferences, state.business_profile, state.credentials);
+                items.push({
+                  ...sanitizeMcpTenderSummary(t, readiness, appOrigin),
+                  saved_at: r.saved_at,
+                  saved_note: r.note || '',
+                });
+              } catch {}
+            }
+
+            return jsonResponse(request, 200, {
+              jsonrpc: '2.0',
+              id: rpcId,
+              result: {
+                content: [{ type: 'text', text: JSON.stringify({ count: items.length, shortlist: items }, null, 2) }],
+              },
+            });
+          }
+
+          if (toolName === 'get_tender_brief') {
+            const slug = String(toolArgs.slug || '').trim();
+            if (!slug || slug.length > 180) {
+              return jsonResponse(request, 200, {
+                jsonrpc: '2.0',
+                id: rpcId,
+                result: { isError: true, content: [{ type: 'text', text: 'A valid tender slug is required.' }] },
+              });
+            }
+
+            const row = await env.DB.prepare(
+              'SELECT payload_json, analysis_json FROM live_tenders WHERE slug = ?'
+            )
+              .bind(slug)
+              .first();
+            if (!row) {
+              return jsonResponse(request, 200, {
+                jsonrpc: '2.0',
+                id: rpcId,
+                result: { isError: true, content: [{ type: 'text', text: `Tender not found: ${slug}` }] },
+              });
+            }
+
+            const dayUtc = nowIso.slice(0, 10);
+            const monthUtc = nowIso.slice(0, 7);
+            const alreadyToday = await env.DB.prepare(
+              'SELECT 1 AS ok FROM mcp_brief_access WHERE user_id = ? AND slug = ? AND day_utc = ?'
+            )
+              .bind(authRow.user_id, slug, dayUtc)
+              .first();
+
+            if (!alreadyToday) {
+              const quotaBefore = await getMcpQuotaUsage(env, authRow.user_id, now);
+              if (quotaBefore.daily_used >= MCP_MAX_DAILY_UNIQUE_BRIEFS) {
+                return jsonResponse(request, 200, {
+                  jsonrpc: '2.0',
+                  id: rpcId,
+                  result: {
+                    isError: true,
+                    content: [
+                      {
+                        type: 'text',
+                        text: `Daily brief limit reached (${MCP_MAX_DAILY_UNIQUE_BRIEFS} unique briefs per UTC day). Re-reading any brief already opened today remains available.`,
+                      },
+                    ],
+                  },
+                });
+              }
+              if (quotaBefore.monthly_used >= MCP_MAX_MONTHLY_UNIQUE_BRIEFS) {
+                return jsonResponse(request, 200, {
+                  jsonrpc: '2.0',
+                  id: rpcId,
+                  result: {
+                    isError: true,
+                    content: [
+                      {
+                        type: 'text',
+                        text: `Monthly brief limit reached (${MCP_MAX_MONTHLY_UNIQUE_BRIEFS} unique briefs per UTC month).`,
+                      },
+                    ],
+                  },
+                });
+              }
+
+              await env.DB.prepare(
+                'INSERT OR IGNORE INTO mcp_brief_access (user_id, slug, day_utc, month_utc, first_accessed_at) VALUES (?, ?, ?, ?, ?)'
+              )
+                .bind(authRow.user_id, slug, dayUtc, monthUtc, nowIso)
+                .run();
+
+              const { results: todayAccessRows } = await env.DB.prepare(
+                'SELECT first_accessed_at FROM mcp_brief_access WHERE user_id = ? AND day_utc = ? ORDER BY first_accessed_at ASC'
+              )
+                .bind(authRow.user_id, dayUtc)
+                .all();
+              const todayTimestamps = (todayAccessRows || []).map((r) => r.first_accessed_at);
+
+              if (shouldTriggerVelocityRevoke(todayTimestamps, MCP_MAX_DAILY_UNIQUE_BRIEFS, MCP_VELOCITY_WINDOW_MS)) {
+                await env.DB.prepare('UPDATE api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
+                  .bind(nowIso, authRow.user_id)
+                  .run();
+                await env.DB.prepare(
+                  'INSERT INTO security_alerts (id, user_id, email, event_type, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+                )
+                  .bind(
+                    crypto.randomUUID(),
+                    authRow.user_id,
+                    authRow.email || '',
+                    'mcp_velocity_auto_revoke',
+                    `Auto-revoked workspace token after pulling ${MCP_MAX_DAILY_UNIQUE_BRIEFS} unique deep briefs in under 5 minutes.`,
+                    nowIso
+                  )
+                  .run();
+                return jsonResponse(request, 403, {
+                  jsonrpc: '2.0',
+                  id: rpcId,
+                  error: {
+                    code: -32003,
+                    message: 'Automated bulk extraction detected. Workspace token has been revoked.',
+                  },
+                });
+              }
+            }
+
+            let tender = {};
+            let analysis = null;
+            try {
+              tender = JSON.parse(row.payload_json || '{}');
+            } catch {}
+            try {
+              analysis = row.analysis_json ? JSON.parse(row.analysis_json) : null;
+            } catch {}
+
+            const brief = buildQualificationBrief(tender, state.preferences, state.business_profile, state.credentials);
+            const canaryRef = await computeBriefCanaryRef(authRow.user_id, slug, env.INTERNAL_DIGEST_SECRET);
+            const cleanBrief = sanitizeMcpFullBrief(tender, brief, analysis, canaryRef, appOrigin);
+            const quotaAfter = await getMcpQuotaUsage(env, authRow.user_id, now);
+
+            return jsonResponse(request, 200, {
+              jsonrpc: '2.0',
+              id: rpcId,
+              result: {
+                content: [
+                  {
+                    type: 'text',
+                    text: JSON.stringify({ brief_quota: quotaAfter, brief: cleanBrief }, null, 2),
+                  },
+                ],
+              },
+            });
+          }
+
+          return jsonResponse(request, 200, {
+            jsonrpc: '2.0',
+            id: rpcId,
+            error: { code: -32601, message: `Unknown tool: ${toolName}` },
+          });
+        }
+
+        return jsonResponse(request, 200, {
+          jsonrpc: '2.0',
+          id: rpcId,
+          error: { code: -32601, message: `Unsupported method: ${rpcMethod}` },
+        });
       }
 
       // 14. Stripe Checkout & Customer Portal
@@ -2085,6 +2669,19 @@ export default {
         } else if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
           const chargeId = String(event.type === 'charge.dispute.created' ? obj.charge || '' : obj.id || '').trim();
           const invoiceId = String(obj.invoice || '').trim();
+          const refundedCustomerId = String(obj.customer || '').trim();
+          if (refundedCustomerId) {
+            const refundedUser = await env.DB.prepare('SELECT id FROM users WHERE stripe_customer_id = ?')
+              .bind(refundedCustomerId)
+              .first()
+              .catch(() => null);
+            if (refundedUser?.id) {
+              await env.DB.prepare('UPDATE api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
+                .bind(nowIso, refundedUser.id)
+                .run()
+                .catch(() => null);
+            }
+          }
           if (chargeId || invoiceId) {
             try {
               await env.DB.prepare(
@@ -2101,9 +2698,19 @@ export default {
         } else if (event.type === 'customer.subscription.deleted') {
           const customerId = obj.customer || null;
           if (customerId) {
+            const cancelledUser = await env.DB.prepare('SELECT id FROM users WHERE stripe_customer_id = ?')
+              .bind(customerId)
+              .first()
+              .catch(() => null);
             await env.DB.prepare("UPDATE users SET plan_status = 'cancelled', updated_at = ? WHERE stripe_customer_id = ?")
               .bind(nowIso, customerId)
               .run();
+            if (cancelledUser?.id) {
+              await env.DB.prepare('UPDATE api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
+                .bind(nowIso, cancelledUser.id)
+                .run()
+                .catch(() => null);
+            }
           }
         }
         return jsonResponse(request, 200, { received: true });
@@ -3653,17 +4260,19 @@ export default {
 
         if (request.method === 'GET' && path === '/api/admin/audit') {
           const nowIso = new Date().toISOString();
-          const [commRes, usersRes] = await Promise.all([
+          const [commRes, usersRes, alertsRes] = await Promise.all([
             env.DB.prepare('SELECT * FROM partner_commissions ORDER BY created_at DESC LIMIT 200').all(),
             env.DB.prepare(
               'SELECT id, email, company_name, plan_status, referred_by, created_at FROM users ORDER BY created_at DESC LIMIT 100'
             ).all(),
+            env.DB.prepare('SELECT * FROM security_alerts ORDER BY created_at DESC LIMIT 50').all().catch(() => ({ results: [] })),
           ]);
           return jsonResponse(request, 200, {
             ok: true,
             as_of: nowIso,
             commissions: commRes.results || [],
             subscribers: usersRes.results || [],
+            security_alerts: alertsRes.results || [],
           });
         }
 
@@ -3760,6 +4369,8 @@ export default {
             .bind(cutoffIso)
             .run();
           console.log(`[cron] pruned ${res?.meta?.changes ?? 0} stale partner leads (cutoff=${cutoffIso})`);
+          const bucketCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 16);
+          await env.DB.prepare('DELETE FROM mcp_rate_buckets WHERE minute_bucket < ?').bind(bucketCutoff).run().catch(() => null);
         } catch (pruneErr) {
           console.error('[cron] stale partner lead prune warning:', pruneErr);
         }
