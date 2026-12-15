@@ -39,7 +39,7 @@
 - [x] **3.1** Build static RSS XML endpoints (`/rss.xml`, `/rss/[slice].xml` for all 5 markets & 12 capabilities) + `/feeds/` Slack/RSS instructions page + per-page `<link rel="alternate">` + `/llms.txt` RSS discovery
 - [x] **3.2** Build canonical weekly blog (`/digest/`, `/digest/[slug]/`, `/digest/rss.xml` full-HTML syndication feed for **Dev.to** canonical auto-import), dynamic `<RelatedReading />` component across all guides & digests, `run_weekly_newsletter.py` + unit tests + `.github/workflows/social-weekly-newsletter.yml`
 - [x] **3.3** Add Monday `07:45 UTC` dispatch branch to `ventures/tender-sniper/worker/src/index.js` (`scheduled()`, 0 extra cron slots)
-- [ ] **3.4** Connect `https://openittenders.com/digest/rss.xml` once inside **Dev.to** (`Settings -> Extensions -> Publishing to DEV from RSS`, canonical URL auto-set to `openittenders.com`)
+- [x] **3.4** Wired official **Dev.to API** (`DEVTO_API_KEY` secret -> `POST https://dev.to/api/articles` with `canonical_url` pointing back to `openittenders.com/digest/YYYY-MM-DD/`) + Indie Hackers live at `indiehackers.com/product/open-it-tenders`
 
 ---
 

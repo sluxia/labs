@@ -291,6 +291,48 @@ def format_newsletter_markdown(
     }
 
 
+def publish_to_devto(edition: dict[str, Any], *, api_base: str = DEFAULT_API_BASE) -> dict[str, Any]:
+    """Publish the weekly digest to Dev.to with canonical_url pointing back to openittenders.com."""
+    api_key = os.environ.get("DEVTO_API_KEY", "").strip()
+    if not api_key:
+        return {"ok": False, "skipped": True, "reason": "DEVTO_API_KEY not set"}
+
+    import urllib.error
+    import urllib.request
+
+    canonical = f"{api_base.rstrip('/')}/digest/{edition['slug']}/"
+    # Strip leading H1 since Dev.to renders article.title as the H1
+    body_md = re.sub(r"^#\s+[^\n]+\n+", "", str(edition.get("markdown") or ""), count=1).strip()
+    payload = {
+        "article": {
+            "title": str(edition["headline"])[:120],
+            "published": True,
+            "body_markdown": body_md,
+            "canonical_url": canonical,
+            "tags": ["govtech", "consulting", "cloud", "ai"],
+            "description": str(edition.get("intro") or "")[:155],
+        }
+    }
+    req = urllib.request.Request(
+        "https://dev.to/api/articles",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "api-key": api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/vnd.forem.api-v1+json",
+            "User-Agent": "OpenITTenders-Syndicator/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return {"ok": True, "id": data.get("id"), "url": data.get("url"), "canonical_url": canonical}
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="ignore")
+        return {"ok": False, "status": exc.code, "error": err_body[:300]}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate weekly digest article & LinkedIn/Substack edition from active IT tenders")
     parser.add_argument("--local-json", help="Optional local active.json for offline testing")
@@ -345,13 +387,16 @@ def main() -> int:
         web_json_path = web_dir / f"{stamp}.json"
         web_json_path.write_text(json.dumps(edition, indent=2), encoding="utf-8")
 
+    devto_res = None
     if not args.dry_run:
+        devto_res = publish_to_devto(edition, api_base=api_base)
+        devto_line = f"Dev.to Syndicated: {devto_res.get('url')}\n" if (devto_res and devto_res.get("ok")) else ""
         slack_preview = (
             f"*Weekly Digest Published ({stamp})*\n"
             f"Canonical URL: {api_base}/digest/{stamp}/\n"
-            f"Syndication RSS (Dev.to / Hashnode): {api_base}/digest/rss.xml\n\n"
+            f"{devto_line}\n"
             f"*LinkedIn Feed Post (ready for Buffer/Make):*\n{edition['linkedin_post']}\n\n"
-            f"*Full Substack / Medium Markdown:*\n" + edition["markdown"][:2200]
+            f"*Full Digest Markdown:*\n" + edition["markdown"][:2200]
         )
         _post_slack("SLACK_CH_SOCIAL", slack_preview, username="agent-social-media")
 
@@ -363,6 +408,7 @@ def main() -> int:
                 "headline": edition["headline"],
                 "markdown_path": str(md_path),
                 "web_json_path": str(web_json_path) if web_json_path else None,
+                "devto": devto_res,
             }
         )
     )
