@@ -416,24 +416,127 @@ async function getMcpQuotaUsage(env, userId, nowDate = new Date()) {
   };
 }
 
-function buildProConnectorInfo(appOrigin, quota, rawToken = '') {
-  const endpoint = `${String(appOrigin || 'https://openittenders.com').replace(/\/$/, '')}/api/mcp`;
+export function buildMcpClientConfigs(endpoint, rawToken = '') {
+  const cleanEndpoint = String(endpoint || 'https://openittenders.com/api/mcp');
   const tokenPlaceholder = rawToken || '<YOUR_WORKSPACE_TOKEN>';
-  const configObj = {
-    mcpServers: {
-      'open-it-tenders': {
-        type: 'http',
-        url: endpoint,
-        headers: {
-          Authorization: `Bearer ${tokenPlaceholder}`,
+  return {
+    opencode: {
+      label: 'OpenCode',
+      file: '~/.config/opencode/opencode.jsonc (or project opencode.jsonc)',
+      cli: `opencode mcp add open-it-tenders --global --url ${cleanEndpoint} --header "Authorization=Bearer ${tokenPlaceholder}"`,
+      config: JSON.stringify(
+        {
+          $schema: 'https://opencode.ai/config.json',
+          mcp: {
+            servers: {
+              'open-it-tenders': {
+                type: 'remote',
+                url: cleanEndpoint,
+                oauth: false,
+                headers: {
+                  Authorization: `Bearer ${tokenPlaceholder}`,
+                },
+              },
+            },
+          },
         },
-      },
+        null,
+        2
+      ),
+    },
+    claude_code: {
+      label: 'Claude Code',
+      file: '.mcp.json (or ~/.claude.json via CLI)',
+      cli: `claude mcp add --transport http --scope user open-it-tenders ${cleanEndpoint} --header "Authorization: Bearer ${tokenPlaceholder}"`,
+      config: JSON.stringify(
+        {
+          mcpServers: {
+            'open-it-tenders': {
+              type: 'http',
+              url: cleanEndpoint,
+              headers: {
+                Authorization: `Bearer ${tokenPlaceholder}`,
+              },
+            },
+          },
+        },
+        null,
+        2
+      ),
+    },
+    claude_desktop: {
+      label: 'Claude Desktop',
+      file: '~/Library/Application Support/Claude/claude_desktop_config.json (macOS) · %APPDATA%\\Claude\\claude_desktop_config.json (Windows)',
+      config: JSON.stringify(
+        {
+          mcpServers: {
+            'open-it-tenders': {
+              command: 'npx',
+              args: ['-y', 'mcp-remote', cleanEndpoint, '--header', 'Authorization:${AUTH_HEADER}'],
+              env: {
+                AUTH_HEADER: `Bearer ${tokenPlaceholder}`,
+              },
+            },
+          },
+        },
+        null,
+        2
+      ),
+    },
+    cursor: {
+      label: 'Cursor',
+      file: '~/.cursor/mcp.json (or project .cursor/mcp.json)',
+      config: JSON.stringify(
+        {
+          mcpServers: {
+            'open-it-tenders': {
+              url: cleanEndpoint,
+              headers: {
+                Authorization: `Bearer ${tokenPlaceholder}`,
+              },
+            },
+          },
+        },
+        null,
+        2
+      ),
+    },
+    codex: {
+      label: 'Codex',
+      file: '~/.codex/config.toml (or project .codex/config.toml)',
+      config: `[mcp_servers.open-it-tenders]\nurl = "${cleanEndpoint}"\nhttp_headers = { "Authorization" = "Bearer ${tokenPlaceholder}" }`,
+    },
+    vscode: {
+      label: 'VS Code',
+      file: '~/.copilot/mcp-config.json (or workspace .mcp.json)',
+      config: JSON.stringify(
+        {
+          mcpServers: {
+            'open-it-tenders': {
+              type: 'http',
+              url: cleanEndpoint,
+              tools: ['*'],
+              headers: {
+                Authorization: `Bearer ${tokenPlaceholder}`,
+              },
+            },
+          },
+        },
+        null,
+        2
+      ),
     },
   };
+}
+
+export function buildProConnectorInfo(appOrigin, quota, rawToken = '') {
+  const endpoint = `${String(appOrigin || 'https://openittenders.com').replace(/\/$/, '')}/api/mcp`;
+  const configs = buildMcpClientConfigs(endpoint, rawToken);
   return {
     endpoint,
     ...quota,
-    config_json: JSON.stringify(configObj, null, 2),
+    configs,
+    config_json: configs.opencode.config,
   };
 }
 

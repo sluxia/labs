@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildMcpClientConfigs,
+  buildProConnectorInfo,
   classifyContractVehicle,
   computeBriefCanaryRef,
   computeCommissionCents,
@@ -313,4 +315,43 @@ test('Pro Workspace Connector anti-scraping locks: canary watermark, velocity au
   assert.equal('uid' in full, false);
   assert.equal(full.executive_summary, 'Migrate core clinical workloads.');
 });
+
+test('Multi-client MCP configuration schemas match OpenCode, Claude, Cursor, Codex, and VS Code', () => {
+  const quota = { daily_used: 2, daily_limit: 15, monthly_used: 8, monthly_limit: 60 };
+  const info = buildProConnectorInfo('https://openittenders.com/', quota, 'oit_live_testtoken123');
+  assert.equal(info.endpoint, 'https://openittenders.com/api/mcp');
+  assert.equal(info.daily_limit, 15);
+  assert.equal(info.monthly_limit, 60);
+
+  const oc = JSON.parse(info.configs.opencode.config);
+  assert.equal(oc.$schema, 'https://opencode.ai/config.json');
+  assert.equal(oc.mcp.servers['open-it-tenders'].type, 'remote');
+  assert.equal(oc.mcp.servers['open-it-tenders'].oauth, false);
+  assert.equal(oc.mcp.servers['open-it-tenders'].headers.Authorization, 'Bearer oit_live_testtoken123');
+  assert.match(info.configs.opencode.cli, /opencode mcp add open-it-tenders/);
+
+  const cc = JSON.parse(info.configs.claude_code.config);
+  assert.equal(cc.mcpServers['open-it-tenders'].type, 'http');
+  assert.match(info.configs.claude_code.cli, /claude mcp add --transport http/);
+
+  const cd = JSON.parse(info.configs.claude_desktop.config);
+  assert.equal(cd.mcpServers['open-it-tenders'].command, 'npx');
+  assert.ok(cd.mcpServers['open-it-tenders'].args.includes('mcp-remote'));
+  assert.equal(cd.mcpServers['open-it-tenders'].env.AUTH_HEADER, 'Bearer oit_live_testtoken123');
+
+  const cur = JSON.parse(info.configs.cursor.config);
+  assert.equal(cur.mcpServers['open-it-tenders'].url, 'https://openittenders.com/api/mcp');
+  assert.equal('type' in cur.mcpServers['open-it-tenders'], false);
+
+  assert.match(info.configs.codex.config, /^\[mcp_servers\.open-it-tenders\]/);
+  assert.match(info.configs.codex.config, /http_headers = \{ "Authorization" = "Bearer oit_live_testtoken123" \}/);
+
+  const vs = JSON.parse(info.configs.vscode.config);
+  assert.equal(vs.mcpServers['open-it-tenders'].type, 'http');
+  assert.deepEqual(vs.mcpServers['open-it-tenders'].tools, ['*']);
+
+  const placeholder = buildMcpClientConfigs('https://openittenders.com/api/mcp');
+  assert.match(placeholder.opencode.config, /<YOUR_WORKSPACE_TOKEN>/);
+});
+
 

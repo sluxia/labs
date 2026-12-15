@@ -89,6 +89,51 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
     .ws-panel.active {
       display: flex;
     }
+    .mcp-client-tabs {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .mcp-client-tabs::-webkit-scrollbar {
+      display: none;
+    }
+    .mcp-client-tab {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      height: 36px;
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 0 12px;
+      margin-bottom: -1px;
+      font: inherit;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: color 140ms ease, border-color 140ms ease;
+    }
+    .mcp-client-tab:hover {
+      color: var(--ink);
+    }
+    .mcp-client-tab[aria-selected="true"] {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--signal);
+    }
+    .mcp-meta-line {
+      height: 20px;
+      line-height: 20px;
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .picker-wrap {
       position: relative;
       display: flex;
@@ -413,13 +458,28 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 14px;">
-          <h2 style="margin: 0; font-size: 1.2rem;">Private Workspace Token (Pro Plan)</h2>
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px;">
+            <h2 style="margin: 0; font-size: 1.2rem;">AI Workspace &amp; MCP Token (Pro Plan)</h2>
+            <a href={withBase('/mcp/')} style="font-size: var(--text-xs);">AI &amp; MCP setup guide &rarr;</a>
+          </div>
           <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
-            Connect your internal tools directly to your matched tender feed and structured bid briefs. Activates automatically on the Pro Plan.
+            Connect OpenCode, Claude Code, Claude Desktop, Cursor, Codex, or VS Code directly to your matched tender feed, saved shortlist, and structured bid briefs. Activates automatically on the Pro Plan.
           </p>
           <div id="wsKeyBox" style="font-size: var(--text-sm); color: var(--ink-muted);"></div>
           <div id="wsConnectorQuota" style="display: none; font-size: var(--text-xs); color: var(--ink-muted);"></div>
-          <pre id="wsConnectorConfig" style="display: none; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: var(--text-xs); overflow-x: auto; color: var(--ink);"></pre>
+          <div id="wsMcpStage" style="display: none; flex-direction: column; gap: 8px;">
+            <div id="wsMcpTabs" class="mcp-client-tabs" role="tablist" aria-label="AI client configuration format">
+              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="opencode" aria-selected="true">OpenCode</button>
+              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="claude_code" aria-selected="false">Claude Code</button>
+              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="claude_desktop" aria-selected="false">Claude Desktop</button>
+              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="cursor" aria-selected="false">Cursor</button>
+              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="codex" aria-selected="false">Codex</button>
+              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="vscode" aria-selected="false">VS Code</button>
+            </div>
+            <div id="wsConnectorFile" class="mcp-meta-line"></div>
+            <pre id="wsConnectorConfig" style="margin: 0; height: 252px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: var(--text-xs); overflow: auto; color: var(--ink);"></pre>
+            <div id="wsConnectorHint" class="mcp-meta-line"></div>
+          </div>
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
             <button id="wsRotateKeyBtn" type="button" class="icon-btn">Generate / rotate token</button>
             <button id="wsCopyConfigBtn" type="button" class="icon-btn" style="display: none;">Copy connection config</button>
@@ -697,30 +757,34 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
 
         const keyBox = document.getElementById('wsKeyBox');
         const quotaBox = document.getElementById('wsConnectorQuota');
-        const cfgPre = document.getElementById('wsConnectorConfig');
+        const mcpStage = document.getElementById('wsMcpStage');
         const copyCfgBtn = document.getElementById('wsCopyConfigBtn');
         if (keyBox) {
           if (currentUser.plan_status !== 'pro') {
+            activeConnectorEndpoint = '';
+            activeServerConfigs = null;
             keyBox.textContent = 'Locked during trial. Activates automatically when your Pro subscription starts.';
             if (quotaBox) quotaBox.style.display = 'none';
-            if (cfgPre) cfgPre.style.display = 'none';
+            if (mcpStage) mcpStage.style.display = 'none';
             if (copyCfgBtn) copyCfgBtn.style.display = 'none';
           } else if (data.api_key) {
-            keyBox.textContent = `Active token prefix: ${data.api_key.key_prefix}... (created ${data.api_key.created_at.slice(0, 10)})`;
-            if (data.connector_info) {
-              const ci = data.connector_info;
-              if (quotaBox) {
-                quotaBox.textContent = `Deep brief allowance: ${ci.daily_used} / ${ci.daily_limit} unique briefs used today · ${ci.monthly_used} / ${ci.monthly_limit} this month (re-reading opened briefs is unlimited).`;
-                quotaBox.style.display = '';
-              }
-              if (cfgPre && ci.config_json) {
-                cfgPre.textContent = ci.config_json;
-                cfgPre.style.display = '';
-              }
-              if (copyCfgBtn && ci.config_json) copyCfgBtn.style.display = '';
+            if (!activeRawToken) {
+              keyBox.textContent = `Active token prefix: ${data.api_key.key_prefix}... (created ${data.api_key.created_at.slice(0, 10)})`;
             }
+            const ci = data.connector_info || {};
+            activeConnectorEndpoint = ci.endpoint || `${window.location.origin}/api/mcp`;
+            activeServerConfigs = activeRawToken ? null : (ci.configs || null);
+            if (quotaBox && typeof ci.daily_limit === 'number') {
+              quotaBox.textContent = `Deep brief allowance: ${ci.daily_used} / ${ci.daily_limit} unique briefs used today · ${ci.monthly_used} / ${ci.monthly_limit} this month (re-reading opened briefs is unlimited).`;
+              quotaBox.style.display = '';
+            }
+            renderMcpConfigStage();
+            if (mcpStage) mcpStage.style.display = 'flex';
+            if (copyCfgBtn) copyCfgBtn.style.display = '';
           } else {
             keyBox.textContent = 'No token generated yet. Select below to create your Pro token.';
+            if (mcpStage) mcpStage.style.display = 'none';
+            if (copyCfgBtn) copyCfgBtn.style.display = 'none';
             if (data.connector_info && quotaBox) {
               const ci = data.connector_info;
               quotaBox.textContent = `Deep brief allowance: ${ci.daily_used} / ${ci.daily_limit} unique briefs/day · ${ci.monthly_used} / ${ci.monthly_limit} unique briefs/month.`;
@@ -732,6 +796,135 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         document.getElementById('wsLoading').style.display = 'none';
         document.getElementById('wsApp').style.display = '';
       }
+
+      let selectedMcpClient = 'opencode';
+      let activeRawToken = '';
+      let activeConnectorEndpoint = '';
+      let activeServerConfigs = null;
+
+      function buildLocalMcpConfigs(endpoint, rawToken = '') {
+        const cleanEndpoint = String(endpoint || 'https://openittenders.com/api/mcp');
+        const tok = rawToken || '<YOUR_WORKSPACE_TOKEN>';
+        return {
+          opencode: {
+            file: 'Config file: ~/.config/opencode/opencode.jsonc (or project opencode.jsonc)',
+            hint: `CLI shortcut: opencode mcp add open-it-tenders --global --url ${cleanEndpoint} --header "Authorization=Bearer ${tok}"`,
+            config: JSON.stringify(
+              {
+                $schema: 'https://opencode.ai/config.json',
+                mcp: {
+                  servers: {
+                    'open-it-tenders': {
+                      type: 'remote',
+                      url: cleanEndpoint,
+                      oauth: false,
+                      headers: { Authorization: `Bearer ${tok}` },
+                    },
+                  },
+                },
+              },
+              null,
+              2
+            ),
+          },
+          claude_code: {
+            file: 'Config file: .mcp.json (or ~/.claude.json via CLI)',
+            hint: `CLI shortcut: claude mcp add --transport http --scope user open-it-tenders ${cleanEndpoint} --header "Authorization: Bearer ${tok}"`,
+            config: JSON.stringify(
+              {
+                mcpServers: {
+                  'open-it-tenders': {
+                    type: 'http',
+                    url: cleanEndpoint,
+                    headers: { Authorization: `Bearer ${tok}` },
+                  },
+                },
+              },
+              null,
+              2
+            ),
+          },
+          claude_desktop: {
+            file: 'Config file: ~/Library/Application Support/Claude/claude_desktop_config.json (macOS) · %APPDATA%\\Claude\\claude_desktop_config.json (Windows)',
+            hint: 'Requires Node.js 18+ for mcp-remote stdio bridge. Quit and reopen Claude Desktop after saving.',
+            config: JSON.stringify(
+              {
+                mcpServers: {
+                  'open-it-tenders': {
+                    command: 'npx',
+                    args: ['-y', 'mcp-remote', cleanEndpoint, '--header', 'Authorization:${AUTH_HEADER}'],
+                    env: { AUTH_HEADER: `Bearer ${tok}` },
+                  },
+                },
+              },
+              null,
+              2
+            ),
+          },
+          cursor: {
+            file: 'Config file: ~/.cursor/mcp.json (or project .cursor/mcp.json)',
+            hint: 'Save ~/.cursor/mcp.json, then confirm open-it-tenders shows green under Cursor Settings -> MCP.',
+            config: JSON.stringify(
+              {
+                mcpServers: {
+                  'open-it-tenders': {
+                    url: cleanEndpoint,
+                    headers: { Authorization: `Bearer ${tok}` },
+                  },
+                },
+              },
+              null,
+              2
+            ),
+          },
+          codex: {
+            file: 'Config file: ~/.codex/config.toml (shared across Codex CLI, IDE extension & ChatGPT desktop)',
+            hint: 'Uses TOML syntax. Save ~/.codex/config.toml and start a fresh Codex session.',
+            config: `[mcp_servers.open-it-tenders]\nurl = "${cleanEndpoint}"\nhttp_headers = { "Authorization" = "Bearer ${tok}" }`,
+          },
+          vscode: {
+            file: 'Config file: ~/.copilot/mcp-config.json (or workspace .mcp.json)',
+            hint: 'Uses portable Copilot mcpServers format with Streamable HTTP transport.',
+            config: JSON.stringify(
+              {
+                mcpServers: {
+                  'open-it-tenders': {
+                    type: 'http',
+                    url: cleanEndpoint,
+                    tools: ['*'],
+                    headers: { Authorization: `Bearer ${tok}` },
+                  },
+                },
+              },
+              null,
+              2
+            ),
+          },
+        };
+      }
+
+      function renderMcpConfigStage() {
+        const cfgPre = document.getElementById('wsConnectorConfig');
+        const fileEl = document.getElementById('wsConnectorFile');
+        const hintEl = document.getElementById('wsConnectorHint');
+        if (!cfgPre) return;
+        const localMap = buildLocalMcpConfigs(activeConnectorEndpoint || 'https://openittenders.com/api/mcp', activeRawToken);
+        const serverEntry = activeServerConfigs && activeServerConfigs[selectedMcpClient];
+        const localEntry = localMap[selectedMcpClient] || localMap.opencode;
+        cfgPre.textContent = serverEntry?.config || localEntry.config;
+        if (fileEl) fileEl.textContent = serverEntry?.file ? `Config file: ${serverEntry.file}` : localEntry.file;
+        if (hintEl) hintEl.textContent = serverEntry?.cli ? `CLI shortcut: ${serverEntry.cli}` : localEntry.hint;
+      }
+
+      document.querySelectorAll('[data-mcp-client]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedMcpClient = btn.getAttribute('data-mcp-client') || 'opencode';
+          document.querySelectorAll('[data-mcp-client]').forEach((b) => {
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          renderMcpConfigStage();
+        });
+      });
 
       const CACHE_TTL_MS = 1000 * 60 * 15; // 15 minutes
       const CATALOG_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
@@ -1040,14 +1233,22 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
             .catch(() => {});
         }
 
+        const qs = new URLSearchParams(window.location.search);
+        if (qs.get('checkout') === 'success') {
+          try {
+            localStorage.removeItem('oit_ws_me_v1');
+          } catch {}
+        }
+
         const isAuthedHint = document.cookie.includes('oit_logged_in=1');
         const meCached = isAuthedHint ? readCache('oit_ws_me_v1', CACHE_TTL_MS) : null;
+        let paintedFromCache = false;
 
-        // Instant zero-buffering paint from cache when available!
+        // Instant zero-buffering paint from cache when available, then revalidate /api/me in background
         if (meCached?.data?.authenticated) {
+          paintedFromCache = true;
           populate(meCached.data);
           loadMatchedFeed(false);
-          if (meCached.fresh) return;
         }
 
         try {
@@ -1063,7 +1264,9 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           }
           writeCache('oit_ws_me_v1', data);
           populate(data);
-          loadMatchedFeed(false);
+          if (!paintedFromCache) {
+            loadMatchedFeed(false);
+          }
         } catch {
           if (!meCached?.data?.authenticated) {
             document.getElementById('wsLoading').style.display = 'none';
@@ -1179,32 +1382,33 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       document.getElementById('wsRotateKeyBtn')?.addEventListener('click', async () => {
         const msg = document.getElementById('wsKeyMsg');
         const box = document.getElementById('wsKeyBox');
-        const cfgPre = document.getElementById('wsConnectorConfig');
+        const mcpStage = document.getElementById('wsMcpStage');
         const copyCfgBtn = document.getElementById('wsCopyConfigBtn');
         const quotaBox = document.getElementById('wsConnectorQuota');
         const res = await fetch(`${API_BASE}/api/api-keys/rotate`, { method: 'POST', credentials: 'include' });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data?.api_key && box) {
+          activeRawToken = data.api_key;
           box.innerHTML = '';
           const strong = document.createElement('strong');
-          strong.textContent = 'Copy your new token now (shown once):';
+          strong.textContent = 'Copy your new token (shown once on this screen):';
           const br = document.createElement('br');
           const code = document.createElement('code');
           code.style.wordBreak = 'break-all';
           code.textContent = data.api_key;
           box.append(strong, br, code);
-          if (data.connector_info?.config_json && cfgPre) {
-            cfgPre.textContent = data.connector_info.config_json;
-            cfgPre.style.display = '';
-            if (copyCfgBtn) copyCfgBtn.style.display = '';
-          }
-          if (data.connector_info && quotaBox) {
-            const ci = data.connector_info;
+          const ci = data.connector_info || {};
+          activeConnectorEndpoint = ci.endpoint || `${window.location.origin}/api/mcp`;
+          activeServerConfigs = ci.configs || null;
+          renderMcpConfigStage();
+          if (mcpStage) mcpStage.style.display = 'flex';
+          if (copyCfgBtn) copyCfgBtn.style.display = '';
+          if (typeof ci.daily_limit === 'number' && quotaBox) {
             quotaBox.textContent = `Deep brief allowance: ${ci.daily_used} / ${ci.daily_limit} unique briefs used today · ${ci.monthly_used} / ${ci.monthly_limit} this month.`;
             quotaBox.style.display = '';
           }
           localStorage.removeItem('oit_ws_me_v1');
-          if (msg) { msg.style.color = 'var(--status-go)'; msg.textContent = 'Token rotated.'; }
+          if (msg) { msg.style.color = 'var(--status-go)'; msg.textContent = 'Token rotated. Select your AI client above and copy the configuration.'; }
         } else if (msg) {
           msg.style.color = 'var(--status-exclude)';
           msg.textContent = data?.error || 'Upgrade to Pro to activate.';
@@ -1217,7 +1421,9 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         if (!cfgPre?.textContent) return;
         try {
           await navigator.clipboard.writeText(cfgPre.textContent);
-          if (msg) { msg.style.color = 'var(--status-go)'; msg.textContent = 'Configuration copied.'; }
+          const activeBtn = document.querySelector('[data-mcp-client][aria-selected="true"]');
+          const label = activeBtn?.textContent || 'Client';
+          if (msg) { msg.style.color = 'var(--status-go)'; msg.textContent = `${label} configuration copied.`; }
         } catch {}
       });
 

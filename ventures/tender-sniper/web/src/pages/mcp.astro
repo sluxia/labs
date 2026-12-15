@@ -1,0 +1,662 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { absUrl } from '../lib/discovery.js';
+import { withBase } from '../lib/tenders.js';
+
+const pageUrl = absUrl(Astro.site, '/mcp/');
+const endpointUrl = 'https://openittenders.com/api/mcp';
+
+const clientConfigs = {
+  opencode: {
+    label: 'OpenCode',
+    file: 'Config file: ~/.config/opencode/opencode.jsonc (or project opencode.jsonc)',
+    hint: 'OpenCode validates remote servers with "type": "remote" and "oauth": false under mcp.servers.',
+    config: JSON.stringify(
+      {
+        $schema: 'https://opencode.ai/config.json',
+        mcp: {
+          servers: {
+            'open-it-tenders': {
+              type: 'remote',
+              url: endpointUrl,
+              oauth: false,
+              headers: {
+                Authorization: 'Bearer <YOUR_WORKSPACE_TOKEN>',
+              },
+            },
+          },
+        },
+      },
+      null,
+      2
+    ),
+  },
+  claude_code: {
+    label: 'Claude Code',
+    file: 'Config file: .mcp.json (or ~/.claude.json via CLI)',
+    hint: 'Verify connection status in your terminal by running claude mcp list.',
+    config: JSON.stringify(
+      {
+        mcpServers: {
+          'open-it-tenders': {
+            type: 'http',
+            url: endpointUrl,
+            headers: {
+              Authorization: 'Bearer <YOUR_WORKSPACE_TOKEN>',
+            },
+          },
+        },
+      },
+      null,
+      2
+    ),
+  },
+  claude_desktop: {
+    label: 'Claude Desktop',
+    file: 'Config file: ~/Library/Application Support/Claude/claude_desktop_config.json (macOS) · %APPDATA%\\Claude\\claude_desktop_config.json (Windows)',
+    hint: 'Claude Desktop requires Node.js 18+ for the mcp-remote stdio bridge. Quit and reopen the app after saving.',
+    config: JSON.stringify(
+      {
+        mcpServers: {
+          'open-it-tenders': {
+            command: 'npx',
+            args: ['-y', 'mcp-remote', endpointUrl, '--header', 'Authorization:${AUTH_HEADER}'],
+            env: {
+              AUTH_HEADER: 'Bearer <YOUR_WORKSPACE_TOKEN>',
+            },
+          },
+        },
+      },
+      null,
+      2
+    ),
+  },
+  cursor: {
+    label: 'Cursor',
+    file: 'Config file: ~/.cursor/mcp.json (or project .cursor/mcp.json)',
+    hint: 'Save ~/.cursor/mcp.json and verify open-it-tenders shows connected inside Cursor Settings -> MCP.',
+    config: JSON.stringify(
+      {
+        mcpServers: {
+          'open-it-tenders': {
+            url: endpointUrl,
+            headers: {
+              Authorization: 'Bearer <YOUR_WORKSPACE_TOKEN>',
+            },
+          },
+        },
+      },
+      null,
+      2
+    ),
+  },
+  codex: {
+    label: 'Codex',
+    file: 'Config file: ~/.codex/config.toml (shared across Codex CLI, IDE extension, and ChatGPT desktop)',
+    hint: 'Codex reads TOML tables under [mcp_servers.<name>] with http_headers for bearer authentication.',
+    config: `[mcp_servers.open-it-tenders]\nurl = "${endpointUrl}"\nhttp_headers = { "Authorization" = "Bearer <YOUR_WORKSPACE_TOKEN>" }`,
+  },
+  vscode: {
+    label: 'VS Code',
+    file: 'Config file: ~/.copilot/mcp-config.json (or workspace .mcp.json)',
+    hint: 'Uses the portable Copilot mcpServers configuration over Streamable HTTP.',
+    config: JSON.stringify(
+      {
+        mcpServers: {
+          'open-it-tenders': {
+            type: 'http',
+            url: endpointUrl,
+            tools: ['*'],
+            headers: {
+              Authorization: 'Bearer <YOUR_WORKSPACE_TOKEN>',
+            },
+          },
+        },
+      },
+      null,
+      2
+    ),
+  },
+};
+
+const opencodeCli = `opencode mcp add open-it-tenders --global --url ${endpointUrl} --header "Authorization=Bearer <YOUR_WORKSPACE_TOKEN>"`;
+const claudeCodeCli = `claude mcp add --transport http --scope user open-it-tenders ${endpointUrl} --header "Authorization: Bearer <YOUR_WORKSPACE_TOKEN>"`;
+
+const mcpTools = [
+  {
+    name: 'list_matched_tenders',
+    inputs: 'limit (1 to 15), readiness_filter (ALL, GO, REVIEW)',
+    returns:
+      'Up to 15 open public IT tender summaries matched strictly to your saved markets, categories, minimum budget floor, lead-time floor, and Business Profile readiness status.',
+    allowance: 'Included on Pro Plan (10 requests/min rate ceiling)',
+  },
+  {
+    name: 'get_saved_shortlist',
+    inputs: 'None',
+    returns:
+      'Up to 25 open tenders bookmarked to your Saved shortlist inside Workspace, including buyer authority, disclosed budget, closing date, and readiness verdict.',
+    allowance: 'Included on Pro Plan (10 requests/min rate ceiling)',
+  },
+  {
+    name: 'get_tender_brief',
+    inputs: 'slug (from matched feed or saved shortlist)',
+    returns:
+      'Structured bid brief containing executive scope, concrete deliverables, technical stack signals, award evaluation split, mandatory certifications, official documents, portal instructions, clarification questions, and per-criterion readiness checks.',
+    allowance: '15 unique briefs/UTC day and 60/month; unlimited re-reads of opened briefs',
+  },
+];
+
+const mcpFaqs = [
+  {
+    q: 'Which subscription plan includes AI workspace and MCP access?',
+    a: 'Direct AI workspace connectivity over the Model Context Protocol is included on the $79 per month Pro Plan. During the 3-day free trial you can configure match filters, inspect web bid briefs, and receive email digests, and personal token generation activates automatically once your Pro subscription starts.',
+  },
+  {
+    q: 'Why does OpenCode or Claude Desktop reject a generic "type": "http" snippet?',
+    a: 'Each AI client enforces its own configuration schema. OpenCode requires "type": "remote" with "oauth": false under mcp.servers inside opencode.jsonc. Claude Desktop accepts stdio commands inside claude_desktop_config.json and connects to bearer-authenticated remote servers via npx -y mcp-remote. OpenAI Codex uses TOML syntax in ~/.codex/config.toml. Select your specific client tab on this page or inside Workspace to copy the exact validated format.',
+  },
+  {
+    q: 'How do the daily and monthly structured brief allowances work?',
+    a: 'Pro accounts can retrieve full structured bid briefs for up to 15 unique tenders per UTC day and 60 unique tenders per calendar month via get_tender_brief. Re-reading any brief you already opened earlier that day or month consumes zero additional quota, and calling list_matched_tenders or get_saved_shortlist does not count toward your brief allowance.',
+  },
+  {
+    q: 'Can a connected AI client edit my account preferences or submit bids?',
+    a: 'No. Every available workspace tool is read-only. Connected clients can inspect your matched tender summaries, saved shortlist, and structured bid briefs, while preference updates, billing management, and token rotation stay inside your authenticated web Workspace.',
+  },
+  {
+    q: 'How do I rotate or revoke my workspace token?',
+    a: 'Open Workspace, select Automation and Access, and click Generate / rotate token. Creating a replacement token invalidates the previous token on the spot, and cancelling a Pro subscription revokes active tokens automatically.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: 'AI Workspace and MCP Integration for Public IT Tenders',
+    url: pageUrl,
+    description:
+      'Connect OpenCode, Claude Code, Claude Desktop, Cursor, OpenAI Codex, or VS Code directly to your matched public IT tender shortlist and structured bid briefs on Open IT Tenders.',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: mcpFaqs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'All open tenders', item: absUrl(Astro.site, '/') },
+      { '@type': 'ListItem', position: 2, name: 'AI & MCP Workspace', item: pageUrl },
+    ],
+  },
+];
+---
+<Layout
+  title="AI Workspace & MCP Integration for IT Agencies | Open IT Tenders"
+  description="Qualify public IT contracts, verify certification and turnover fit, and draft buyer clarification questions inside OpenCode, Claude, Cursor, Codex, and VS Code."
+  jsonLd={jsonLd}
+>
+  <style>
+    .mcp-hero {
+      padding-bottom: 36px;
+      border-bottom: 1px solid var(--border);
+    }
+    .mcp-hero h1 {
+      margin: 0 0 14px;
+      max-width: 24ch;
+    }
+    .mcp-hero-sub {
+      margin: 0 0 24px;
+      max-width: 72ch;
+      font-size: 1.05rem;
+      line-height: 1.65;
+      color: var(--ink-muted);
+    }
+    .mcp-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .mcp-section {
+      padding-top: 36px;
+      margin-top: 36px;
+      border-top: 1px solid var(--border);
+    }
+    .mcp-section-first {
+      padding-top: 36px;
+    }
+    .mcp-section h2,
+    .mcp-section-first h2 {
+      margin: 0 0 12px;
+    }
+    .mcp-lead {
+      margin: 0 0 22px;
+      max-width: 76ch;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      line-height: 1.65;
+    }
+    .mcp-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .mcp-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 20px;
+    }
+    .mcp-card {
+      padding: 22px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mcp-card h3 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.12rem;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+    .mcp-card p {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      line-height: 1.65;
+    }
+    .mcp-prompt {
+      margin: 4px 0 0;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: var(--text-xs);
+      line-height: 1.6;
+      color: var(--ink);
+    }
+    .mcp-tabs {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .mcp-tabs::-webkit-scrollbar {
+      display: none;
+    }
+    .mcp-tab {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      height: 40px;
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 0 14px;
+      margin-bottom: -1px;
+      font: inherit;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: color 140ms ease, border-color 140ms ease;
+    }
+    .mcp-tab:hover {
+      color: var(--ink);
+    }
+    .mcp-tab[aria-selected="true"] {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--signal);
+    }
+    .mcp-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mcp-single-line {
+      height: 22px;
+      line-height: 22px;
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mcp-code-box {
+      margin: 0;
+      height: 264px;
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: var(--text-xs);
+      line-height: 1.55;
+      overflow: auto;
+    }
+    .mcp-cli-pre {
+      margin: 0;
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      font-size: var(--text-xs);
+      line-height: 1.5;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .mcp-table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .mcp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+    .mcp-table th,
+    .mcp-table td {
+      text-align: left;
+      vertical-align: top;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .mcp-table tr:last-child td {
+      border-bottom: 0;
+    }
+    .mcp-table th {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+    .mcp-mobile-tools {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .mcp-faq-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .mcp-faq-item {
+      padding: 18px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .mcp-faq-item:first-child {
+      border-top: 1px solid var(--border);
+    }
+    .mcp-faq-item h3 {
+      margin: 0 0 8px;
+      font-family: var(--font-serif);
+      font-size: 1.08rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .mcp-faq-item p {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      line-height: 1.65;
+    }
+    @media (max-width: 860px) {
+      .mcp-grid-3,
+      .mcp-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 767px) {
+      .mcp-table-wrap {
+        display: none;
+      }
+      .mcp-mobile-tools {
+        display: flex;
+      }
+    }
+  </style>
+
+  <section class="mcp-hero">
+    <h1>Qualify Public IT Contracts and Draft Bid Questions Inside Your AI Workspace</h1>
+    <p class="mcp-hero-sub">
+      Pull your preference-matched shortlist, check mandatory security certifications and turnover thresholds against your agency profile, and prepare buyer clarification questions without downloading raw tender archives or copying requirements across browser tabs.
+    </p>
+    <div class="mcp-actions">
+      <a data-anon-only class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+      <a data-auth-only class="btn-primary" href={withBase('/workspace/')}>Open Workspace token settings</a>
+      <a class="icon-btn" href="#client-setup">View client setup configs</a>
+    </div>
+  </section>
+
+  <section class="mcp-section-first">
+    <h2>What You Can Run From Your Editor or Terminal</h2>
+    <p class="mcp-lead">
+      Qualifying public-sector software, cloud, cybersecurity, data, and artificial intelligence tenders manually forces you to open disconnected government portals, unpack multi-document specification folders, and verify mandatory clearances before writing a single proposal answer. Connecting your Open IT Tenders Pro workspace brings your filtered shortlist and structured bid briefs directly into OpenCode, Claude Code, Claude Desktop, Cursor, OpenAI Codex, and Visual Studio Code.
+    </p>
+    <div class="mcp-grid-3">
+      <div class="mcp-card">
+        <h3>Screen Matched Contracts</h3>
+        <p>
+          List open software, cloud, cybersecurity, data, and AI tenders matched to your saved jurisdictions, minimum contract budget, and lead-time floor, narrowed down to notices passing your baseline readiness checks.
+        </p>
+      </div>
+      <div class="mcp-card">
+        <h3>Verify Credentials and Turnover</h3>
+        <p>
+          Inspect any structured bid brief alongside your saved Business Profile to verify mandatory certifications, framework memberships, annual turnover ratios, award weightings, and portal deadlines before committing bid-writing hours.
+        </p>
+      </div>
+      <div class="mcp-card">
+        <h3>Draft Buyer Clarifications</h3>
+        <p>
+          Feed structured deliverables, technical stack signals, and commercial terms straight into your assistant to prepare pre-bid clarification questions, teaming outreach notes, or internal qualification memos.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section id="client-setup" class="mcp-section">
+    <h2>Connect OpenCode, Claude, Cursor, Codex, or VS Code</h2>
+    <p class="mcp-lead">
+      Every AI client validates remote Model Context Protocol servers against its own configuration schema. Generate your personal bearer token inside <a href={withBase('/workspace/')}>Workspace &rarr; Automation &amp; Access</a> on the Pro Plan, choose your client tab below, and replace <code>&lt;YOUR_WORKSPACE_TOKEN&gt;</code> with your token.
+    </p>
+
+    <div class="mcp-stage">
+      <div class="mcp-tabs" role="tablist" aria-label="Select AI client configuration">
+        <button type="button" class="mcp-tab" role="tab" data-pub-mcp="opencode" aria-selected="true">OpenCode</button>
+        <button type="button" class="mcp-tab" role="tab" data-pub-mcp="claude_code" aria-selected="false">Claude Code</button>
+        <button type="button" class="mcp-tab" role="tab" data-pub-mcp="claude_desktop" aria-selected="false">Claude Desktop</button>
+        <button type="button" class="mcp-tab" role="tab" data-pub-mcp="cursor" aria-selected="false">Cursor</button>
+        <button type="button" class="mcp-tab" role="tab" data-pub-mcp="codex" aria-selected="false">Codex</button>
+        <button type="button" class="mcp-tab" role="tab" data-pub-mcp="vscode" aria-selected="false">VS Code</button>
+      </div>
+      <div id="pubMcpFile" class="mcp-single-line">{clientConfigs.opencode.file}</div>
+      <pre id="pubMcpCode" class="mcp-code-box">{clientConfigs.opencode.config}</pre>
+      <div id="pubMcpHint" class="mcp-single-line">{clientConfigs.opencode.hint}</div>
+      <div class="mcp-actions">
+        <button id="pubMcpCopyBtn" type="button" class="icon-btn">Copy configuration</button>
+        <a class="icon-btn" href={withBase('/workspace/')}>Generate token in Workspace</a>
+        <span id="pubMcpMsg" style="font-size: var(--text-sm); color: var(--status-go);"></span>
+      </div>
+    </div>
+
+    <div class="mcp-grid-2">
+      <div class="mcp-card">
+        <h3>OpenCode CLI Quick-Add</h3>
+        <p>Register the server globally across all projects from your terminal without editing configuration files by hand.</p>
+        <pre id="cliOpencode" class="mcp-cli-pre">{opencodeCli}</pre>
+        <div>
+          <button type="button" class="icon-btn" data-copy-target="cliOpencode">Copy OpenCode command</button>
+        </div>
+      </div>
+      <div class="mcp-card">
+        <h3>Claude Code CLI Quick-Add</h3>
+        <p>Add the remote HTTP endpoint at user scope with your bearer header placed after the endpoint URL.</p>
+        <pre id="cliClaudeCode" class="mcp-cli-pre">{claudeCodeCli}</pre>
+        <div>
+          <button type="button" class="icon-btn" data-copy-target="cliClaudeCode">Copy Claude Code command</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mcp-section">
+    <h2>Read-Only Workspace Tools and Allowance Rules</h2>
+    <p class="mcp-lead">
+      Every request authenticates over HTTPS at <code>{endpointUrl}</code> using your personal Pro bearer token and scopes strictly to your saved match criteria, Business Profile credentials, and bookmarked shortlist.
+    </p>
+
+    <div class="mcp-table-wrap">
+      <table class="mcp-table">
+        <thead>
+          <tr>
+            <th>Tool name</th>
+            <th>Inputs</th>
+            <th>Returned data</th>
+            <th>Pro Plan allowance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {mcpTools.map((tool) => (
+            <tr>
+              <td><code>{tool.name}</code></td>
+              <td>{tool.inputs}</td>
+              <td style="color: var(--ink-muted);">{tool.returns}</td>
+              <td style="color: var(--ink-muted);">{tool.allowance}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mcp-mobile-tools">
+      {mcpTools.map((tool) => (
+        <div class="mcp-card">
+          <h3><code>{tool.name}</code></h3>
+          <p><strong style="color: var(--ink);">Inputs:</strong> {tool.inputs}</p>
+          <p>{tool.returns}</p>
+          <p><strong style="color: var(--ink);">Allowance:</strong> {tool.allowance}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="mcp-section">
+    <h2>Practical Prompts for Bid Qualification</h2>
+    <p class="mcp-lead">
+      Once connected, ask your assistant direct operational questions grounded in your live matched feed and saved shortlist.
+    </p>
+    <div class="mcp-grid-3">
+      <div class="mcp-card">
+        <h3>Shortlist Review</h3>
+        <p>Filter open opportunities down to high-readiness notices with comfortable submission lead times.</p>
+        <div class="mcp-prompt">
+          "List my matched IT tenders marked GO, ordered by closing date, and flag every contract above 150,000 EUR with at least 14 days remaining."
+        </div>
+      </div>
+      <div class="mcp-card">
+        <h3>Eligibility &amp; Weighting Check</h3>
+        <p>Inspect mandatory certifications, turnover ratios, and quality-versus-price scoring before assigning bid writers.</p>
+        <div class="mcp-prompt">
+          "Open the full tender brief for [slug] and list mandatory security certifications, turnover thresholds, and award weightings alongside our Business Profile checks."
+        </div>
+      </div>
+      <div class="mcp-card">
+        <h3>Clarification Question Draft</h3>
+        <p>Turn scope ambiguities and incumbent constraints into clear pre-bid questions for the buyer portal.</p>
+        <div class="mcp-prompt">
+          "Using the deliverables and risks in the tender brief for [slug], draft five technical and commercial clarification questions for the contracting authority."
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mcp-section">
+    <h2>Common Questions</h2>
+    <div class="mcp-faq-list">
+      {mcpFaqs.map((item) => (
+        <div class="mcp-faq-item">
+          <h3>{item.q}</h3>
+          <p>{item.a}</p>
+        </div>
+      ))}
+    </div>
+
+    <div style="margin-top: 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <span style="font-size: var(--text-sm); color: var(--ink-muted);">
+        Start with a 3-day free trial ($0 for 3 days, cancel anytime) or upgrade to the $79/month Pro Plan to generate your workspace token.
+      </span>
+      <div class="mcp-actions">
+        <a data-anon-only class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+        <a data-auth-only class="btn-primary" href={withBase('/workspace/')}>Open Workspace</a>
+      </div>
+    </div>
+  </section>
+
+  <script define:vars={{ clientConfigs }}>
+    (() => {
+      const fileEl = document.getElementById('pubMcpFile');
+      const codeEl = document.getElementById('pubMcpCode');
+      const hintEl = document.getElementById('pubMcpHint');
+      const msgEl = document.getElementById('pubMcpMsg');
+      let currentKey = 'opencode';
+
+      document.querySelectorAll('[data-pub-mcp]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-pub-mcp') || 'opencode';
+          const entry = clientConfigs[k];
+          if (!entry) return;
+          currentKey = k;
+          document.querySelectorAll('[data-pub-mcp]').forEach((b) => {
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          if (fileEl) fileEl.textContent = entry.file;
+          if (codeEl) codeEl.textContent = entry.config;
+          if (hintEl) hintEl.textContent = entry.hint;
+          if (msgEl) msgEl.textContent = '';
+        });
+      });
+
+      document.getElementById('pubMcpCopyBtn')?.addEventListener('click', async () => {
+        if (!codeEl?.textContent) return;
+        try {
+          await navigator.clipboard.writeText(codeEl.textContent);
+          const label = clientConfigs[currentKey]?.label || 'Client';
+          if (msgEl) msgEl.textContent = `${label} configuration copied.`;
+        } catch {}
+      });
+
+      document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const targetId = btn.getAttribute('data-copy-target');
+          const pre = targetId ? document.getElementById(targetId) : null;
+          if (!pre?.textContent) return;
+          try {
+            await navigator.clipboard.writeText(pre.textContent);
+            const prev = btn.textContent;
+            btn.textContent = 'Copied';
+            setTimeout(() => {
+              btn.textContent = prev;
+            }, 1600);
+          } catch {}
+        });
+      });
+    })();
+  </script>
+</Layout>
