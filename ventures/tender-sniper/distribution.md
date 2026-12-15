@@ -47,8 +47,10 @@
 - [x] **4.1** Capture `?ref=` / `?via=` referral attribution (30-day **first-touch** lock) validated against D1 `partners` allowlist + anti-self-referral check (`users.referred_by` + Stripe Checkout & Subscription `metadata[referred_by]`)
 - [x] **4.2** Build `/partners/` landing page with editorial hero image (`partners-hero.jpg`) and explicit payout terms (30% recurring, paid monthly on the 1st via Wise or PayPal after 30-day refund hold, `$50` min threshold with rollover)
 - [x] **4.3** Build copy-paste Readiness Checker link & HTML badge snippets with 1-click Copy buttons + Turnstile-protected application form
-- [x] **4.4** Scaled verified Adjacent Gatekeeper partner leads CSV to **504 unique leads** (`ventures/tender-sniper/output/partner-leads/adjacent-gatekeepers-leads.csv`: UK `206`, AU `132`, CA `100`, IE `66` — `504/504` verified emails, **`344` named individuals**, `0` duplicates)
+- [x] **4.4** Seeded & verified **505 / 505 (`100%` DNS `MX`-verified)** boutique SME partner gatekeeper leads in D1 `partner_leads` across UK, Australia, Canada, Ireland, and English-speaking EU (`0` non-MX or bounceable domains, `0` mega-corps/universities)
 - [x] **4.5** Built D1 `partner_commissions` auto-ledger (`007_partners_and_commissions.sql`), Stripe `invoice.paid` / `charge.refunded` / `charge.dispute.created` webhook handlers, and `/api/internal/partners*` admin routes (`POST /partners`, `GET /partners`, `GET /partners/payout-preview`, `POST /partners/mark-paid`) for founder-approved monthly Wise/PayPal payouts (documented in [`OPERATIONS.md`](./OPERATIONS.md))
+- [x] **4.6** Shipped private unindexed Founder Operations Desk (`/ops-desk/`, `PR #129–#132`) with 6 paginated tabs (**Overview** 24h pulse, **Partners**, **Leads**, **Monthly Payouts** with Wise Batch CSV export + Mark Paid, **Subscribers**, **Audit Log**) gated by `ADMIN_EMAILS` + in-app RFC 6238 TOTP 2FA toggle (`008_admin_2fa.sql`)
+- [x] **4.7** Shipped 3-Gate Deterministic Round-Robin Partner Lead Finder (`sniper/partner_lead_finder.py` + `lead_source_state.json`, `PR #133–#140`) across 8 verified static EU/UK/AU/CA directories (`~737` links): Gate 1 deterministic ICP/asset hygiene, Gate 2 Cloudflare DoH DNS `MX` check, Gate 3 20-lead batch AI ICP auditor (Tue/Fri `09:15 UTC` dispatch + daily `05:30 UTC` native D1 14-day stale-lead auto-pruner)
 
 ---
 
