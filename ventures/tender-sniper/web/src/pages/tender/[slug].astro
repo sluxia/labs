@@ -356,6 +356,35 @@ const jsonLd = [
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;');
 
+            const fmtDate = (val) => {
+              const raw = String(val || '').trim();
+              if (!raw) return '';
+              const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+              if (!m) return raw;
+              const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4] || '00'}:${m[5] || '00'}:00Z`);
+              if (Number.isNaN(d.getTime())) return raw;
+              const datePart = d.toLocaleDateString('en-GB', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+                timeZone: 'UTC',
+              });
+              if (m[4] && m[5] && !(m[4] === '00' && m[5] === '00')) {
+                return `${datePart}, ${m[4]}:${m[5]} UTC`;
+              }
+              return datePart;
+            };
+
+            const fmtDocTitle = (title) => {
+              const t = String(title || '').trim();
+              if (!t || /\s/.test(t)) return t;
+              if (/^[a-z]+[A-Z][A-Za-z0-9]*$/.test(t)) {
+                const spaced = t.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+                return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+              }
+              return t;
+            };
+
             const parts = [];
 
             if (a.executive_summary) {
@@ -403,7 +432,7 @@ const jsonLd = [
                       ? `<div><div style="font-size: var(--text-xs); color: var(--ink-muted); margin-bottom: 8px;">Direct tender documents (${docs.length})</div><div style="display: flex; flex-wrap: wrap; gap: 8px;">${docs
                           .map(
                             (d) =>
-                              `<a class="icon-btn" style="font-size: var(--text-xs); padding: 7px 11px; white-space: normal; text-align: left; max-width: 100%; overflow-wrap: anywhere; height: auto; line-height: 1.35;" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.title)} &nearr;</a>`
+                              `<a class="icon-btn" style="font-size: var(--text-xs); padding: 7px 11px; white-space: normal; text-align: left; max-width: 100%; overflow-wrap: anywhere; height: auto; line-height: 1.35;" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(fmtDocTitle(d.title))} &nearr;</a>`
                           )
                           .join('')}</div></div>`
                       : ''
@@ -415,31 +444,44 @@ const jsonLd = [
             const weights = Array.isArray(a.award_criteria) ? a.award_criteria : [];
             const kd = a.key_dates || {};
             const dateEntries = [
-              ['Enquiry / Q&A cutoff', kd.enquiry_deadline],
-              ['Submission deadline', kd.submission_deadline],
-              ['Estimated award', kd.award_date],
-              ['Contract duration', kd.contract_duration || (kd.contract_start && kd.contract_end ? `${kd.contract_start.slice(0, 10)} to ${kd.contract_end.slice(0, 10)}` : '')],
+              ['Enquiry / Q&A cutoff', fmtDate(kd.enquiry_deadline)],
+              ['Submission deadline', fmtDate(kd.submission_deadline)],
+              ['Estimated award', fmtDate(kd.award_date)],
+              [
+                'Contract duration',
+                kd.contract_duration ||
+                  (kd.contract_start && kd.contract_end
+                    ? `${fmtDate(kd.contract_start)} to ${fmtDate(kd.contract_end)}`
+                    : ''),
+              ],
             ].filter(([, v]) => Boolean(v));
 
             if (weights.length || dateEntries.length) {
               parts.push(`
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 32px; margin-bottom: 34px; padding-bottom: 32px; border-bottom: 1px solid var(--border);">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px 48px; margin-bottom: 34px; padding-bottom: 32px; border-bottom: 1px solid var(--border);">
                   ${
                     weights.length
-                      ? `<div><h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Award scoring split</h3><ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm);">${weights
-                          .map(
-                            (w) =>
-                              `<li style="display: flex; justify-content: space-between; gap: 12px;"><span style="color: var(--ink);">${esc(w.name)}</span><strong style="color: var(--ink);">${w.weight_pct != null ? `${esc(w.weight_pct)}%` : esc(w.type || '')}</strong></li>`
-                          )
+                      ? `<div><h3 style="margin: 0 0 12px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Award scoring split</h3><ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; font-size: var(--text-sm);">${weights
+                          .map((w) => {
+                            const name = String(w.name || '').trim();
+                            const type = String(w.type || '').trim();
+                            const hasPct = w.weight_pct != null && w.weight_pct !== '';
+                            const rightHtml = hasPct
+                              ? `<strong style="color: var(--ink); white-space: nowrap;">${esc(w.weight_pct)}%</strong>`
+                              : type && type.toLowerCase() !== name.toLowerCase()
+                                ? `<strong style="color: var(--ink); white-space: nowrap;">${esc(type)}</strong>`
+                                : `<span style="color: var(--ink-muted); font-size: var(--text-xs); white-space: nowrap;">Weight in tender pack</span>`;
+                            return `<li style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px;"><span style="color: var(--ink);">${esc(name || type)}</span>${rightHtml}</li>`;
+                          })
                           .join('')}</ul></div>`
                       : ''
                   }
                   ${
                     dateEntries.length
-                      ? `<div><h3 style="margin: 0 0 10px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Key dates</h3><ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm);">${dateEntries
+                      ? `<div><h3 style="margin: 0 0 12px; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted);">Key dates</h3><ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--text-sm);">${dateEntries
                           .map(
                             ([lbl, val]) =>
-                              `<li style="display: flex; justify-content: space-between; gap: 12px;"><span style="color: var(--ink-muted);">${esc(lbl)}</span><strong style="color: var(--ink);">${esc(val)}</strong></li>`
+                              `<li style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: var(--text-xs); color: var(--ink-muted);">${esc(lbl)}</span><strong style="color: var(--ink); font-weight: 600; line-height: 1.4;">${esc(val)}</strong></li>`
                           )
                           .join('')}</ul></div>`
                       : ''
