@@ -36,6 +36,10 @@ class TestPartnerLeadFinder(unittest.TestCase):
     def test_email_validation_prefers_personal_domain_email(self) -> None:
         self.assertFalse(is_valid_outreach_email("noreply@cybersafe.co.uk"))
         self.assertFalse(is_valid_outreach_email("hero@2x.png"))
+        self.assertFalse(is_valid_outreach_email("search-icon@2x.aspx"))
+        self.assertFalse(is_valid_outreach_email("infocork@mtu.ac.uk"))
+        self.assertFalse(is_candidate_domain_allowed("https://www.protect.airbus.com/"))
+        self.assertFalse(is_candidate_domain_allowed("https://www.deloitte.com/ce/"))
         html_sample = '<a href="mailto:jane.mercer@cybersafe.co.uk">Email</a> info@cybersafe.co.uk'
         self.assertEqual(extract_best_email(html_sample, "cybersafe.co.uk"), "jane.mercer@cybersafe.co.uk")
 

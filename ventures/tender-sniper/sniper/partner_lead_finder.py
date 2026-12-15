@@ -52,13 +52,30 @@ BLOCKED_DOMAINS = frozenset({
     "cookiebot.com", "gmpg.org", "nitrocdn.com", "typekit.net", "browsehappy.com",
     "smartsimple.ca", "jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com",
     "hubspot.com", "mailchimp.com", "eventbrite.com", "zoom.us",
+    # Mega-enterprises & global SI/Big-4 firms (not 30% affiliate partners)
+    "airbus.com", "deloitte.com", "deloittece.com", "accenture.com", "ibm.com",
+    "pwc.com", "kpmg.com", "ey.com", "capgemini.com", "atos.net", "thalesgroup.com",
+    "sap.com", "ericsson.com", "siemens.com", "vodafone.com", "bt.com", "bdr.de",
+    "leonardo.com", "soprasteria.com", "se.com", "schneider-electric.com",
+    "bitdefender.com", "eset.com", "st.com", "amadeus.com", "aws.amazon.com",
+    "mastercard.com", "mastercard.be", "aruba.it", "aizoongroup.com",
+    "cronoseuropa.com", "women4cyber.eu",
 })
+
+NON_PARTNER_TITLE_RE = re.compile(
+    r"\b(university|college|foundation|ministry|municipality|government|police|hospital|"
+    r"federation|association|chamber of commerce|city of |region |regione |council)\b",
+    re.IGNORECASE,
+)
+
+GENERIC_TITLES = frozenset({"home", "homepage", "welcome", "index", "start", "main", "contact", "about"})
 
 BAD_EMAIL_LOCAL_PREFIXES = (
     "noreply", "no-reply", "donotreply", "do-not-reply", "mailer-daemon",
     "postmaster", "webmaster", "abuse", "privacy", "gdpr", "dpo", "legal",
     "press", "media", "careers", "jobs", "hr", "recruitment", "support",
     "billing", "accounts", "invoice", "sales-ops", "unsubscribe", "security",
+    "search-icon", "icon", "logo",
 )
 
 BAD_EMAIL_DOMAINS = (
@@ -67,7 +84,10 @@ BAD_EMAIL_DOMAINS = (
     "gstatic.com", "gravatar.com", "hubspot.com", "mailchimp.com", "intercom.io",
 )
 
-BAD_EMAIL_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js", ".woff", ".pdf")
+BAD_EMAIL_EXTS = (
+    ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js", ".woff", ".pdf",
+    ".aspx", ".asp", ".php", ".html", ".htm", ".jsp", ".xml", ".json", ".ico", ".map",
+)
 
 
 def extract_domain(url: str) -> str:
@@ -81,6 +101,8 @@ def extract_domain(url: str) -> str:
 def is_candidate_domain_allowed(url: str, source_domain: str = "") -> bool:
     dom = extract_domain(url)
     if not dom or "." not in dom:
+        return False
+    if dom.endswith((".edu", ".ac.uk", ".gov", ".gov.uk", ".gov.au", ".gov.ie", ".mil")):
         return False
     if source_domain and (dom == source_domain or dom.endswith("." + source_domain)):
         return False
@@ -98,6 +120,11 @@ def is_valid_outreach_email(email: str) -> bool:
         return False
     local, dom = e.split("@", 1)
     if not local or not dom or "." not in dom:
+        return False
+    # Reject retina asset names like icon@2x.png or search-icon@2x.aspx
+    if re.match(r"^[23]x\.", dom):
+        return False
+    if dom.endswith((".edu", ".ac.uk", ".gov", ".gov.uk", ".gov.au", ".gov.ie")):
         return False
     if any(local == p or local.startswith(p + ".") or local.startswith(p + "-") for p in BAD_EMAIL_LOCAL_PREFIXES):
         return False
@@ -220,7 +247,13 @@ def probe_candidate_site(url: str, country: str, category: str) -> dict[str, Any
     if not email:
         return None
 
-    firm_title = extract_page_title(home_html) or dom
+    raw_title = extract_page_title(home_html)
+    if raw_title and NON_PARTNER_TITLE_RE.search(raw_title):
+        return None
+    if not raw_title or raw_title.lower() in GENERIC_TITLES or len(raw_title) < 3:
+        firm_title = dom.split(".")[0].replace("-", " ").title()
+    else:
+        firm_title = raw_title
     local = email.split("@", 1)[0]
     contact_name = ""
     if "." in local and len(local.split(".")) == 2 and all(p.isalpha() and len(p) >= 2 for p in local.split(".")):
