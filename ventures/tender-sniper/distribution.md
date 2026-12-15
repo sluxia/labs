@@ -44,10 +44,11 @@
 ---
 
 ## Stage 4 — Referral & Co-Marketing Kit for Adjacent Gatekeepers (Item #5)
-- [x] **4.1** Capture `?ref=` / `?via=` referral attribution (30-day window) into `POST /api/trial-signup` Stripe Checkout & Subscription `metadata[referred_by]`
-- [x] **4.2** Build `/partners/` landing page with editorial hero image (`partners-hero.jpg`) for Cyber Essentials/ISO 27001 assessors, freelance IT bid writers & agency communities (30% recurring rev share)
+- [x] **4.1** Capture `?ref=` / `?via=` referral attribution (30-day **first-touch** lock) validated against D1 `partners` allowlist + anti-self-referral check (`users.referred_by` + Stripe Checkout & Subscription `metadata[referred_by]`)
+- [x] **4.2** Build `/partners/` landing page with editorial hero image (`partners-hero.jpg`) and explicit payout terms (30% recurring, paid monthly on the 1st via Wise or PayPal after 30-day refund hold, `$50` min threshold with rollover)
 - [x] **4.3** Build copy-paste Readiness Checker link & HTML badge snippets with 1-click Copy buttons + Turnstile-protected application form
-- [x] **4.4** Built **158 verified Adjacent Gatekeeper partner leads CSV** (`ventures/tender-sniper/output/partner-leads/adjacent-gatekeepers-leads.csv`: UK 59, IE 33, AU 33, CA 33 — 158/158 live HTTP 200 sites & verified emails, 46 named founders/directors)
+- [x] **4.4** Scaled verified Adjacent Gatekeeper partner leads CSV to **504 unique leads** (`ventures/tender-sniper/output/partner-leads/adjacent-gatekeepers-leads.csv`: UK `206`, AU `132`, CA `100`, IE `66` — `504/504` verified emails, **`344` named individuals**, `0` duplicates)
+- [x] **4.5** Built D1 `partner_commissions` auto-ledger (`007_partners_and_commissions.sql`), Stripe `invoice.paid` / `charge.refunded` / `charge.dispute.created` webhook handlers, and `/api/internal/partners*` admin routes (`POST /partners`, `GET /partners`, `GET /partners/payout-preview`, `POST /partners/mark-paid`) for founder-approved monthly Wise/PayPal payouts (documented in [`OPERATIONS.md`](./OPERATIONS.md))
 
 ---
 

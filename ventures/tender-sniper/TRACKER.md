@@ -1,9 +1,10 @@
 # Open IT Tenders (`openittenders.com`) — Project Tracker & Decision Log
 
-**Last updated:** 2026-12-13  
+**Last updated:** 2026-12-15  
 **Production Domain:** `https://openittenders.com`  
-**Cloudflare Account:** `Obinnanwachuya@gmail.com` (`c2554c5cffe9cb7d1a979cc33bf9f391`) · Pages Project: `open-it-tenders`  
-**Current Live Snapshot:** `393` verified IT tenders across 5 Phase 1 English markets (`427` static pages built · `55/55` Python unit tests passing)
+**Cloudflare Account:** `Obinnanwachuya@gmail.com` (`c2554c5cffe9cb7d1a979cc33bf9f391`) · Pages Project: `open-it-tenders` · Worker: `open-it-tenders-api`  
+**Operating Manual:** See [`OPERATIONS.md`](./OPERATIONS.md) for how every system works and why each decision was made.  
+**Current Live Snapshot:** `589` active IT tenders in D1 (`158+` deeply enriched and draining automatically) across 5 Phase 1 English markets (`433` static pages built)
 
 ---
 
@@ -25,6 +26,9 @@
 | ✅ Done | **Phase 2C-Pre & Scale Architecture** | Expanded IT fetching net to 90+ deliverable terms & **12 buyer-aligned IT categories** with Deliverable-vs-Buyer precision rules (`56/56` Python tests); migrated API to same-origin **`https://openittenders.com/api/*`** (eliminated `api.*` subdomain & Safe Browsing redirect warning); migrated D1 (`002_phase2_journey.sql`) with `last_email_sent_at` & `last_webhook_sent_at` watermarks, `business_profiles`, **122-item crowdsourced `capability_catalog`**, `user_credentials`, `subscriber_webhooks`, `api_keys`, and Stripe Checkout/Portal/Webhook handlers (`5/5` Worker tests); shipped top-nav `Sign in` → `Workspace`, `/signin/`, `/workspace/` (typeahead credential picker + `+ Add missing`, outbound HTTPS webhook + test button, Pro-only key panel), edge-caching `_headers`, and 2-request/day GitHub Actions watermark batch dispatcher (`sniper/dispatch_daily.py`). |
 | ✅ Done | **Phase 2C: Stripe Test-Mode 3-Day Trial Checkout & Webhooks** | Stored `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID_PRO` (`price_1UmKPKFO726CuO9mPlj1nLJK`), and `STRIPE_WEBHOOK_SECRET` in Cloudflare Worker `open-it-tenders-api`. Verified live end-to-end `POST https://openittenders.com/api/trial-signup` generating a Stripe Test-Mode 3-day free trial Checkout session (`cs_test_...`), with `/api/webhooks/stripe` (`HMAC-SHA256`) and `/api/billing/portal` wired into D1 (`users.plan_status` + `payment_events`). |
 | ✅ Done | **Phase 3: Cloudflare WAF Edge Rules & Turnstile** | Confirmed **Bot Fight Mode**, **Cloudflare Managed Ruleset**, and **Leaked Credential Check** active on `openittenders.com`; deployed Custom WAF Rule **`Block honeypot and bulk site cloners`** (`HTTP/2 403` verified); deployed `$0` **Cloudflare Turnstile** (`0x4AAAAAAGt_vZ65aOQ3YGRm`) across `/signin/`, `/#access`, and `/contact/` with password-first sign-in and 2-min/3-per-hour recovery cooldown. |
+| ✅ Done | **Editorial UI Polish & Brief Formatting (PR #123–#125)** | Split editorial hero + 2×2 Live Market Pulse card, unified 1-row filter bar (`Search + Markets + Categories + Criteria`), 2-column tender detail page with sticky summary card (`1.75rem` serif budget hero), full-card clickable `.ledger-row` (`z-index: 2`), content-width footer dividers, generous vertical padding on brief body dividers, clean `Award scoring split` fallback (`Weight in tender pack`), human-readable UTC `Key dates`, and humanized OCDS document titles. |
+| ✅ Done | **Multi-Key/Model CSV Enricher & Platform-Native Social Factory (PR #126–#127)** | Added comma-separated `GEMINI_API_KEY`/`GEMINI_MODEL` and `GROQ_API_KEY`/`GROQ_MODEL` slot rotation + per-slot `429`/`404`/`401`/`403` circuit breaker + early batch stop (`10/10` live test passed, zero failures). Upgraded `script_and_captions.py`, `run_roundup.py`, and `mgr_review.py` to use the same CSV rotator and output platform-native captions (direct tender URLs on **X** & **LinkedIn**, strictly zero URLs on **Instagram**, **Facebook**, **YouTube Shorts**, and unified `caption`, raw parseable JSON to `#social-ready`). |
+| ✅ Done | **Partner Registry, Anti-Spoofing & Monthly Payout Ledger (`007_partners_and_commissions.sql`)** | Added D1 `partners` allowlist, `users.referred_by` first-touch lock (30-day browser window + server-side allowlist + corporate-domain/email anti-self-referral guard), Stripe webhook auto-ledger (`invoice.paid` -> 30-day `pending_hold`; `charge.refunded`/`charge.dispute.created` -> auto-`voided`), and `/api/internal/partners*` admin routes for monthly founder-approved Wise/PayPal payouts (`$50` min threshold, rollover under `$50`). Documented all operational decisions in [`OPERATIONS.md`](./OPERATIONS.md). |
 
 ---
 

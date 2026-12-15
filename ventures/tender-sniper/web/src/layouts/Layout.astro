@@ -123,7 +123,19 @@ const intlCategoryCombos = [
           }
           const refParam = new URLSearchParams(window.location.search).get('ref') || new URLSearchParams(window.location.search).get('via');
           if (refParam && /^[A-Za-z0-9_-]{2,48}$/.test(refParam.trim())) {
-            localStorage.setItem('oit_ref', JSON.stringify({ code: refParam.trim().toLowerCase(), ts: Date.now() }));
+            const existingRaw = localStorage.getItem('oit_ref');
+            let hasValidExisting = false;
+            if (existingRaw) {
+              try {
+                const parsed = JSON.parse(existingRaw);
+                if (parsed?.code && Date.now() - Number(parsed.ts || 0) < 30 * 24 * 60 * 60 * 1000) {
+                  hasValidExisting = true;
+                }
+              } catch {}
+            }
+            if (!hasValidExisting) {
+              localStorage.setItem('oit_ref', JSON.stringify({ code: refParam.trim().toLowerCase(), ts: Date.now() }));
+            }
           }
         } catch {}
       })();
