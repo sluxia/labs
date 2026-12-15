@@ -9,11 +9,11 @@
       "category": "Cyber & ISO Certification",
       "directory_url": "https://ecs-org.eu/members",
       "status": "active",
-      "cursor_offset": 0,
-      "total_links_last_seen": 343,
-      "total_inserted": 0,
+      "cursor_offset": 15,
+      "total_links_last_seen": 342,
+      "total_inserted": 7,
       "consecutive_zero_new": 0,
-      "last_run_at": ""
+      "last_run_at": "2026-12-15T17:10:05Z"
     },
     {
       "id": "eu_be_cyber_coalition",
