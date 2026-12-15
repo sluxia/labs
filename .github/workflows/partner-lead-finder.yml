@@ -39,6 +39,8 @@ jobs:
         env:
           PYTHONPATH: ventures/tender-sniper
           INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           TENDER_SNIPER_PROXIES: ${{ secrets.TENDER_SNIPER_PROXIES }}
         run: |
           MARKET="${{ github.event.inputs.market || 'all' }}"

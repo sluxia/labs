@@ -140,6 +140,80 @@ def extract_page_title(html_text: str) -> str:
     return (parts[0] if parts else raw)[:100].strip()
 
 
+def search_gemini_grounded_urls(query: str, max_results: int = 10) -> list[str]:
+    """Use Gemini API with Google Search Grounding (free tier) to discover real consultancy URLs.
+
+    NOTE: We NEVER trust LLM-generated emails; we ONLY extract real URLs from grounding chunks
+    and response text, then deterministically visit each website live to verify HTTP 200 + email.
+    """
+    from sniper.deep_enricher import build_provider_slots
+
+    slots = [s for s in build_provider_slots(os.environ) if s[0] == "gemini"]
+    if not slots:
+        return []
+
+    prompt = (
+        f"Find {max_results} real, independent consultancy or freelance practitioner websites matching: {query}.\n"
+        "Focus on independent/boutique firms and solo consultants (NOT LinkedIn, NOT Upwork, NOT Clutch, NOT gov sites).\n"
+        "List their exact official homepage URLs."
+    )
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "tools": [{"google_search": {}}],
+        "generationConfig": {"temperature": 0.2},
+    }
+
+    for _prov, api_key, model in slots:
+        try:
+            api_url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{urllib.parse.quote(model, safe='')}:generateContent?key={urllib.parse.quote(api_key, safe='')}"
+            )
+            req = urllib.request.Request(
+                api_url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+
+            raw_urls: list[str] = []
+            cand = (data.get("candidates") or [{}])[0]
+            gm = cand.get("groundingMetadata") or {}
+            for chunk in gm.get("groundingChunks") or []:
+                web = chunk.get("web") or {}
+                uri = str(web.get("uri") or "").strip()
+                title = str(web.get("title") or "").strip()
+                if uri.startswith(("http://", "https://")) and "vertexaisearch.cloud.google.com" not in uri:
+                    raw_urls.append(uri)
+                elif title and "." in title and " " not in title:
+                    raw_urls.append(f"https://{title.lower()}")
+
+            parts = ((cand.get("content") or {}).get("parts") or [])
+            text = "\n".join(str(p.get("text") or "") for p in parts if isinstance(p, dict))
+            raw_urls.extend(re.findall(r"https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s\)\]>\"']*)?", text))
+
+            urls: list[str] = []
+            seen_domains: set[str] = set()
+            for u in raw_urls:
+                clean = u.rstrip(".,;:*`'\"")
+                if not is_candidate_domain_allowed(clean):
+                    continue
+                dom = _extract_domain(clean)
+                if dom in seen_domains:
+                    continue
+                seen_domains.add(dom)
+                urls.append(clean)
+                if len(urls) >= max_results:
+                    break
+            if urls:
+                return urls
+        except Exception:
+            continue
+    return []
+
+
 def search_duckduckgo_urls(query: str, max_results: int = 10) -> list[str]:
     """Fetch candidate URLs from DuckDuckGo HTML endpoint using browser headers."""
     url = "https://html.duckduckgo.com/html/?q=" + urllib.parse.quote_plus(query)
@@ -257,7 +331,7 @@ def run_lead_pipeline(
     for country, category, query in queries:
         if len(leads) >= max_new:
             break
-        candidates = search_duckduckgo_urls(query, max_results=6)
+        candidates = search_gemini_grounded_urls(query, max_results=8) or search_duckduckgo_urls(query, max_results=6)
         for cand_url in candidates:
             if len(leads) >= max_new:
                 break
