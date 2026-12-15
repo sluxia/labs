@@ -197,21 +197,29 @@ def format_newsletter_markdown(
         summary = _clean_spoken_summary(raw_summary, "", max_chars=210)
         if not summary:
             summary = f"{buyer} opened this {market_label} public-sector IT tender with a {deadline} submission deadline."
-        url = f"{site_base.rstrip('/')}/tender/{t['slug']}/?utm_source=linkedin_newsletter&utm_medium=organic"
+        url = f"{site_base.rstrip('/')}/tender/{t['slug']}/?utm_source=devto&utm_medium=syndication"
 
         lines.append(f"## {idx}. {clean_title}")
-        lines.append(f"Buyer: {buyer} ({market_label}) | Budget: {budget} | Deadline: {deadline}")
+        lines.append("")
+        lines.append(f"**Buyer:** {buyer} ({market_label}) | **Budget:** {budget} | **Deadline:** {deadline}")
+        lines.append("")
         if summary:
             lines.append(summary)
-        lines.append(f"Read brief and official notice link: {url}")
+            lines.append("")
+        lines.append(f"[Open full bid brief and official notice link →]({url})")
         lines.append("")
 
+    checker_url = f"{site_base.rstrip('/')}/tools/readiness-check/?utm_source=devto&utm_medium=syndication"
+    trial_url = f"{site_base.rstrip('/')}/#access"
     lines.extend(
         [
-            "## Check how many live public IT tenders fit your agency",
-            f"Use the free Public IT Tender Readiness and Turnover Checker to see your aligned contract count across all five English markets: {site_base.rstrip('/')}/tools/readiness-check/?utm_source=linkedin_newsletter&utm_medium=organic",
+            "---",
             "",
-            f"Start a 3-day free trial ($0 for 3 days, cancel anytime) for matched alerts and structured bid briefs inside your private workspace: {site_base.rstrip('/')}/#access",
+            "## Check how many live public IT tenders fit your agency",
+            "",
+            f"Run the free diagnostic across all five English markets: [Open the Public IT Tender Readiness Checker →]({checker_url})",
+            "",
+            f"Want matched alerts and structured bid briefs inside your private workspace? [Start a 3-day free trial ($0 for 3 days, cancel anytime) →]({trial_url})",
         ]
     )
 
