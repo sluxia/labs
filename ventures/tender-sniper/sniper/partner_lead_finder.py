@@ -290,12 +290,37 @@ def run_lead_pipeline(
         return summary
 
     state = json.loads(state_path.read_text(encoding="utf-8"))
-    source = select_next_source(state, market=market)
-    if not source:
+    candidates_sources = [
+        s for s in (state.get("sources") or [])
+        if s.get("status") == "active"
+        and (market == "all" or str(s.get("country") or "").lower() == market.lower())
+    ]
+    candidates_sources.sort(key=lambda s: str(s.get("last_run_at") or ""))
+    if not candidates_sources:
         summary["message"] = "All configured directories are exhausted. Add new directory URLs to lead_source_state.json."
         return summary
 
+    source = None
+    dir_html = ""
+    fetch_errors: list[str] = []
+    for cand_src in candidates_sources:
+        try:
+            dir_html = get_text(cand_src["directory_url"], timeout=20)
+            source = cand_src
+            break
+        except Exception as exc:
+            fetch_errors.append(f"{cand_src['id']}: {str(exc)[:80]}")
+            cand_src["last_run_at"] = now_iso
+
+    if not source:
+        summary["fetch_errors"] = fetch_errors
+        if not dry_run:
+            state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        return summary
+
     summary["source_id"] = source["id"]
+    if fetch_errors:
+        summary["fetch_errors"] = fetch_errors
     known_domains: set[str] = set()
     known_emails: set[str] = set()
     if not dry_run:
@@ -303,7 +328,6 @@ def run_lead_pipeline(
         known_domains = set(known.get("domains") or [])
         known_emails = set(known.get("emails") or [])
 
-    dir_html = get_text(source["directory_url"], timeout=20)
     all_links = extract_directory_links(dir_html, source["directory_url"])
     offset = int(source.get("cursor_offset") or 0)
     slice_size = batch_links or int(state.get("batch_links_per_run") or 25)
