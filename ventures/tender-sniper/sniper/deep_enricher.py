@@ -496,30 +496,84 @@ def _normalize_analysis(raw: dict[str, Any], harvested: dict[str, Any], provider
     }
 
 
+class AllProvidersExhaustedError(RuntimeError):
+    """Raised when every configured (provider, key, model) slot has hit a terminal quota/auth/404 error."""
+
+
+def _split_csv(raw: str | None) -> list[str]:
+    """Splits comma/newline-separated env values, preserving order and deduplicating."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for part in re.split(r"[,\n]+", str(raw or "")):
+        item = part.strip()
+        if item and item not in seen:
+            seen.add(item)
+            out.append(item)
+    return out
+
+
+def _is_slot_exhaustion_error(exc: Exception) -> bool:
+    """Returns True for quota (429), missing model (404), or bad key (401/403) errors that should cool off the slot."""
+    if isinstance(exc, urllib.error.HTTPError) and exc.code in (401, 403, 404, 429):
+        return True
+    msg = str(exc)
+    return bool(re.search(r"\b(?:429|404|401|403|RESOURCE_EXHAUSTED|Too Many Requests)\b", msg, re.IGNORECASE))
+
+
+def build_provider_slots(cfg: dict[str, str] | os._Environ[str]) -> list[tuple[str, str, str]]:
+    """Builds ordered (provider, api_key, model) slots from comma-separated env vars.
+
+    Iterates models outer and keys inner per provider so the sharpest model runs
+    across all configured keys before stepping down to the next model.
+    """
+    slots: list[tuple[str, str, str]] = []
+    gemini_keys = _split_csv(cfg.get("GEMINI_API_KEY"))
+    gemini_models = _split_csv(cfg.get("GEMINI_MODEL"))
+    for model in gemini_models:
+        for key in gemini_keys:
+            slots.append(("gemini", key, model))
+
+    groq_keys = _split_csv(cfg.get("GROQ_API_KEY"))
+    groq_models = _split_csv(cfg.get("GROQ_MODEL"))
+    for model in groq_models:
+        for key in groq_keys:
+            slots.append(("groq", key, model))
+
+    return slots
+
+
 def analyze_tender(
     tender: dict[str, Any],
     *,
     env: dict[str, str] | None = None,
+    exhausted_slots: set[tuple[str, str, str]] | None = None,
     harvest_fn=fetch_full_notice_context,
     gemini_fn=_call_gemini,
     groq_fn=_call_groq,
 ) -> dict[str, Any]:
-    """Harvests full notice context and analyzes with env-configured Gemini -> Groq fallback.
+    """Harvests full notice context and analyzes with env-configured Gemini -> Groq rotation.
 
     ZERO model strings are hardcoded in code. Both provider API keys and model IDs
-    must be provided via environment variables:
+    must be provided via environment variables (single value or comma-separated list):
       - GEMINI_API_KEY + GEMINI_MODEL
       - GROQ_API_KEY   + GROQ_MODEL
+
+    Pass a shared `exhausted_slots` set across a batch to skip any (provider, key, model)
+    slot that already returned HTTP 429 / 404 / 401 / 403 and fail fast with
+    `AllProvidersExhaustedError` once every slot is exhausted.
     """
     cfg = env if env is not None else os.environ
-    gemini_key = str(cfg.get("GEMINI_API_KEY") or "").strip()
-    gemini_model = str(cfg.get("GEMINI_MODEL") or "").strip()
-    groq_key = str(cfg.get("GROQ_API_KEY") or "").strip()
-    groq_model = str(cfg.get("GROQ_MODEL") or "").strip()
-
-    if not ((gemini_key and gemini_model) or (groq_key and groq_model)):
+    slots = build_provider_slots(cfg)
+    if not slots:
         raise RuntimeError(
             "No LLM provider configured. Set GEMINI_API_KEY + GEMINI_MODEL and/or GROQ_API_KEY + GROQ_MODEL in environment."
+        )
+
+    cooled = exhausted_slots if exhausted_slots is not None else set()
+    active_slots = [s for s in slots if s not in cooled]
+    if not active_slots:
+        raise AllProvidersExhaustedError(
+            f"All {len(slots)} configured LLM slot(s) are already exhausted/cooled off for this batch."
         )
 
     harvested = harvest_fn(tender)
@@ -542,19 +596,21 @@ def analyze_tender(
     prompt = json.dumps(user_payload, ensure_ascii=False)
 
     errors: list[str] = []
-    if gemini_key and gemini_model:
+    for slot in active_slots:
+        provider, api_key, model = slot
         try:
-            raw = gemini_fn(prompt, gemini_key, gemini_model)
-            return _normalize_analysis(raw, harvested, "gemini", gemini_model)
+            if provider == "gemini":
+                raw = gemini_fn(prompt, api_key, model)
+            else:
+                raw = groq_fn(prompt, api_key, model)
+            return _normalize_analysis(raw, harvested, provider, model)
         except Exception as exc:
-            errors.append(f"gemini({gemini_model}): {exc}")
+            if _is_slot_exhaustion_error(exc):
+                cooled.add(slot)
+            errors.append(f"{provider}({model}): {exc}")
 
-    if groq_key and groq_model:
-        try:
-            raw = groq_fn(prompt, groq_key, groq_model)
-            return _normalize_analysis(raw, harvested, "groq", groq_model)
-        except Exception as exc:
-            errors.append(f"groq({groq_model}): {exc}")
+    if all(s in cooled for s in slots):
+        raise AllProvidersExhaustedError("All configured LLM slots exhausted: " + " | ".join(errors))
 
     raise RuntimeError("All configured LLM providers failed: " + " | ".join(errors))
 
