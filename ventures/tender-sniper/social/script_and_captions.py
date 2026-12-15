@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any
@@ -344,19 +345,44 @@ URL_FORBIDDEN_RE = re.compile(
 )
 
 
-def strip_urls(text: str) -> str:
-    """Remove raw URLs from social captions while preserving clean line breaks."""
-    cleaned = URL_FORBIDDEN_RE.sub("", text or "")
+def _clean_multiline(text: str) -> str:
+    """Normalize whitespace and ban em dashes / exclamation marks while preserving line breaks and URLs."""
+    cleaned = (text or "").replace("—", ", ").replace("–", ", ").replace("!", ".")
     lines = [re.sub(r"[ \t]{2,}", " ", ln).strip() for ln in cleaned.splitlines()]
     out = "\n".join(lines)
     return re.sub(r"\n{3,}", "\n\n", out).strip()
 
 
+def strip_urls(text: str) -> str:
+    """Remove raw URLs from social captions while preserving clean line breaks."""
+    cleaned = URL_FORBIDDEN_RE.sub("", text or "")
+    return _clean_multiline(cleaned)
+
+
+def _trim_x_preserving_url(text: str, max_chars: int = 280) -> str:
+    """Trim X caption to <= max_chars while keeping any trailing URL intact."""
+    s = _clean_multiline(text)
+    if len(s) <= max_chars:
+        return s
+    m = URL_FORBIDDEN_RE.search(s)
+    if not m:
+        return _clean_summary(s, max_chars - 3)
+    url = m.group(0)
+    body = strip_urls(s)
+    avail = max(40, max_chars - len(url) - 2)
+    trimmed_body = body[:avail].rsplit(" ", 1)[0].rstrip(",;:-")
+    return f"{trimmed_body}\n\n{url}".strip()
+
+
 def validate_social_copy(bundle: dict[str, Any]) -> dict[str, Any]:
-    """Validate OpSec compliance, multi-line zero-URL captions, and YouTube Shorts copy."""
+    """Validate OpSec compliance and platform-native caption rules.
+
+    - X & LinkedIn: multi-line, direct tender URLs preserved (X <= 280 chars).
+    - Instagram, Facebook, YouTube, unified caption: multi-line, strictly ZERO URLs.
+    """
     script = str(bundle.get("voiceover_script") or "").strip()
     captions = dict(bundle.get("captions") or {})
-    unified = strip_urls(str(bundle.get("caption") or captions.get("x") or "").strip())
+    unified = strip_urls(str(bundle.get("caption") or captions.get("instagram") or "").strip())
     for field_name, val in [
         ("voiceover_script", script),
         ("caption", unified),
@@ -367,16 +393,13 @@ def validate_social_copy(bundle: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"OpSec violation in {field_name}: forbidden term '{match.group(0)}'")
 
     cleaned_caps = {
-        "linkedin": strip_urls(str(captions.get("linkedin") or "")),
+        "linkedin": _clean_multiline(str(captions.get("linkedin") or "")),
         "instagram": strip_urls(str(captions.get("instagram") or "")),
         "facebook": strip_urls(str(captions.get("facebook") or "")),
-        "x": strip_urls(str(captions.get("x") or "")),
+        "x": _trim_x_preserving_url(str(captions.get("x") or ""), 280),
         "youtube_title": strip_urls(str(captions.get("youtube_title") or ""))[:100].strip(),
         "youtube": strip_urls(str(captions.get("youtube") or "")),
     }
-
-    if len(cleaned_caps["x"]) > 280:
-        cleaned_caps["x"] = _clean_summary(cleaned_caps["x"], 277)
 
     return {
         "voiceover_script": normalize_voiceover_for_speech(script),
@@ -414,7 +437,8 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
     parts.append(variant["closer"])
     voiceover = normalize_voiceover_for_speech(" ".join(parts))
 
-    # Build multi-line, zero-URL captions strictly from known fields
+    # Build platform-native multi-line captions strictly from known fields
+    # (Direct URL on X & LinkedIn; strictly zero URLs on Instagram, Facebook, YouTube, and unified caption)
     headline_prefix = f"{budget_str} {region}" if budget_str else region
     meta_lines = [f"Buyer: {buyer}"]
     if budget_str:
@@ -428,7 +452,7 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
     ]
     if caption_summary:
         li_sections.append(caption_summary)
-    li_sections.append("Read the full structured bid brief and start your 3-day free trial via the link in bio.")
+    li_sections.append(f"Read the full structured bid brief and start your 3-day free trial:\n{url}")
     li_sections.append("#PublicSectorIT #GovTech #ITTenders #SoftwareAgencies")
     linkedin = "\n\n".join(li_sections)
 
@@ -447,7 +471,7 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
     fb_sections.append("Read the structured brief and start your 3-day free trial via the link in bio.")
     facebook = "\n\n".join(fb_sections)
 
-    # Multi-line zero-URL unified caption (<= 260 chars, works across IG, TikTok, FB, X, LinkedIn, Buffer/Make)
+    # Multi-line zero-URL unified caption (<= 260 chars, safe universal fallback)
     uni_tags = "#GovTech #ITTenders #PublicSectorIT"
     uni_title = spoken_title if len(spoken_title) <= 64 else spoken_title[:64].rsplit(" ", 1)[0].rstrip(",;:-")
     uni_buyer = buyer if len(buyer) <= 40 else buyer[:40].rsplit(" ", 1)[0].rstrip(",;:-")
@@ -461,7 +485,10 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
         uni_line1 = f"{headline_prefix} IT Tender: {uni_title}"
         unified = f"{uni_line1}\n\n{uni_line2}\n{uni_cta}\n\n{uni_tags}"
 
-    x = unified
+    # X caption: multi-line, <= 280 chars, WITH direct tender URL
+    x_cta = f"Full brief + 3-day free trial:\n{url}"
+    x_raw = f"{uni_line1}\n\n{uni_line2}\n\n{x_cta}"
+    x = _trim_x_preserving_url(x_raw, 280)
 
     yt_title_raw = f"{headline_prefix} IT Tender: {spoken_title}"
     youtube_title = yt_title_raw if len(yt_title_raw) <= 98 else yt_title_raw[:95].rsplit(" ", 1)[0].rstrip(",;:-")
@@ -471,7 +498,7 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
     ]
     if caption_summary:
         yt_sections.append(caption_summary)
-    yt_sections.append("Check the link in our channel bio for the full structured bid brief and a 3-day free trial.")
+    yt_sections.append("Search Open IT Tenders or check our channel bio for the full structured bid brief and a 3-day free trial.")
     yt_sections.append("#Shorts #GovTech #ITTenders #PublicSectorIT #SoftwareAgency")
     youtube = "\n\n".join(yt_sections)
 
@@ -493,11 +520,11 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
 
 
 def _call_llm_for_social(tender: dict[str, Any]) -> dict[str, Any] | None:
-    model = os.environ.get("SOCIAL_LLM_MODEL", "").strip()
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    api_url = os.environ.get("LLM_API_URL", "").strip() or "https://models.inference.ai.azure.com/chat/completions"
-    api_key = os.environ.get("LLM_API_KEY", "").strip() or token
-    if not api_key or not model:
+    """Generate platform-native social copy using rotating CSV Gemini -> Groq slots (zero hardcoded models)."""
+    from sniper.deep_enricher import _extract_json_object, build_provider_slots
+
+    slots = build_provider_slots(os.environ)
+    if not slots:
         return None
 
     payload = tender.get("payload") or tender
@@ -519,47 +546,91 @@ def _call_llm_for_social(tender: dict[str, Any]) -> dict[str, Any] | None:
 
     prompt = (
         "You are the social media copywriter for Open IT Tenders (openittenders.com).\n"
-        "Campaign goal: grab attention in the first 3 seconds and drive software/cloud/AI agencies to sign up for the 3-day free trial.\n"
-        "Write a 30-40 second spoken voiceover script (65-90 words, conversational, no emojis, no markdown, strong 3-second hook + signup CTA) "
-        "and multi-line platform captions (linkedin, instagram, facebook, x, youtube_title, youtube) plus a unified multi-line caption for this tender.\n"
+        "Campaign goal: grab attention in the first 3 seconds and drive software, cloud, data, and AI agencies to start a 3-day free trial.\n"
+        "Write a 30-40 second spoken voiceover script (65-90 words, conversational, no emojis, no markdown, strong 3-second hook + 'Open I T Tenders dot com' 3-day free trial CTA) "
+        "and dedicated platform-native multi-line captions (linkedin, instagram, facebook, x, youtube_title, youtube) plus a zero-URL unified caption for this tender.\n"
         "STRICT RULES:\n"
+        "- NEVER use em dashes, exclamation marks, or hype cliches. Write plain, sharp B2B English.\n"
         "- In voiceover_script: write ALL numbers, dates, and currencies as full spoken English words (e.g. 'one million pounds', 'three-day trial', 'January twenty-second'). NEVER use digits, currency codes (GBP/EUR/CAD/AUD), underscores, or procurement reference codes in voiceover_script.\n"
         "- NEVER mention tech stack, backend, APIs, scrapers, databases, AI agents, or internal tools.\n"
         "- NEVER give prescriptive Go/No-Go advice; present objective facts so agencies decide.\n"
-        "- NEVER include any URLs (no http://, https://, www., or domain links) in ANY caption. Direct viewers to the link in bio instead.\n"
-        "- EVERY caption (caption, linkedin, instagram, facebook, x, youtube) MUST be multi-lined with clean line breaks (\\n\\n).\n"
-        "- Unified caption and X caption MUST be <= 260 characters.\n"
-        "- youtube_title MUST be <= 98 characters; youtube caption MUST be multi-lined with #Shorts and zero URLs.\n"
+        "- PLATFORM-SPECIFIC URL RULES:\n"
+        f"  1. x: Punchy news-drop hook, multi-line, <= 260 characters, MUST include the direct URL {url}\n"
+        f"  2. linkedin: Editorial B2B agency brief (buyer, budget, scope, deadline, why agencies should review), multi-line, MUST include the direct URL {url}\n"
+        "  3. instagram: Scannable visual hook + bullet-free short lines + 'Link in bio' CTA + niche hashtags. STRICTLY ZERO URLs.\n"
+        "  4. facebook: Clear agency opportunity post + 'Link in bio' CTA. STRICTLY ZERO URLs.\n"
+        "  5. youtube_title (<= 95 chars) & youtube: Search-friendly Shorts description + 'Search Open IT Tenders or check our channel bio for the full brief and 3-day free trial' + #Shorts. STRICTLY ZERO URLs.\n"
+        "  6. caption (unified fallback): Multi-line, <= 250 chars, STRICTLY ZERO URLs.\n"
+        "- EVERY caption MUST be multi-lined with clean line breaks (\\n\\n).\n"
         "Return ONLY valid JSON: {\"voiceover_script\": \"...\", \"caption\": \"...\", \"captions\": {\"linkedin\": \"...\", \"instagram\": \"...\", \"facebook\": \"...\", \"x\": \"...\", \"youtube_title\": \"...\", \"youtube\": \"...\"}}.\n\n"
         f"Tender facts:\n{json.dumps(facts)}"
     )
 
-    body = json.dumps(
-        {
-            "model": model,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.4,
-            "response_format": {"type": "json_object"},
-        }
-    ).encode("utf-8")
+    for provider, api_key, model in slots:
+        try:
+            if provider == "gemini":
+                api_url = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{urllib.parse.quote(model, safe='')}:generateContent?key={urllib.parse.quote(api_key, safe='')}"
+                )
+                body = json.dumps(
+                    {
+                        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                        "generationConfig": {"temperature": 0.35, "responseMimeType": "application/json"},
+                    }
+                ).encode("utf-8")
+                headers = {"Content-Type": "application/json"}
+            else:
+                api_url = "https://api.groq.com/openai/v1/chat/completions"
+                body = json.dumps(
+                    {
+                        "model": model,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0.35,
+                        "response_format": {"type": "json_object"},
+                    }
+                ).encode("utf-8")
+                headers = {
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "OpenITTenders-Social/1.0",
+                }
+            req = urllib.request.Request(api_url, data=body, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if provider == "gemini":
+                parts = (((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                content = "".join(str(p.get("text") or "") for p in parts if isinstance(p, dict))
+            else:
+                content = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+            parsed = _extract_json_object(content)
+            # Enforce exact tender URL on X and LinkedIn (prevents LLM URL hallucination or omission)
+            caps_raw = dict(parsed.get("captions") or {})
+            for url_plat in ("x", "linkedin"):
+                raw_txt = str(caps_raw.get(url_plat) or "").strip()
+                if raw_txt and url not in raw_txt:
+                    clean_body = strip_urls(raw_txt)
+                    caps_raw[url_plat] = f"{clean_body}\n\n{url}".strip()
+            parsed["captions"] = caps_raw
 
-    req = urllib.request.Request(
-        api_url,
-        data=body,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        content = data["choices"][0]["message"]["content"]
-        parsed = json.loads(content)
-        return validate_social_copy(parsed)
-    except Exception:
-        return None
+            validated = validate_social_copy(parsed)
+            vo = validated.get("voiceover_script") or ""
+            uni = validated.get("caption") or ""
+            yt = (validated.get("captions") or {}).get("youtube") or ""
+            if (
+                len(vo) < 60
+                or "open i t tenders dot com" not in vo.lower()
+                or not uni
+                or len(uni) > 280
+                or "\n" not in uni
+                or not yt
+                or "\n" not in yt
+            ):
+                continue
+            return validated
+        except Exception:
+            continue
+    return None
 
 
 def generate_social_copy(tender: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
