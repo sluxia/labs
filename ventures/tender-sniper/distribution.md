@@ -1,7 +1,7 @@
 # Open IT Tenders — Inbound Growth & Distribution Tracker
 
 **Live Product:** `https://openittenders.com` (`sluxia/labs` -> `ventures/tender-sniper/`)  
-**Created / Last Updated:** 2026-12-14  
+**Created / Last Updated:** 2026-12-15  
 **Phase 1 Market Lock:** United Kingdom, Ireland, Australia, Canada, and English-language European institutions (`language == "en"`).  
 **Hard Guardrails:**
 - **$0.00 autonomous spend cap** (any paid spend requires Founder `PAYMENT` gate + kill rule).
@@ -39,7 +39,7 @@
 - [x] **3.1** Build static RSS XML endpoints (`/rss.xml`, `/rss/[slice].xml` for all 5 markets & 12 capabilities) + `/feeds/` Slack/RSS instructions page + per-page `<link rel="alternate">` + `/llms.txt` RSS discovery
 - [x] **3.2** Build canonical weekly blog (`/digest/`, `/digest/[slug]/`, `/digest/rss.xml` full-HTML syndication feed for **Dev.to** canonical auto-import), dynamic `<RelatedReading />` component across all guides & digests, `run_weekly_newsletter.py` + unit tests + `.github/workflows/social-weekly-newsletter.yml`
 - [x] **3.3** Add Monday `07:45 UTC` dispatch branch to `ventures/tender-sniper/worker/src/index.js` (`scheduled()`, 0 extra cron slots)
-- [x] **3.4** Wired official **Dev.to API** (`DEVTO_API_KEY` secret -> `POST https://dev.to/api/articles` with `canonical_url` pointing back to `openittenders.com/digest/YYYY-MM-DD/`) + Indie Hackers live at `indiehackers.com/product/open-it-tenders`
+- [x] **3.4** Wired official **Dev.to API** (`DEVTO_API_KEY` secret -> `POST https://dev.to/api/articles` with `canonical_url` pointing back to `openittenders.com/digest/YYYY-MM-DD/`) + Indie Hackers live (`indiehackers.com/product/open-it-tenders`) + Product Hunt scheduled `Thu Dec 17` (`producthunt.com/posts/open-it-tenders`)
 
 ---
 
@@ -47,6 +47,7 @@
 - [x] **4.1** Capture `?ref=` / `?via=` referral attribution (30-day window) into `POST /api/trial-signup` Stripe Checkout & Subscription `metadata[referred_by]`
 - [x] **4.2** Build `/partners/` landing page with editorial hero image (`partners-hero.jpg`) for Cyber Essentials/ISO 27001 assessors, freelance IT bid writers & agency communities (30% recurring rev share)
 - [x] **4.3** Build copy-paste Readiness Checker link & HTML badge snippets with 1-click Copy buttons + Turnstile-protected application form
+- [x] **4.4** Built **158 verified Adjacent Gatekeeper partner leads CSV** (`ventures/tender-sniper/output/partner-leads/adjacent-gatekeepers-leads.csv`: UK 59, IE 33, AU 33, CA 33 — 158/158 live HTTP 200 sites & verified emails, 46 named founders/directors)
 
 ---
 
@@ -55,15 +56,16 @@
 
 ---
 
-## Stage 6 — 1,000+ Word Editorial SEO Pillars & Buyer/Capability Hubs (Item #1 — Gradual)
-*Standard: 1,200+ words each, live filtered tenders (`>= 3` active), 5 custom FAQs, full `Article` + `FAQPage` + `CollectionPage` + `BreadcrumbList` JSON-LD, deterministic `audit_seo_guides.py` gate, published in batches of 2–3.*
+## Stage 6 — 1,200+ Word Editorial SEO Pillars & Buyer/Capability Hubs (Item #1 — Gradual Cadence)
+*Standard: 1,200+ words each, bespoke 16:9 neutral-daylight editorial hero image (plus `Article.image` JSON-LD), live filtered tenders (`>= 3` active), 5 custom FAQs, full `Article` + `FAQPage` + `CollectionPage` + `BreadcrumbList` JSON-LD, deterministic `audit_seo_guides.py` gate.*
+*Publishing cadence (Locked 2026-12-15): **Stop bulk article creation after Batch A.** Publish **1–2 articles gradually per week** from the table below rather than writing them all at once.*
 
 | # | Batch | URL Slug | Target Search Intent | Min Words | Live Filter Slice | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Batch A | `/tenders/uk/software-development/` | UK public sector software development tenders | 1,200+ | `UK` × `software-dev` | `[ ] Planned` |
-| 2 | Batch A | `/tenders/uk/cybersecurity/` | UK government & council cybersecurity tenders | 1,200+ | `UK` × `cybersecurity` | `[ ] Planned` |
-| 3 | Batch A | `/buyers/uk-nhs-it-tenders/` | NHS software, cloud, data & AI tenders | 1,300+ | `UK` × Buyer `NHS / Health` | `[ ] Planned` |
-| 4 | Batch B | `/buyers/uk-local-council-it-tenders/` | UK local council software & digital tenders | 1,200+ | `UK` × Buyer `Council / Borough` | `[ ] Planned` |
+| 1 | Batch A | `/tenders/uk/software-development/` | UK public sector software development tenders | 1,200+ | `UK` × `software-dev` | `[x] Live (1,211w + hero image)` |
+| 2 | Batch B | `/tenders/uk/cybersecurity/` | UK government & council cybersecurity tenders | 1,200+ | `UK` × `cybersecurity` | `[ ] Planned (gradual)` |
+| 3 | Batch A | `/buyers/uk-nhs-it-tenders/` | NHS software, cloud, data & AI tenders | 1,200+ | `UK` × Buyer `NHS / Health` | `[x] Live (1,210w + hero image)` |
+| 4 | Batch A | `/buyers/uk-local-council-it-tenders/` | UK local council software & digital tenders | 1,200+ | `UK` × Buyer `Council / Borough` | `[x] Live (1,206w + hero image)` |
 | 5 | Batch B | `/tenders/uk/ai-and-machine-learning/` | UK public sector AI & LLM tenders | 1,200+ | `UK` × `ai-ml` | `[ ] Planned` |
 | 6 | Batch B | `/tenders/uk/cloud-infrastructure/` | UK government cloud hosting & migration tenders | 1,200+ | `UK` × `cloud-infra` | `[ ] Planned` |
 | 7 | Batch C | `/buyers/uk-university-it-tenders/` | UK university & higher education software tenders | 1,200+ | `UK` × Buyer `University / College` | `[ ] Planned` |

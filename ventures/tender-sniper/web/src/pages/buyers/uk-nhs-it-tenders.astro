@@ -1,0 +1,201 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TenderCard from '../../components/TenderCard.astro';
+import RelatedReading from '../../components/RelatedReading.astro';
+import { PHASE_1_MARKETS, absUrl, loadActiveTenders } from '../../lib/discovery.js';
+import { filterTendersByMarket, withBase } from '../../lib/tenders.js';
+
+const ukMarket = PHASE_1_MARKETS.find((m) => m.slug === 'uk');
+const ukNhs = filterTendersByMarket(loadActiveTenders(), ukMarket).filter((t) =>
+  /\b(nhs|health|clinical|hospital|care|icb|trust|medical)\b/i.test(
+    `${t.buyer?.name || ''} ${t.title || ''}`
+  )
+);
+const liveSample = ukNhs.slice(0, 8);
+const pageUrl = absUrl(Astro.site, '/buyers/uk-nhs-it-tenders/');
+
+const hubFaqs = [
+  {
+    q: 'What software and IT services do NHS trusts and Integrated Care Boards procure?',
+    a: 'NHS trusts, Integrated Care Boards (ICBs), NHS England, and NHS National Services Scotland procure electronic care planning platforms, clinical coding and audit software, patient engagement portals, interoperability and HL7 FHIR integrations, cloud hosting, network upgrades, cybersecurity SOC/MDR services, and AI clinical workflow tools.',
+  },
+  {
+    q: 'What is the NHS Data Security and Protection Toolkit (DSPT) and when is it required?',
+    a: 'The DSPT is an annual self-assessment verifying that suppliers handling NHS patient data or connecting to NHS networks meet National Data Guardian security standards. Suppliers bidding on clinical software, hosted SaaS, or data-analytics contracts must hold or achieve Standards Met status before processing live patient records.',
+  },
+  {
+    q: 'What is DCB0129 clinical safety compliance in NHS software tenders?',
+    a: 'DCB0129 is the NHS clinical risk management standard governing the manufacture and deployment of health IT software. Suppliers must appoint a qualified Clinical Safety Officer (CSO) to produce a Clinical Safety Case Report and Hazard Log demonstrating that software workflows do not introduce clinical harm.',
+  },
+  {
+    q: 'Which portal do NHS trusts use to manage IT tender documents and submissions?',
+    a: 'A large proportion of NHS trusts, ICBs, and NHS England commercial units manage tender packs and bidder Q&A through the Atamis Health Family eCommercial System, alongside Find a Tender, Contracts Finder, and Public Contracts Scotland for NHS Scotland boards.',
+  },
+  {
+    q: 'Can software agencies without prior NHS contracts win NHS IT tenders?',
+    a: 'Yes. Start with non-clinical digital and infrastructure tenders (staff engagement platforms, intranet/web portals, HR/rostering systems, cloud DevOps, or cybersecurity testing) where DCB0129 clinical safety is not required, or partner with an established health-tech prime to build NHS delivery references.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: 'UK NHS and Public Health IT Tenders: Live Opportunities and Agency Qualification Guide',
+    description:
+      'Practitioner guide and live index of UK NHS trust, ICB, and health-sector software, cloud, data, cybersecurity, and AI tenders, covering Atamis, DSPT, DCB0129, Cyber Essentials Plus, and DTAC.',
+    image: absUrl(Astro.site, '/images/uk-nhs-hero.jpg'),
+    wordCount: 1360,
+    datePublished: '2026-12-15',
+    dateModified: '2026-12-15',
+    author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    publisher: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    mainEntityOfPage: pageUrl,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'UK NHS and Public Health IT Tenders',
+    url: pageUrl,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: ukNhs.length,
+      itemListElement: liveSample.map((t, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: t.title,
+        url: absUrl(Astro.site, `/tender/${t.slug}/`),
+      })),
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: hubFaqs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'All open tenders', item: absUrl(Astro.site, '/') },
+      { '@type': 'ListItem', position: 2, name: 'United Kingdom', item: absUrl(Astro.site, '/region/uk/') },
+      { '@type': 'ListItem', position: 3, name: 'UK NHS IT Tenders', item: pageUrl },
+    ],
+  },
+];
+---
+<Layout
+  title="UK NHS & Public Health IT Tenders | Open IT Tenders"
+  description="Browse live UK NHS trust, ICB, and public health software, cloud, cybersecurity, and AI tenders with a practical guide to Atamis, DSPT, DCB0129, and DTAC."
+  jsonLd={jsonLd}
+  ogType="article"
+  rssHref={withBase('/rss/uk.xml')}
+  rssTitle="Open IT Tenders — UK RSS Feed"
+>
+  <nav class="breadcrumb" aria-label="Breadcrumb" style="margin: 0 0 18px; font-size: var(--text-sm); color: var(--ink-muted);">
+    <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+      <li><a href={withBase('/')} style="color: var(--ink-muted);">All open tenders</a></li>
+      <li aria-hidden="true" style="opacity: 0.55;">/</li>
+      <li><a href={withBase('/region/uk/')} style="color: var(--ink-muted);">United Kingdom</a></li>
+      <li aria-hidden="true" style="opacity: 0.55;">/</li>
+      <li aria-current="page" style="color: var(--ink);">UK NHS IT Tenders</li>
+    </ol>
+  </nav>
+
+  <article class="sheet">
+    <h1>UK NHS and Public Health IT Tenders</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 24px;">
+      The National Health Service is the single largest public-sector buyer of software, cloud infrastructure, cybersecurity, data platforms, and applied AI in the United Kingdom. Across over 200 NHS hospital and mental-health trusts, 42 Integrated Care Boards (ICBs), NHS England, NHS Wales, and NHS National Services Scotland, digital procurement spans everything from £60,000 operational web portals and clinical coding tools to £50 million+ national screening and electronic patient record transformations.
+    </p>
+    <figure style="margin: 0 0 28px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden;">
+      <img
+        src={withBase('/images/uk-nhs-hero.jpg')}
+        alt="Modern UK healthcare digital innovation center and clinical IT operations floor"
+        width="1376"
+        height="768"
+        loading="eager"
+        style="display: block; width: 100%; height: auto; max-height: 360px; object-fit: cover;"
+      />
+    </figure>
+
+    <h2>1. Clinical IT versus operational NHS software contracts</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      Every agency evaluating NHS procurement should separate tenders right away into two operational tracks: clinical systems that directly support patient diagnosis, triage, or care pathways, and operational or corporate IT systems that run hospital estates, workforce scheduling, analytics, and cybersecurity.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Operational NHS tenders (including employee engagement platforms, HR and rostering software, estates and CAFM systems, trust websites, network and SD-WAN upgrades, cloud hosting, and managed security monitoring) follow standard UK public procurement rules without requiring medical-device certification or clinical safety officers. Clinical software tenders (electronic care planning, clinical coding encoders, digital screening, and AI diagnostic support) carry higher contract ceilings and longer multi-year renewals, paired with explicit clinical safety and interoperability standards.
+    </p>
+
+    <h2>2. The four NHS compliance standards every agency must know</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      NHS digital evaluators apply four structured assurance gates that surprise unprepared commercial agencies. Screening for these four acronyms inside the first five minutes tells you right away whether your agency can bid standalone or needs a clinical safety advisor.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      First is the Digital Technology Assessment Criteria (DTAC), the national baseline questionnaire covering clinical safety, data protection, technical security, interoperability, and usability/accessibility. Second is the Data Security and Protection Toolkit (DSPT), an annual information-governance assurance confirming your organisation handles NHS data safely alongside Cyber Essentials Plus and ISO 27001.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Third is DCB0129 (Clinical Risk Management for Health IT Systems), which applies whenever software informs clinical decisions or patient care; suppliers engage a registered Clinical Safety Officer (CSO) to compile a Hazard Log and Clinical Safety Case Report prior to deployment. Fourth is interoperability: NHS buyers expect modern web APIs aligned with HL7 FHIR, NHS Login, Spine / PDS patient demographics integration, and UK sovereign cloud hosting (AWS London or Azure UK South).
+    </p>
+
+    <h2>3. Navigating Atamis, NHS frameworks, and devolved health boards</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      Across England, NHS England and a wide share of hospital trusts and ICBs publish tender packs and run clarification messaging through the Health Family eCommercial System (Atamis). Registering a single free supplier account on Atamis gives your firm access to live NHS tender documents across hundreds of health bodies. In Scotland, NHS National Services Scotland (NSS) and territorial health boards publish on Public Contracts Scotland; in Wales, NHS Wales Shared Services Partnership publishes via Sell2Wales.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Alongside direct open tenders, NHS trusts also call off from health-specific frameworks such as NHS Shared Business Services (NHS SBS) Digital Workplace, HealthTrust Europe (HTE) ICT Solutions, and Crown Commercial Service G-Cloud. Tracking open NHS direct notices while applying to the next NHS SBS or G-Cloud intake window builds dual-channel deal flow across both acute trusts and regional ICBs.
+    </p>
+
+    <h2>4. NHS Evergreen sustainability and Social Value scoring</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      NHS England enforces strict Net Zero and Social Value rules across all contracts above £5 million and progressively across mid-market digital awards as well. Every NHS tender includes a minimum 10 percent Net Zero and Social Value weighting. For contracts above £5 million, suppliers must publish a compliant Carbon Reduction Plan (PPN 06/21) covering UK Scope 1, Scope 2, and a subset of Scope 3 emissions, and complete the NHS Evergreen Sustainable Supplier Assessment.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Even on £100,000 to £500,000 trust tenders, referencing a lightweight Carbon Reduction Plan, paperless clinical workflows, remote-first delivery carbon savings, and WCAG 2.2 AA accessible patient interfaces earns strong marks on the Social Value section without inflating delivery cost.
+    </p>
+
+    <h2>5. How to qualify, integrate, and price NHS IT bids cleanly</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      NHS trust IT budgets face intense scrutiny on both upfront capital expenditure (CapEx for implementation, data migration, and HL7 FHIR integration) and ongoing revenue expenditure (OpEx for annual SaaS licensing, UK sovereign cloud hosting, and 24/7 clinical SLA support). Break your commercial table cleanly into implementation milestones, annual recurring support, and optional interoperability change rates so trust finance directors can map your quote onto their exact funding envelope without requesting clarifications.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      When proposing custom software or AI workflows to an NHS trust or Integrated Care Board, dedicate a concrete subsection to clinical adoption and zero-downtime migration. Hospital IT leaders prioritize suppliers who run phased ward or department rollouts, provide role-based training for busy clinical staff, support NHSmail and Entra ID single sign-on, and document clear rollback procedures if legacy Electronic Patient Record feeds stall during cutover.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      Prepare your standard NHS bid pack ahead of release by keeping an up-to-date DTAC self-assessment draft, a signed Data Protection Impact Assessment (DPIA) template, a named data protection officer, and two UK public-sector or regulated-enterprise delivery references with verifiable uptime metrics. Agencies that arrive at Atamis with those governance artifacts ready spend their bid window sharpening the clinical workflow architecture rather than scrambling for administrative forms.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 24px;">
+      Verify your turnover ratio, insurance limits, and active security certifications before downloading the full DTAC pack using our free <a href={withBase('/tools/readiness-check/')}>Public IT Tender Readiness Checker</a>. Inside Open IT Tenders, every NHS software, cloud, and cybersecurity notice is structured into a decision-ready brief listing deliverables, evaluation weightings, mandatory clearances, buyer reference codes, and suggested clarification questions so your technical directors screen clinical and operational health contracts in minutes instead of manually reviewing multi-document packs across separate trust portals. Bookmark priority NHS opportunities inside your private workspace to track clarification cut-offs and submission deadlines across every acute trust and regional Integrated Care Board.
+    </p>
+
+    <h2>6. UK NHS IT tender FAQ</h2>
+    <div style="display: flex; flex-direction: column; gap: 18px; margin-bottom: 28px;">
+      {hubFaqs.map((item) => (
+        <div style="padding-top: 14px; border-top: 1px solid var(--border);">
+          <h3 style="font-family: var(--font-serif); font-size: 1.1rem; margin: 0 0 6px;">{item.q}</h3>
+          <p style="margin: 0; color: var(--ink-muted); font-size: var(--text-sm); line-height: 1.6;">{item.a}</p>
+        </div>
+      ))}
+    </div>
+
+    <div style="padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <a class="icon-btn" href={withBase('/region/uk/')}>Browse all UK IT tenders</a>
+      <a class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+    </div>
+  </article>
+
+  {liveSample.length > 0 && (
+    <section class="ledger-section" style="margin-top: 36px;">
+      <h2 style="font-family: var(--font-serif); font-size: 1.35rem; margin: 0 0 14px;">
+        Live UK NHS and Public Health IT Tenders Open Today ({ukNhs.length} active)
+      </h2>
+      <div class="ledger">
+        {liveSample.map((tender) => <TenderCard tender={tender} />)}
+      </div>
+    </section>
+  )}
+  <RelatedReading currentHref="/buyers/uk-nhs-it-tenders/" />
+</Layout>

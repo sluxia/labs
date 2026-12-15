@@ -27,6 +27,12 @@ const globalJsonLd = [
       width: 180,
       height: 180,
     },
+    sameAs: [
+      'https://x.com/Openittenders',
+      'https://www.instagram.com/openittenders/',
+      'https://www.youtube.com/@openittenders',
+      'https://www.facebook.com/profile.php?id=61597626836950',
+    ],
     email: 'support@openittenders.com',
     contactPoint: {
       '@type': 'ContactPoint',
@@ -1424,38 +1430,70 @@ const intlCategoryCombos = [
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 24px; padding-bottom: 24px; margin-bottom: 20px; border-bottom: 1px solid var(--border);">
+        <div style="padding-bottom: 22px; margin-bottom: 22px; border-bottom: 1px solid var(--border); max-width: 78ch;">
+          <p style="margin: 0; font-size: var(--text-sm); line-height: 1.65; color: var(--ink-muted);">
+            <strong style="color: var(--ink);">Open IT Tenders</strong> tracks open public-sector software, cloud, cybersecurity, data, and AI contracts across the United Kingdom, Ireland, Australia, Canada, and English-language European institutions, delivering structured bid briefs and preference-matched daily alerts for agencies.
+          </p>
+        </div>
+
+        <div class="footer-grid" style="margin-bottom: 20px;" aria-label="Guides, tools, community and legal links">
           <div>
-            <h2 class="footer-heading">Guides &amp; Discovery</h2>
-            <div style="display: flex; flex-wrap: wrap; gap: 6px 14px;">
-              <a href={withBase('/tools/readiness-check/')}>Readiness checker</a>
-              <a href={withBase('/digest/')}>Weekly digest</a>
-              <a href={withBase('/feeds/')}>RSS feeds</a>
-              <a href={withBase('/how-matching-works/')}>How matching works</a>
-              <a href={withBase('/guides/')}>Agency guides</a>
-              <a href={withBase('/faq/')}>FAQ</a>
-              <a href={withBase('/about/')}>About</a>
-              <a href={withBase('/partners/')}>Partners</a>
-              <a href={withBase('/contact/')}>Contact</a>
-              <a href={withBase('/sitemap/')}>Sitemap</a>
-            </div>
+            <h2 class="footer-heading">Guides &amp; Pillar Hubs</h2>
+            <ul class="footer-list">
+              <li><a href={withBase('/guides/')}>All agency guides</a></li>
+              <li><a href={withBase('/tenders/uk/software-development/')}>UK software development tenders</a></li>
+              <li><a href={withBase('/buyers/uk-local-council-it-tenders/')}>UK local council IT tenders</a></li>
+              <li><a href={withBase('/buyers/uk-nhs-it-tenders/')}>UK NHS &amp; health IT tenders</a></li>
+              <li><a href={withBase('/guides/how-software-agencies-find-it-tenders/')}>Agency qualification playbook</a></li>
+              <li><a href={withBase('/guides/uk-it-tenders-guide/')}>UK IT tenders guide</a></li>
+              <li><a href={withBase('/guides/canada-and-australia-it-tenders-guide/')}>Canada &amp; Australia guide</a></li>
+              <li><a href={withBase('/guides/ireland-and-eu-english-it-tenders-guide/')}>Ireland &amp; EU English guide</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h2 class="footer-heading">Tools, Slack &amp; RSS</h2>
+            <ul class="footer-list">
+              <li><a href={withBase('/tools/readiness-check/')}>Tender readiness checker</a></li>
+              <li><a href={withBase('/digest/')}>Weekly contract digest</a></li>
+              <li><a href={withBase('/feeds/')}>Slack &amp; RSS feed directory</a></li>
+              <li><a href={withBase('/rss.xml')}>All open tenders RSS</a></li>
+              <li><a href={withBase('/rss/uk.xml')}>UK IT tenders RSS</a></li>
+              <li><a href={withBase('/digest/rss.xml')}>Weekly digest RSS</a></li>
+              <li><a href={withBase('/how-matching-works/')}>How matching works</a></li>
+              <li><a href={withBase('/partners/')}>Partner program</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h2 class="footer-heading">Company &amp; Social</h2>
+            <ul class="footer-list">
+              <li><a href={withBase('/about/')}>About</a></li>
+              <li><a href={withBase('/contact/')}>Contact</a></li>
+              <li><a href={withBase('/faq/')}>FAQ</a></li>
+              <li><a href={withBase('/sitemap/')}>HTML sitemap</a></li>
+              <li><a href="https://x.com/Openittenders" target="_blank" rel="noopener noreferrer">X (Twitter)</a></li>
+              <li><a href="https://www.instagram.com/openittenders/" target="_blank" rel="noopener noreferrer">Instagram</a></li>
+              <li><a href="https://www.youtube.com/@openittenders" target="_blank" rel="noopener noreferrer">YouTube</a></li>
+              <li><a href="https://www.facebook.com/profile.php?id=61597626836950" target="_blank" rel="noopener noreferrer">Facebook</a></li>
+            </ul>
           </div>
 
           <div>
             <h2 class="footer-heading">Legal &amp; Compliance</h2>
-            <div style="display: flex; flex-wrap: wrap; gap: 6px 14px;">
-              <a href={withBase('/legal/')}>Legal center</a>
-              <a href={withBase('/privacy/')}>Privacy</a>
-              <a href={withBase('/terms/')}>Terms</a>
-              <a href={withBase('/gdpr/')}>GDPR</a>
-              <a href={withBase('/california-privacy/')}>California privacy</a>
-              <a href={withBase('/cookies/')}>Cookies</a>
-              <a href={withBase('/accessibility/')}>Accessibility</a>
-              <a href={withBase('/acceptable-use/')}>Acceptable use</a>
-              <a href={withBase('/refunds/')}>Refunds</a>
-              <a href={withBase('/security/')}>Security</a>
-              <a href={withBase('/disclaimer/')}>Disclaimer</a>
-            </div>
+            <ul class="footer-list">
+              <li><a href={withBase('/legal/')}>Legal center</a></li>
+              <li><a href={withBase('/privacy/')}>Privacy</a></li>
+              <li><a href={withBase('/terms/')}>Terms</a></li>
+              <li><a href={withBase('/gdpr/')}>GDPR</a></li>
+              <li><a href={withBase('/california-privacy/')}>California privacy</a></li>
+              <li><a href={withBase('/cookies/')}>Cookies</a></li>
+              <li><a href={withBase('/accessibility/')}>Accessibility</a></li>
+              <li><a href={withBase('/acceptable-use/')}>Acceptable use</a></li>
+              <li><a href={withBase('/refunds/')}>Refunds</a></li>
+              <li><a href={withBase('/security/')}>Security</a></li>
+              <li><a href={withBase('/disclaimer/')}>Disclaimer</a></li>
+            </ul>
           </div>
         </div>
 

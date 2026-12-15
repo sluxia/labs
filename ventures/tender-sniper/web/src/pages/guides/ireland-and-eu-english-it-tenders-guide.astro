@@ -42,6 +42,7 @@ const jsonLd = [
     headline: 'Ireland and English-Language European IT Tenders: Agency Briefing Guide',
     description:
       'Practitioner guide for software, cloud, data, cybersecurity, and AI consultancies qualifying Irish public-sector tenders and English-language European institutional ICT contracts.',
+    image: absUrl(Astro.site, '/images/guide-ie-eu-hero.jpg'),
     wordCount: 1410,
     datePublished: '2026-12-13',
     dateModified: '2026-12-15',
@@ -83,6 +84,16 @@ const jsonLd = [
     <p style="color: var(--ink-muted); margin-bottom: 24px;">
       Ireland and English-language European contracting authorities publish high-value multi-year software, cloud infrastructure, data platform, AI, and cybersecurity tenders characterized by transparent technical scoring matrices and generous statutory submission timelines. Unlike fragmented local portals in smaller jurisdictions, European Directive rules standardize notice structures, cap turnover hurdles to protect SMEs, and allow English-speaking consultancies to bid cleanly on both Irish domestic contracts and pan-European institutional programmes.
     </p>
+    <figure style="margin: 0 0 28px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden;">
+      <img
+        src={withBase('/images/guide-ie-eu-hero.jpg')}
+        alt="Modern European institutional glass-and-concrete atrium in crisp daylight"
+        width="1376"
+        height="768"
+        loading="eager"
+        style="display: block; width: 100%; height: auto; max-height: 360px; object-fit: cover;"
+      />
+    </figure>
 
     <h2>1. Irish public-sector IT procurement: central, semi-state, health, and higher education</h2>
     <p style="color: var(--ink-muted); margin-bottom: 16px;">

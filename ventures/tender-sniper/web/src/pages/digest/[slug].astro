@@ -20,6 +20,7 @@ const jsonLd = [
     '@type': 'Article',
     headline: digest.headline,
     description: digest.intro,
+    image: absUrl(Astro.site, '/images/digest-hero.jpg'),
     datePublished: digest.date,
     dateModified: digest.date,
     author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
@@ -60,6 +61,16 @@ const jsonLd = [
     <p style="font-size: var(--text-sm); color: var(--ink-muted); margin: 0 0 18px;">
       Published {digest.date_label || digest.date} · {(digest.items || []).length} open public IT contracts{digest.pot_str ? ` · ${digest.pot_str} in disclosed budgets` : ''}
     </p>
+    <figure style="margin: 0 0 28px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden;">
+      <img
+        src={withBase('/images/digest-hero.jpg')}
+        alt="Minimalist editorial briefing desk prepared for weekly public IT tender review"
+        width="1376"
+        height="768"
+        loading="eager"
+        style="display: block; width: 100%; height: auto; max-height: 360px; object-fit: cover;"
+      />
+    </figure>
     <p style="color: var(--ink-muted); margin-bottom: 18px; max-width: 74ch;">
       {digest.intro}
     </p>

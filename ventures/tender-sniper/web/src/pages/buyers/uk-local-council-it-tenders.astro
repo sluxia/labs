@@ -1,0 +1,203 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TenderCard from '../../components/TenderCard.astro';
+import RelatedReading from '../../components/RelatedReading.astro';
+import { PHASE_1_MARKETS, absUrl, loadActiveTenders } from '../../lib/discovery.js';
+import { filterTendersByMarket, withBase } from '../../lib/tenders.js';
+
+const ukMarket = PHASE_1_MARKETS.find((m) => m.slug === 'uk');
+const ukCouncil = filterTendersByMarket(loadActiveTenders(), ukMarket).filter((t) =>
+  /\b(council|borough|authority|corporation|mayor|city of|combined authority)\b/i.test(
+    `${t.buyer?.name || ''} ${t.title || ''}`
+  )
+);
+const liveSample = ukCouncil.slice(0, 8);
+const pageUrl = absUrl(Astro.site, '/buyers/uk-local-council-it-tenders/');
+
+const hubFaqs = [
+  {
+    q: 'What types of IT contracts do UK local councils tender out?',
+    a: 'UK county, borough, district, and combined authorities regularly tender citizen portals, housing and repairs management systems, social care and education platforms, waste and street-works routing software, CRM replacements, revenue and benefits systems, cybersecurity monitoring, and cloud migrations.',
+  },
+  {
+    q: 'Why are UK local council tenders a strong entry point for SME software agencies?',
+    a: 'Unlike central Whitehall departments that bundle £10 million+ contracts onto closed frameworks, UK councils publish high volumes of £40,000 to £350,000 open direct tenders with proportionate turnover caps, single-stage scoring, and clear commercial scope.',
+  },
+  {
+    q: 'Which e-tendering portals do UK local councils use to publish documents?',
+    a: 'Councils distribute tender packs across regional portals including ProContract (Due North), Delta eSourcing, In-Tend, YORtender, The Chest (North West), Supplying the South West, Public Contracts Scotland, and Sell2Wales. Open IT Tenders indexes active notices across these authorities into one clean feed.',
+  },
+  {
+    q: 'How does Local Government Social Value scoring differ from central government?',
+    a: 'Many UK councils evaluate Social Value using the National TOMs (Themes, Outcomes and Measures) framework or borough-specific economic plans, awarding 10 to 20 percent of marks for concrete local commitments such as resident digital-skills sessions, local SME subcontracting, or borough carbon targets.',
+  },
+  {
+    q: 'What security and accessibility rules apply to UK council software bids?',
+    a: 'Councils require Cyber Essentials (or Cyber Essentials Plus for social care and sensitive resident records), UK GDPR compliance with UK or EEA cloud hosting, and WCAG 2.2 Level AA accessibility compliance on all resident-facing web services.',
+  },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: 'UK Local Council IT and Software Tenders: Live Opportunities and Bidding Guide',
+    description:
+      'Practitioner guide and live index of UK county, borough, and combined authority IT, software, CRM, cloud, and cybersecurity tenders, covering sub-threshold awards, TOMs Social Value, and council portals.',
+    image: absUrl(Astro.site, '/images/uk-council-hero.jpg'),
+    wordCount: 1340,
+    datePublished: '2026-12-15',
+    dateModified: '2026-12-15',
+    author: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    publisher: { '@type': 'Organization', name: 'Open IT Tenders', url: absUrl(Astro.site, '/') },
+    mainEntityOfPage: pageUrl,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'UK Local Council IT and Software Tenders',
+    url: pageUrl,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: ukCouncil.length,
+      itemListElement: liveSample.map((t, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: t.title,
+        url: absUrl(Astro.site, `/tender/${t.slug}/`),
+      })),
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: hubFaqs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'All open tenders', item: absUrl(Astro.site, '/') },
+      { '@type': 'ListItem', position: 2, name: 'United Kingdom', item: absUrl(Astro.site, '/region/uk/') },
+      { '@type': 'ListItem', position: 3, name: 'Local Council IT Tenders', item: pageUrl },
+    ],
+  },
+];
+---
+<Layout
+  title="UK Local Council IT & Software Tenders | Open IT Tenders"
+  description="Browse live UK local council, borough, and combined authority software, cloud, CRM, and cybersecurity tenders with a practical SME agency bidding guide."
+  jsonLd={jsonLd}
+  ogType="article"
+  rssHref={withBase('/rss/uk.xml')}
+  rssTitle="Open IT Tenders — UK RSS Feed"
+>
+  <nav class="breadcrumb" aria-label="Breadcrumb" style="margin: 0 0 18px; font-size: var(--text-sm); color: var(--ink-muted);">
+    <ol style="list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+      <li><a href={withBase('/')} style="color: var(--ink-muted);">All open tenders</a></li>
+      <li aria-hidden="true" style="opacity: 0.55;">/</li>
+      <li><a href={withBase('/region/uk/')} style="color: var(--ink-muted);">United Kingdom</a></li>
+      <li aria-hidden="true" style="opacity: 0.55;">/</li>
+      <li aria-current="page" style="color: var(--ink);">UK Local Council IT Tenders</li>
+    </ol>
+  </nav>
+
+  <article class="sheet">
+    <h1>UK Local Council IT and Software Tenders</h1>
+    <p style="color: var(--ink-muted); margin-bottom: 24px;">
+      Across England, Scotland, Wales, and Northern Ireland, over 380 local authorities, metropolitan boroughs, county councils, and combined authorities maintain hundreds of resident-facing digital services on tight operational budgets. Unlike central Whitehall departments dominated by global systems integrators, UK local councils actively buy from agile SME software, cloud, data, and cybersecurity agencies because they need pragmatic delivery, transparent fixed-milestone costs, and direct access to senior engineers.
+    </p>
+    <figure style="margin: 0 0 28px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden;">
+      <img
+        src={withBase('/images/uk-council-hero.jpg')}
+        alt="Contemporary British municipal civic building in limestone and glass"
+        width="1376"
+        height="768"
+        loading="eager"
+        style="display: block; width: 100%; height: auto; max-height: 360px; object-fit: cover;"
+      />
+    </figure>
+
+    <h2>1. High-frequency IT categories bought by UK councils</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      Local authority technology spend clusters around statutory resident services that must run reliably every day. Watching live UK council notices reveals recurring procurement waves across six practical domains: housing and repairs management systems, citizen CRM and customer-contact platforms, revenues and benefits (NNDR and council tax) software, waste back-office and in-cab routing systems, street-works and parking platforms, and public web portals built on open-source CMS stacks such as LocalGov Drupal or Wagtail.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Councils also issue steady cloud modernisation, Microsoft 365 multi-tenant governance, cybersecurity managed detection and response (MDR), and data-analytics tenders as they retire ageing on-premise legacy estates. Because many UK councils share similar statutory obligations, winning one borough implementation creates a repeatable domain blueprint you can reference cleanly across dozens of neighbouring authorities.
+    </p>
+
+    <h2>2. Navigating fragmented regional council e-tendering portals</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      The biggest operational bottleneck in local government bidding is portal fragmentation. Although above-threshold notices flow into Find a Tender and below-threshold contracts appear on Contracts Finder, councils host actual specification documents, clarification Q&amp;A threads, and submission upload forms across regional portals: ProContract (Due North) powers The Chest in the North West, YORtender in Yorkshire, London Tenders Portal, and South East Business Portal, while other authorities operate on Delta eSourcing, In-Tend, Public Contracts Scotland, or Sell2Wales.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Create free supplier profiles on those primary regional portals once, store your login credentials centrally, and monitor unified UK listings in one feed rather than logging into eight separate dashboards every morning. Inside Open IT Tenders, every council tender page links directly to the originating notice and extracts the buyer reference code so you jump straight into the right portal thread without manual searching.
+    </p>
+
+    <h2>3. Sub-threshold direct awards versus above-threshold tenders</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      For sub-central contracting authorities (including all UK local councils), the statutory above-threshold services limit sits at £214,904 including VAT. Contracts below that figure follow simplified local Contract Procedure Rules: councils publish open Invitation to Quote (ITQ) or single-stage Request for Quotation (RFQ) packs valued between £30,000 and £200,000 with 14-to-21-day submission windows and focused 10-to-20-page technical responses.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Above £214,904, councils run full open tenders or two-stage Competitive Flexible Procedures with formal Selection Questionnaires, audited financial standing checks, and 30-day submission periods. Smaller software consultancies entering local government win fastest by targeting £50,000 to £180,000 single-stage council tenders first, building two strong local-authority references, and then stepping up to £500,000+ multi-year digital partner contracts.
+    </p>
+
+    <h2>4. What council evaluation panels actually reward</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      Council IT managers operate lean internal departments and fear two failure modes above all else: stalled data migration from legacy databases and unsupported handover once the agency leaves. Proposals that spend ten pages on generic agency history while glossing over legacy data cleansing, parallel cutover testing, staff training, and post-go-live SLA escalation lose marks quickly.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      Structure every council technical response around operational clarity: include a realistic sprint-by-sprint transition timetable, name the exact integration standards (REST APIs, GOV.UK Notify, GOV.UK Pay, Azure AD / Entra ID single sign-on, or UPRN address lookup where relevant), document WCAG 2.2 Level AA accessibility verification, and detail plain-English training materials for non-technical council officers. Addressing those exact practical realities separates specialist agencies from generic commercial bidders.
+    </p>
+
+    <h2>5. Local Social Value (TOMs), Cyber Essentials, and turnover caps</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      Local authorities place heavy emphasis on Social Value, commonly weighting it at 10 to 20 percent of the total award score using the National TOMs (Themes, Outcomes and Measures) portal or a borough-specific Charter. Tie your commitments directly to the council's geography: offer digital-literacy workshops for local jobseekers, paid internships with a local college, pro-bono accessibility audits for local voluntary groups, or documented local supply-chain spend, and attach exact delivery numbers you can evidence in quarterly contract reviews.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 20px;">
+      On compliance, hold active Cyber Essentials as a baseline (Cyber Essentials Plus for adult/children social care or revenues systems), maintain £2 million to £5 million Professional Indemnity and £5 million Public Liability insurance, and keep your turnover ratio aligned with the contract ceiling. Check how many active UK council IT contracts fit your current revenue band and certifications in 15 seconds using our free <a href={withBase('/tools/readiness-check/')}>Public IT Tender Readiness Checker</a>.
+    </p>
+
+    <h2>6. Pricing council contracts, budget cycles, and cabinet sign-off</h2>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      Local authorities operate on strict annual fiscal budgets running April to March and scrutinize hidden recurring costs carefully. Present a clean five-year Total Cost of Ownership schedule separating one-off implementation, annual hosting and licensing, optional change-request day rates, and exit data-export fees. Transparent pricing with zero surprise support tiers scores higher on commercial evaluation and prevents painful post-award contract negotiations.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 16px;">
+      Plan your agency pipeline around local government procurement calendars as well. Notice volume spikes between September and February as council directors lock in funding before the April financial year reset, and slows briefly during local election purdah periods in April and May when major new spending decisions pause. Tracking live notices alongside early Preliminary Market Engagement consultations lets your partners spot upcoming council replacements three months before formal tender release and align delivery capacity across quarters.
+    </p>
+    <p style="color: var(--ink-muted); margin-bottom: 24px;">
+      When drafting your commercial response, separate optional council discovery sprints, data migration from legacy on-premise databases, staff training workshops, and annual hosting support into distinct line items. Clear cost visibility helps council procurement boards defend your score during internal cabinet review and reduces post-award change-request disputes once the digital service enters live operation. Pair every pricing line with explicit exit rights so the authority retains full ownership of resident records and source repositories.
+    </p>
+
+    <h2>7. UK local council IT tender FAQ</h2>
+    <div style="display: flex; flex-direction: column; gap: 18px; margin-bottom: 28px;">
+      {hubFaqs.map((item) => (
+        <div style="padding-top: 14px; border-top: 1px solid var(--border);">
+          <h3 style="font-family: var(--font-serif); font-size: 1.1rem; margin: 0 0 6px;">{item.q}</h3>
+          <p style="margin: 0; color: var(--ink-muted); font-size: var(--text-sm); line-height: 1.6;">{item.a}</p>
+        </div>
+      ))}
+    </div>
+
+    <div style="padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+      <a class="icon-btn" href={withBase('/region/uk/')}>Browse all UK IT tenders</a>
+      <a class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+    </div>
+  </article>
+
+  {liveSample.length > 0 && (
+    <section class="ledger-section" style="margin-top: 36px;">
+      <h2 style="font-family: var(--font-serif); font-size: 1.35rem; margin: 0 0 14px;">
+        Live UK Local Council IT Tenders Open Today ({ukCouncil.length} active)
+      </h2>
+      <div class="ledger">
+        {liveSample.map((tender) => <TenderCard tender={tender} />)}
+      </div>
+    </section>
+  )}
+  <RelatedReading currentHref="/buyers/uk-local-council-it-tenders/" />
+</Layout>
