@@ -151,35 +151,40 @@ test('partner attribution anti-self-referral, commission math, and monthly payou
   assert.equal(isSelfReferral('solo.writer@gmail.com', gmailPartner), true);
   assert.equal(isSelfReferral('other.founder@gmail.com', gmailPartner), false);
 
-  assert.equal(computeCommissionCents(7900, 30), 2370);
-  assert.equal(computeCommissionCents(0, 30), 0);
+  assert.equal(computeCommissionCents(7900), 790);
+  assert.equal(computeCommissionCents(7900, 10), 790);
+  assert.equal(computeCommissionCents(0, 10), 0);
 
   const partnerMap = new Map([
     ['acme', { code: 'acme', name: 'Jane Acme', email: 'jane@acme-cyber.co.uk', payout_method: 'wise', payout_details: 'jane@acme-cyber.co.uk' }],
     ['solo', { code: 'solo', name: 'Sam Solo', email: 'sam@solo.ie', payout_method: 'paypal', payout_details: 'sam@solo.ie' }],
   ]);
   const rows = [
-    // Eligible & >= $50 (3 invoices = $71.10)
-    { id: 'c1', partner_code: 'acme', stripe_invoice_id: 'in_1', gross_cents: 7900, commission_cents: 2370, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-01T00:00:00Z' },
-    { id: 'c2', partner_code: 'acme', stripe_invoice_id: 'in_2', gross_cents: 7900, commission_cents: 2370, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-15T00:00:00Z' },
-    { id: 'c3', partner_code: 'acme', stripe_invoice_id: 'in_3', gross_cents: 7900, commission_cents: 2370, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-20T00:00:00Z' },
+    // Eligible & >= $50 (7 invoices @ $7.90 = $55.30)
+    { id: 'c1', partner_code: 'acme', stripe_invoice_id: 'in_1', gross_cents: 7900, commission_cents: 790, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-01T00:00:00Z' },
+    { id: 'c2', partner_code: 'acme', stripe_invoice_id: 'in_2', gross_cents: 7900, commission_cents: 790, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-05T00:00:00Z' },
+    { id: 'c3', partner_code: 'acme', stripe_invoice_id: 'in_3', gross_cents: 7900, commission_cents: 790, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-08T00:00:00Z' },
+    { id: 'c3b', partner_code: 'acme', stripe_invoice_id: 'in_3b', gross_cents: 7900, commission_cents: 790, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-12T00:00:00Z' },
+    { id: 'c3c', partner_code: 'acme', stripe_invoice_id: 'in_3c', gross_cents: 7900, commission_cents: 790, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-15T00:00:00Z' },
+    { id: 'c3d', partner_code: 'acme', stripe_invoice_id: 'in_3d', gross_cents: 7900, commission_cents: 790, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-18T00:00:00Z' },
+    { id: 'c3e', partner_code: 'acme', stripe_invoice_id: 'in_3e', gross_cents: 7900, commission_cents: 790, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-20T00:00:00Z' },
     // Still inside 30-day hold (future eligible_at -> excluded)
-    { id: 'c4', partner_code: 'acme', stripe_invoice_id: 'in_4', gross_cents: 7900, commission_cents: 2370, currency: 'USD', status: 'pending_hold', eligible_at: '2027-02-20T00:00:00Z' },
+    { id: 'c4', partner_code: 'acme', stripe_invoice_id: 'in_4', gross_cents: 7900, commission_cents: 790, currency: 'USD', status: 'pending_hold', eligible_at: '2027-02-20T00:00:00Z' },
     // Voided refund (excluded)
-    { id: 'c5', partner_code: 'acme', stripe_invoice_id: 'in_5', gross_cents: 7900, commission_cents: 2370, currency: 'USD', status: 'voided', eligible_at: '2027-01-01T00:00:00Z' },
-    // Eligible but under $50 ($23.70 -> rollover)
-    { id: 'c6', partner_code: 'solo', stripe_invoice_id: 'in_6', gross_cents: 7900, commission_cents: 2370, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-10T00:00:00Z' },
+    { id: 'c5', partner_code: 'acme', stripe_invoice_id: 'in_5', gross_cents: 7900, commission_cents: 790, currency: 'USD', status: 'voided', eligible_at: '2027-01-01T00:00:00Z' },
+    // Eligible but under $50 ($7.90 -> rollover)
+    { id: 'c6', partner_code: 'solo', stripe_invoice_id: 'in_6', gross_cents: 7900, commission_cents: 790, currency: 'USD', status: 'pending_hold', eligible_at: '2027-01-10T00:00:00Z' },
   ];
 
   const summary = summarizeMonthlyPayouts(rows, partnerMap, '2027-02-01T00:00:00Z', 5000);
   assert.equal(summary.payable_partners.length, 1);
   assert.equal(summary.payable_partners[0].partner_code, 'acme');
-  assert.equal(summary.payable_partners[0].commission_cents, 7110);
+  assert.equal(summary.payable_partners[0].commission_cents, 5530);
   assert.equal(summary.payable_partners[0].payout_method, 'wise');
   assert.equal(summary.rollover_partners.length, 1);
   assert.equal(summary.rollover_partners[0].partner_code, 'solo');
-  assert.equal(summary.rollover_partners[0].commission_cents, 2370);
-  assert.equal(summary.total_payable_cents, 7110);
+  assert.equal(summary.rollover_partners[0].commission_cents, 790);
+  assert.equal(summary.total_payable_cents, 5530);
 });
 
 test('RFC 6238 TOTP 2FA code generation, verification, clock skew window, and admin allowlist', async () => {

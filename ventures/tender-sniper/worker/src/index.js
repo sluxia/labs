@@ -49,7 +49,7 @@ export function isSelfReferral(signupEmail, partner) {
   return false;
 }
 
-export function computeCommissionCents(grossCents, commissionPct = 30) {
+export function computeCommissionCents(grossCents, commissionPct = 10) {
   const gross = Math.max(0, Number(grossCents) || 0);
   const pct = Math.max(0, Math.min(100, Number(commissionPct) || 0));
   return Math.round((gross * pct) / 100);
@@ -1950,7 +1950,7 @@ export default {
                     .bind(partnerCode)
                     .first();
                   if (partner && !isSelfReferral(u.email, partner)) {
-                    const pct = Number(partner.commission_pct || 30);
+                    const pct = Number(partner.commission_pct || 10);
                     const commCents = computeCommissionCents(amountPaid, pct);
                     const eligibleIso = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString();
                     await env.DB.prepare(
@@ -2620,7 +2620,7 @@ export default {
         const email = String(body?.email || '').trim().toLowerCase().slice(0, 160);
         const payoutMethod = String(body?.payout_method || 'wise').trim().toLowerCase();
         const payoutDetails = String(body?.payout_details || '').trim().slice(0, 240);
-        const commissionPct = Math.max(1, Math.min(80, Math.round(Number(body?.commission_pct ?? 30))));
+        const commissionPct = Math.max(1, Math.min(80, Math.round(Number(body?.commission_pct ?? 10))));
         const status = String(body?.status || 'active').trim().toLowerCase();
         const notes = String(body?.notes || '').trim().slice(0, 500);
 
@@ -3138,7 +3138,7 @@ export default {
           const email = String(body?.email || '').trim().toLowerCase().slice(0, 160);
           const payoutMethod = String(body?.payout_method || 'wise').trim().toLowerCase();
           const payoutDetails = String(body?.payout_details || '').trim().slice(0, 240);
-          const commissionPct = Math.max(1, Math.min(80, Math.round(Number(body?.commission_pct ?? 30))));
+          const commissionPct = Math.max(1, Math.min(80, Math.round(Number(body?.commission_pct ?? 10))));
           const status = String(body?.status || 'active').trim().toLowerCase();
           const notes = String(body?.notes || '').trim().slice(0, 500);
 

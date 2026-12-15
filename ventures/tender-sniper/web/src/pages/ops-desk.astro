@@ -641,7 +641,7 @@ import { withBase } from '../lib/tenders.js';
                 <span class="ops-tip-wrap">
                   <span>Actions</span>
                   <button type="button" class="ops-tip-btn" data-tip="tip-convert" aria-expanded="false" aria-label="About Convert">?</button>
-                  <span id="tip-convert" class="ops-tip-pop right" role="tooltip">Convert opens the Add Partner form pre-filled with this lead, activates their ?ref= link and 30% Stripe commission tracking, and marks them Converted.</span>
+                  <span id="tip-convert" class="ops-tip-pop right" role="tooltip">Convert opens the Add Partner form pre-filled with this lead, activates their ?ref= link and 10% Stripe commission tracking, and marks them Converted.</span>
                 </span>
               </th>
             </tr>
@@ -686,7 +686,7 @@ import { withBase } from '../lib/tenders.js';
               <th>Partner</th>
               <th>Paid Invoices</th>
               <th>Gross Collected</th>
-              <th>30% Commission</th>
+              <th>10% Commission</th>
               <th>Payout Method &amp; Destination</th>
               <th>Action</th>
             </tr>
@@ -760,7 +760,7 @@ import { withBase } from '../lib/tenders.js';
               <th>Partner</th>
               <th>Stripe Invoice</th>
               <th>Gross</th>
-              <th>30% Share</th>
+              <th>10% Share</th>
               <th>Hold Until</th>
               <th>Status</th>
               <th>Reference</th>
@@ -827,7 +827,7 @@ import { withBase } from '../lib/tenders.js';
           </div>
           <div class="ops-field">
             <label for="pfPct">Commission %</label>
-            <input id="pfPct" class="ops-input" type="number" min="1" max="80" value="30" />
+            <input id="pfPct" class="ops-input" type="number" min="1" max="80" value="10" />
           </div>
         </div>
         <div class="ops-field">
@@ -1188,7 +1188,7 @@ import { withBase } from '../lib/tenders.js';
                 email: app.email,
                 payout_method: 'wise',
                 payout_details: app.email,
-                commission_pct: 30,
+                commission_pct: 10,
                 status: 'active',
                 notes: app.topic || '',
               });
@@ -1206,7 +1206,7 @@ import { withBase } from '../lib/tenders.js';
         document.getElementById('pfMethod').value = p?.payout_method || 'wise';
         document.getElementById('pfStatus').value = p?.status || 'active';
         document.getElementById('pfPayoutDetails').value = p?.payout_details || '';
-        document.getElementById('pfPct').value = p?.commission_pct ?? 30;
+        document.getElementById('pfPct').value = p?.commission_pct ?? 10;
         document.getElementById('pfDomain').value = p?.domain || '';
         document.getElementById('pfNotes').value = p?.notes || '';
         show('partnerFormErr', false);
@@ -1227,7 +1227,7 @@ import { withBase } from '../lib/tenders.js';
           payout_method: document.getElementById('pfMethod').value,
           status: document.getElementById('pfStatus').value,
           payout_details: document.getElementById('pfPayoutDetails').value.trim(),
-          commission_pct: Number(document.getElementById('pfPct').value || 30),
+          commission_pct: Number(document.getElementById('pfPct').value || 10),
           domain: document.getElementById('pfDomain').value.trim(),
           notes: document.getElementById('pfNotes').value.trim(),
         };
@@ -1350,7 +1350,7 @@ import { withBase } from '../lib/tenders.js';
               email: lead.email,
               payout_method: 'wise',
               payout_details: lead.email,
-              commission_pct: 30,
+              commission_pct: 10,
               status: 'active',
               notes: `${lead.country} · ${lead.category}`,
             }, lead.id);
