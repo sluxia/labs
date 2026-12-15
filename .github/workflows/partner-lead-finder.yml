@@ -1,0 +1,54 @@
+name: Partner Lead Finder & Stale-Lead Pruner
+
+on:
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "Target market (all, UK, Australia, Canada, Ireland)"
+        required: false
+        default: "all"
+      max_new:
+        description: "Max new verified leads to discover per run"
+        required: false
+        default: "25"
+      prune_only:
+        description: "Only prune stale 2-email no-reply leads (true/false)"
+        required: false
+        default: "false"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "partner-lead-finder"
+  cancel-in-progress: false
+
+jobs:
+  find-and-prune-leads:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Partner Lead Finder & 14-day Stale-Lead Pruner
+        env:
+          PYTHONPATH: ventures/tender-sniper
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+          TENDER_SNIPER_PROXIES: ${{ secrets.TENDER_SNIPER_PROXIES }}
+        run: |
+          MARKET="${{ github.event.inputs.market || 'all' }}"
+          MAX_NEW="${{ github.event.inputs.max_new || '25' }}"
+          PRUNE_FLAG=""
+          if [ "${{ github.event.inputs.prune_only }}" = "true" ]; then
+            PRUNE_FLAG="--prune-only"
+          fi
+          python3 ventures/tender-sniper/sniper/partner_lead_finder.py \
+            --market "$MARKET" \
+            --max-new "$MAX_NEW" \
+            --hold-days 14 \
+            $PRUNE_FLAG

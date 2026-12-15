@@ -89,7 +89,9 @@
 
 - **Purpose:** Private visual admin dashboard with 6 horizontal tabs (**Overview**, **Partners**, **Leads**, **Monthly Payouts**, **Subscribers**, **Audit Log**), 15-row pagination on every table, minimal 1-line private footer, standardized buttons, and custom SVG dropdown chevrons.
 - **24-Hour Live Activity Pulse (`Overview`):** Displays live D1 counts for new tenders added (24h), deep enrichments completed (24h), social reels run/approved (24h), and partner leads pipeline.
-- **Partner Leads Pipeline (`partner_leads` — Migration `009_partner_leads.sql`):** Tracks verified UK/AU/CA/IE gatekeeper leads (`new` -> `email_1_sent` -> `email_2_sent` -> `replied` -> `converted`) with a **2-email max outreach cap** and 1-click / automated stale-lead pruning (`emails_sent >= 2` and no reply after `14` days).
+- **Partner Leads Pipeline (`partner_leads` — Migration `009_partner_leads.sql`):** Tracks verified UK/AU/CA/IE gatekeeper leads (`new` -> `email_1_sent` -> `email_2_sent` -> `replied` -> `converted`) with a **2-email max outreach cap**.
+  - **Daily Auto-Pruner (`05:30 UTC` inside Worker `scheduled()`):** Automatically deletes leads with `emails_sent >= 2` and `last_emailed_at <= now - 14 days` natively in D1 (zero runner minutes).
+  - **Twice-Weekly Lead Finder (Tue & Fri `09:15 UTC` via `.github/workflows/partner-lead-finder.yml`):** Discovers live UK/AU/CA/IE named gatekeeper leads, verifies live websites and emails, and syncs deduplicated rows directly into D1 `partner_leads` (`/ops-desk/` -> **Leads** tab).
 - **Security (4 Layers):**
   1. **Empty static shell:** Zero user, partner, or revenue data is baked into HTML/JS; everything loads dynamically from `/api/admin/*`.
   2. **Encrypted `ADMIN_EMAILS` Worker secret:** Every `/api/admin/*` route requires a valid `HttpOnly` `oit_session` cookie **and** `user.email ∈ ADMIN_EMAILS`. Non-admins get `HTTP 403` and see a generic `"Page not found"` screen.
