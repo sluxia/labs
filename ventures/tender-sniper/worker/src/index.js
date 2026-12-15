@@ -2650,6 +2650,71 @@ export default {
         });
       }
 
+      // 19b. Internal Partner Leads Bulk Sync & Auto-Pruner (Protected by INTERNAL_DIGEST_SECRET)
+      if (request.method === 'POST' && path === '/api/internal/leads/sync') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const body = await readJsonBody(request);
+        const rows = Array.isArray(body?.leads) ? body.leads : [];
+        if (!rows.length) return jsonResponse(request, 400, { error: 'leads array required' });
+        const nowIso = new Date().toISOString();
+        let inserted = 0;
+        const stmts = [];
+        for (const r of rows.slice(0, 200)) {
+          const email = String(r.email || '').trim().toLowerCase().slice(0, 160);
+          if (!email || !email.includes('@')) continue;
+          stmts.push(
+            env.DB.prepare(
+              `INSERT OR IGNORE INTO partner_leads
+               (id, contact_name, role, email, business_name, website, country, category, services_focus, personalization_note, source_url, status, emails_sent, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', 0, ?, ?)`
+            ).bind(
+              crypto.randomUUID(),
+              String(r.contact_name || '').trim().slice(0, 120),
+              String(r.role || '').trim().slice(0, 120),
+              email,
+              String(r.business_name || '').trim().slice(0, 160),
+              String(r.website || '').trim().slice(0, 240),
+              String(r.country || '').trim().slice(0, 40),
+              String(r.category || '').trim().slice(0, 100),
+              String(r.services_focus || '').trim().slice(0, 240),
+              String(r.personalization_note || '').trim().slice(0, 400),
+              String(r.source_url || '').trim().slice(0, 240),
+              nowIso,
+              nowIso
+            )
+          );
+        }
+        if (stmts.length) {
+          const results = await env.DB.batch(stmts);
+          for (const res of results) {
+            inserted += res?.meta?.changes ?? 0;
+          }
+        }
+        return jsonResponse(request, 200, { ok: true, received: rows.length, inserted });
+      }
+
+      if (request.method === 'POST' && path === '/api/internal/leads/prune') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const body = await readJsonBody(request);
+        const holdDays = Math.max(1, Math.min(90, Number(body?.hold_days ?? 14)));
+        const cutoffIso = new Date(Date.now() - holdDays * 24 * 60 * 60 * 1000).toISOString();
+        const res = await env.DB.prepare(
+          `DELETE FROM partner_leads
+           WHERE status = 'email_2_sent'
+             AND emails_sent >= 2
+             AND last_emailed_at IS NOT NULL
+             AND last_emailed_at <= ?`
+        )
+          .bind(cutoffIso)
+          .run();
+        return jsonResponse(request, 200, {
+          ok: true,
+          hold_days: holdDays,
+          cutoff_iso: cutoffIso,
+          pruned_count: res?.meta?.changes ?? 0,
+        });
+      }
+
       // 20. Founder Operations Desk Admin API (/api/admin/* — gated by ADMIN_EMAILS + optional TOTP 2FA)
       if (path.startsWith('/api/admin/')) {
         const admin = await getAdminSession(request, env);
@@ -2737,7 +2802,8 @@ export default {
 
         if (request.method === 'GET' && path === '/api/admin/overview') {
           const nowIso = new Date().toISOString();
-          const [usersRes, tendersRes, regionsRes, commRes, partnersRes] = await Promise.all([
+          const since24hIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+          const [usersRes, tendersRes, regionsRes, commRes, partnersRes, activityTenders, activityLeads] = await Promise.all([
             env.DB.prepare('SELECT plan_status, COUNT(*) AS cnt FROM users GROUP BY plan_status').all(),
             env.DB.prepare(
               'SELECT COUNT(*) AS total, SUM(CASE WHEN analysis_json IS NOT NULL THEN 1 ELSE 0 END) AS enriched FROM live_tenders'
@@ -2747,6 +2813,27 @@ export default {
             ).all(),
             env.DB.prepare('SELECT * FROM partner_commissions').all(),
             env.DB.prepare('SELECT * FROM partners').all(),
+            env.DB.prepare(
+              `SELECT
+                 SUM(CASE WHEN first_seen_at >= ? THEN 1 ELSE 0 END) AS new_tenders_24h,
+                 SUM(CASE WHEN analyzed_at >= ? THEN 1 ELSE 0 END) AS enriched_24h,
+                 SUM(CASE WHEN social_updated_at >= ? THEN 1 ELSE 0 END) AS social_runs_24h,
+                 SUM(CASE WHEN social_updated_at >= ? AND social_status IN ('approved', 'published') THEN 1 ELSE 0 END) AS social_approved_24h
+               FROM live_tenders`
+            )
+              .bind(since24hIso, since24hIso, since24hIso, since24hIso)
+              .first(),
+            env.DB.prepare(
+              `SELECT
+                 COUNT(*) AS total_leads,
+                 SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_leads_24h,
+                 SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) AS uncontacted_leads,
+                 SUM(CASE WHEN status IN ('email_1_sent', 'email_2_sent') THEN 1 ELSE 0 END) AS in_sequence_leads
+               FROM partner_leads`
+            )
+              .bind(since24hIso)
+              .first()
+              .catch(() => ({ total_leads: 0, new_leads_24h: 0, uncontacted_leads: 0, in_sequence_leads: 0 })),
           ]);
 
           const planCounts = {};
@@ -2799,6 +2886,16 @@ export default {
               payable_partners_count: payoutSummary.payable_partners.length,
               total_payable_cents: payoutSummary.total_payable_cents,
               rollover_partners_count: payoutSummary.rollover_partners.length,
+            },
+            last_24h: {
+              new_tenders_24h: Number(activityTenders?.new_tenders_24h || 0),
+              enriched_24h: Number(activityTenders?.enriched_24h || 0),
+              social_runs_24h: Number(activityTenders?.social_runs_24h || 0),
+              social_approved_24h: Number(activityTenders?.social_approved_24h || 0),
+              new_leads_24h: Number(activityLeads?.new_leads_24h || 0),
+              total_leads: Number(activityLeads?.total_leads || 0),
+              uncontacted_leads: Number(activityLeads?.uncontacted_leads || 0),
+              in_sequence_leads: Number(activityLeads?.in_sequence_leads || 0),
             },
           });
         }
@@ -2981,6 +3078,85 @@ export default {
             payout_reference: payoutReference,
             marked_paid_count: updated,
             marked_at: nowIso,
+          });
+        }
+
+        if (request.method === 'GET' && path === '/api/admin/leads') {
+          const { results: leads } = await env.DB.prepare(
+            'SELECT * FROM partner_leads ORDER BY created_at DESC LIMIT 2000'
+          ).all();
+          const all = leads || [];
+          const cutoffIso = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+          const stats = {
+            total: all.length,
+            new: 0,
+            email_1_sent: 0,
+            email_2_sent: 0,
+            replied: 0,
+            converted: 0,
+            stale_prunable: 0,
+          };
+          for (const l of all) {
+            const st = l.status || 'new';
+            if (stats[st] !== undefined) stats[st] += 1;
+            if (st === 'email_2_sent' && Number(l.emails_sent || 0) >= 2 && l.last_emailed_at && String(l.last_emailed_at) <= cutoffIso) {
+              stats.stale_prunable += 1;
+            }
+          }
+          return jsonResponse(request, 200, { ok: true, stats, leads: all });
+        }
+
+        if (request.method === 'PATCH' && path === '/api/admin/leads') {
+          const body = await readJsonBody(request);
+          const id = String(body?.id || '').trim();
+          const status = String(body?.status || '').trim().toLowerCase();
+          if (!id || !['new', 'email_1_sent', 'email_2_sent', 'replied', 'converted'].includes(status)) {
+            return jsonResponse(request, 400, { error: 'Valid lead id and status required.' });
+          }
+          const nowIso = new Date().toISOString();
+          const emailsSent =
+            status === 'email_1_sent' ? 1 : status === 'email_2_sent' ? 2 : body?.emails_sent != null ? Number(body.emails_sent) : null;
+          const lastEmailedAt = status === 'email_1_sent' || status === 'email_2_sent' ? nowIso : null;
+          const repliedAt = status === 'replied' || status === 'converted' ? nowIso : null;
+
+          if (emailsSent !== null && lastEmailedAt) {
+            await env.DB.prepare(
+              'UPDATE partner_leads SET status = ?, emails_sent = ?, last_emailed_at = ?, updated_at = ? WHERE id = ?'
+            )
+              .bind(status, emailsSent, lastEmailedAt, nowIso, id)
+              .run();
+          } else if (repliedAt) {
+            await env.DB.prepare(
+              'UPDATE partner_leads SET status = ?, replied_at = COALESCE(replied_at, ?), updated_at = ? WHERE id = ?'
+            )
+              .bind(status, repliedAt, nowIso, id)
+              .run();
+          } else {
+            await env.DB.prepare('UPDATE partner_leads SET status = ?, updated_at = ? WHERE id = ?')
+              .bind(status, nowIso, id)
+              .run();
+          }
+          return jsonResponse(request, 200, { ok: true, id, status, updated_at: nowIso });
+        }
+
+        if (request.method === 'POST' && path === '/api/admin/leads/prune') {
+          const body = await readJsonBody(request);
+          const holdDays = Math.max(1, Math.min(90, Number(body?.hold_days ?? 14)));
+          const cutoffIso = new Date(Date.now() - holdDays * 24 * 60 * 60 * 1000).toISOString();
+          const res = await env.DB.prepare(
+            `DELETE FROM partner_leads
+             WHERE status = 'email_2_sent'
+               AND emails_sent >= 2
+               AND last_emailed_at IS NOT NULL
+               AND last_emailed_at <= ?`
+          )
+            .bind(cutoffIso)
+            .run();
+          return jsonResponse(request, 200, {
+            ok: true,
+            hold_days: holdDays,
+            cutoff_iso: cutoffIso,
+            pruned_count: res?.meta?.changes ?? 0,
           });
         }
 
