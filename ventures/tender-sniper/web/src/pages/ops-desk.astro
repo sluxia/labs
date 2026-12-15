@@ -6,6 +6,7 @@ import { withBase } from '../lib/tenders.js';
   title="Operations Desk | Open IT Tenders"
   description="Private operations desk."
   noindex={true}
+  minimalFooter={true}
 >
   <style>
     .ops-head {
@@ -60,13 +61,13 @@ import { withBase } from '../lib/tenders.js';
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 16px;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
     }
     .ops-kpi-grid-3 {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
     }
     .ops-card {
       background: var(--surface);
@@ -134,7 +135,7 @@ import { withBase } from '../lib/tenders.js';
       border: 1px solid var(--border);
       border-radius: 8px;
       background: var(--surface);
-      overflow: hidden;
+      overflow-x: auto;
     }
     .ops-table {
       width: 100%;
@@ -149,6 +150,7 @@ import { withBase } from '../lib/tenders.js';
       color: var(--ink-muted);
       border-bottom: 1px solid var(--border);
       background: var(--surface-muted);
+      white-space: nowrap;
     }
     .ops-table td {
       padding: 14px 16px;
@@ -171,7 +173,7 @@ import { withBase } from '../lib/tenders.js';
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
       font-size: var(--text-sm);
     }
     .ops-badge {
@@ -182,6 +184,7 @@ import { withBase } from '../lib/tenders.js';
       font-size: var(--text-xs);
       font-weight: 600;
       border: 1px solid var(--border);
+      white-space: nowrap;
     }
     .ops-badge-ok { color: #22c55e; border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.1); }
     .ops-badge-teal { color: var(--accent); border-color: rgba(38, 148, 188, 0.4); background: rgba(38, 148, 188, 0.1); }
@@ -202,7 +205,8 @@ import { withBase } from '../lib/tenders.js';
       gap: 8px;
     }
     .ops-pill {
-      padding: 7px 12px;
+      padding: 10px 14px;
+      min-height: 40px;
       border-radius: 6px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -219,13 +223,36 @@ import { withBase } from '../lib/tenders.js';
     }
     .ops-input,
     .ops-select {
-      padding: 9px 12px;
+      min-height: 40px;
+      padding: 9px 14px;
       border-radius: 6px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--ink);
       font: inherit;
       font-size: var(--text-sm);
+    }
+    .ops-cta-teal {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .ops-cta-teal:hover {
+      background: var(--accent-hover);
+    }
+    .ops-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+    }
+    .ops-pager-btns {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
     .ops-modal-backdrop {
       position: fixed;
@@ -242,11 +269,11 @@ import { withBase } from '../lib/tenders.js';
     }
     .ops-modal {
       width: 100%;
-      max-width: 480px;
+      max-width: 640px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 24px;
+      padding: 28px 32px;
       max-height: 90vh;
       overflow-y: auto;
     }
@@ -254,19 +281,24 @@ import { withBase } from '../lib/tenders.js';
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
+      gap: 16px;
+      margin-bottom: 22px;
     }
     .ops-modal-head h3 {
       margin: 0;
       font-family: var(--font-serif);
-      font-size: 1.25rem;
+      font-size: 1.35rem;
+    }
+    .ops-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
     }
     .ops-field {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
     .ops-field label {
       font-size: var(--text-xs);
@@ -274,10 +306,10 @@ import { withBase } from '../lib/tenders.js';
       color: var(--ink-muted);
     }
     .ops-msg {
-      padding: 10px 12px;
+      padding: 10px 14px;
       border-radius: 6px;
       font-size: var(--text-xs);
-      margin-bottom: 12px;
+      margin-bottom: 14px;
       border: 1px solid var(--border);
     }
     .ops-divider {
@@ -292,6 +324,8 @@ import { withBase } from '../lib/tenders.js';
     }
     @media (max-width: 767px) {
       .ops-kpi-grid { grid-template-columns: 1fr; }
+      .ops-form-grid { grid-template-columns: 1fr; }
+      .ops-modal { padding: 22px 20px; }
       .ops-table-wrap { display: none; }
       .ops-mobile-list { display: flex; }
       .ops-input, .ops-select { font-size: 16px; }
@@ -303,7 +337,7 @@ import { withBase } from '../lib/tenders.js';
     Loading...
   </section>
 
-  <!-- Generic Not Found state for unauthenticated or non-admin users (reveals nothing) -->
+  <!-- Generic Not Found state for unauthenticated or non-admin users -->
   <section id="opsNotFound" style="display: none; padding: 56px 0;">
     <h1 style="margin: 0 0 12px;">Page not found</h1>
     <p style="margin: 0 0 20px; color: var(--ink-muted); font-size: var(--text-body);">
@@ -315,8 +349,8 @@ import { withBase } from '../lib/tenders.js';
     </div>
   </section>
 
-  <!-- 2FA Challenge Gate (shown when TOTP 2FA is enabled on founder account) -->
-  <section id="ops2faGate" style="display: none; padding: 48px 0; max-width: 440px;">
+  <!-- 2FA Challenge Gate -->
+  <section id="ops2faGate" style="display: none; padding: 48px 0; max-width: 480px;">
     <h1 style="margin: 0 0 10px;">Two-factor verification</h1>
     <p style="margin: 0 0 20px; color: var(--ink-muted); font-size: var(--text-sm); line-height: 1.6;">
       Enter the 6-digit code from your authenticator app to unlock the Operations Desk for this session.
@@ -327,7 +361,7 @@ import { withBase } from '../lib/tenders.js';
         <label for="ops2faVerifyCode">Authenticator 6-digit code</label>
         <input id="ops2faVerifyCode" class="ops-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required />
       </div>
-      <button type="submit" class="cta-btn" style="width: 100%; justify-content: center;">Verify and continue</button>
+      <button type="submit" class="cta-btn" style="width: 100%;">Verify and continue</button>
     </form>
   </section>
 
@@ -336,19 +370,21 @@ import { withBase } from '../lib/tenders.js';
     <div class="ops-head">
       <div>
         <h1>Operations Desk</h1>
-        <p>Private founder view for subscribers, partner attribution, and monthly Wise or PayPal payouts.</p>
+        <p>Private founder view for live automation health, partner leads, attribution, and monthly Wise or PayPal payouts.</p>
       </div>
       <div class="ops-head-actions">
         <span id="opsAdminEmail" style="font-size: var(--text-xs); color: var(--ink-muted);"></span>
-        <button type="button" id="ops2faToggleBtn" class="icon-btn" style="font-size: var(--text-xs); padding: 7px 12px;">2FA: Off</button>
-        <button type="button" id="opsRefreshBtn" class="icon-btn" style="font-size: var(--text-xs); padding: 7px 12px;">Refresh</button>
+        <button type="button" id="ops2faToggleBtn" class="icon-btn">2FA: Off</button>
+        <button type="button" id="opsRefreshBtn" class="icon-btn">Refresh</button>
       </div>
     </div>
 
     <div class="ops-tabs" role="tablist" aria-label="Operations Desk sections">
       <button type="button" class="ops-tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
       <button type="button" class="ops-tab" role="tab" data-tab="partners" aria-selected="false">Partners</button>
+      <button type="button" class="ops-tab" role="tab" data-tab="leads" aria-selected="false">Leads</button>
       <button type="button" class="ops-tab" role="tab" data-tab="payouts" aria-selected="false">Monthly Payouts</button>
+      <button type="button" class="ops-tab" role="tab" data-tab="subscribers" aria-selected="false">Subscribers</button>
       <button type="button" class="ops-tab" role="tab" data-tab="audit" aria-selected="false">Audit Log</button>
     </div>
 
@@ -374,6 +410,32 @@ import { withBase } from '../lib/tenders.js';
           <div class="ops-kpi-label">Partner Commissions</div>
           <div class="ops-kpi-val" id="kpiComm">-</div>
           <div class="ops-kpi-sub" id="kpiCommSub">-</div>
+        </div>
+      </div>
+
+      <div class="ops-section-head" style="margin-top: 8px;">
+        <h2>Last 24 Hours Activity</h2>
+      </div>
+      <div class="ops-kpi-grid">
+        <div class="ops-card">
+          <div class="ops-kpi-label">New Tenders Added (24h)</div>
+          <div class="ops-kpi-val" id="actNewTenders">-</div>
+          <div class="ops-kpi-sub">Multi-portal daily ingestion</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">Enrichments Completed (24h)</div>
+          <div class="ops-kpi-val" id="actEnriched">-</div>
+          <div class="ops-kpi-sub">Deep bid intelligence briefs</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">Social Reels Run (24h)</div>
+          <div class="ops-kpi-val" id="actSocial">-</div>
+          <div class="ops-kpi-sub" id="actSocialSub">-</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">Partner Leads Pipeline</div>
+          <div class="ops-kpi-val" id="actLeads">-</div>
+          <div class="ops-kpi-sub" id="actLeadsSub">-</div>
         </div>
       </div>
 
@@ -433,6 +495,7 @@ import { withBase } from '../lib/tenders.js';
         </table>
       </div>
       <div id="partnersMobileList" class="ops-mobile-list"></div>
+      <div id="partnersPager" class="ops-pager"></div>
 
       <hr class="ops-divider" />
 
@@ -442,7 +505,72 @@ import { withBase } from '../lib/tenders.js';
       <div id="partnerAppsList" style="display: flex; flex-direction: column; gap: 12px;"></div>
     </div>
 
-    <!-- TAB 3: MONTHLY PAYOUTS -->
+    <!-- TAB 3: LEADS (PARTNER GATEKEEPER PIPELINE) -->
+    <div id="tab-leads" data-panel style="display: none;">
+      <div class="ops-kpi-grid">
+        <div class="ops-card">
+          <div class="ops-kpi-label">Total Verified Leads</div>
+          <div class="ops-kpi-val" id="leadsKpiTotal">0</div>
+          <div class="ops-kpi-sub" id="leadsKpiNew">0 uncontacted</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">In 2-Email Sequence</div>
+          <div class="ops-kpi-val" id="leadsKpiSeq">0</div>
+          <div class="ops-kpi-sub" id="leadsKpiSeqSub">0 Email 1 · 0 Email 2</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">Replied / Converted</div>
+          <div class="ops-kpi-val" id="leadsKpiConv">0</div>
+          <div class="ops-kpi-sub" id="leadsKpiConvSub">0 replied · 0 converted</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">Stale (2 Emails, 14d+ No Reply)</div>
+          <div class="ops-kpi-val" id="leadsKpiStale">0</div>
+          <div class="ops-kpi-sub">Auto-prunable from board</div>
+        </div>
+      </div>
+
+      <div class="ops-filter-row">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <select id="leadCountryFilter" class="ops-select" aria-label="Filter leads by country">
+            <option value="all">All Countries</option>
+            <option value="UK">UK</option>
+            <option value="Australia">Australia</option>
+            <option value="Canada">Canada</option>
+            <option value="Ireland">Ireland</option>
+          </select>
+          <select id="leadStatusFilter" class="ops-select" aria-label="Filter leads by outreach status">
+            <option value="all">All Statuses</option>
+            <option value="new">New (Uncontacted)</option>
+            <option value="email_1_sent">Email 1 Sent</option>
+            <option value="email_2_sent">Email 2 Sent</option>
+            <option value="replied">Replied</option>
+            <option value="converted">Converted</option>
+          </select>
+          <input id="leadSearch" class="ops-input" type="search" placeholder="Search name, firm, email..." />
+        </div>
+        <button type="button" id="pruneStaleLeadsBtn" class="icon-btn">Prune Stale (2 Emails, 14d+)</button>
+      </div>
+
+      <div class="ops-table-wrap">
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th>Contact &amp; Firm</th>
+              <th>Country &amp; Specialty</th>
+              <th>Email</th>
+              <th>Outreach Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="leadsTableBody"></tbody>
+        </table>
+      </div>
+      <div id="leadsMobileList" class="ops-mobile-list"></div>
+      <div id="leadsPager" class="ops-pager"></div>
+    </div>
+
+    <!-- TAB 4: MONTHLY PAYOUTS -->
     <div id="tab-payouts" data-panel style="display: none;">
       <div class="ops-kpi-grid-3">
         <div class="ops-card">
@@ -480,6 +608,7 @@ import { withBase } from '../lib/tenders.js';
         </table>
       </div>
       <div id="payoutsMobileList" class="ops-mobile-list"></div>
+      <div id="payoutsPager" class="ops-pager"></div>
 
       <hr class="ops-divider" />
 
@@ -489,7 +618,38 @@ import { withBase } from '../lib/tenders.js';
       <div id="rolloverList" style="display: flex; flex-direction: column; gap: 10px;"></div>
     </div>
 
-    <!-- TAB 4: AUDIT LOG -->
+    <!-- TAB 5: SUBSCRIBERS -->
+    <div id="tab-subscribers" data-panel style="display: none;">
+      <div class="ops-filter-row">
+        <div class="ops-pills" id="subFilterPills">
+          <button type="button" class="ops-pill" data-sub-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="ops-pill" data-sub-filter="pro" aria-pressed="false">Pro</button>
+          <button type="button" class="ops-pill" data-sub-filter="trialing" aria-pressed="false">Trialing</button>
+          <button type="button" class="ops-pill" data-sub-filter="referred" aria-pressed="false">Partner Referred</button>
+          <button type="button" class="ops-pill" data-sub-filter="organic" aria-pressed="false">Organic</button>
+        </div>
+        <input id="subSearch" class="ops-input" type="search" placeholder="Search email, company, partner..." />
+      </div>
+
+      <div class="ops-table-wrap">
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th>Signup Date</th>
+              <th>Agency Email</th>
+              <th>Company</th>
+              <th>Plan Status</th>
+              <th>Attribution</th>
+            </tr>
+          </thead>
+          <tbody id="subsTableBody"></tbody>
+        </table>
+      </div>
+      <div id="subsMobileList" class="ops-mobile-list"></div>
+      <div id="subsPager" class="ops-pager"></div>
+    </div>
+
+    <!-- TAB 6: AUDIT LOG -->
     <div id="tab-audit" data-panel style="display: none;">
       <div class="ops-filter-row">
         <div class="ops-pills" id="auditStatusPills">
@@ -499,9 +659,7 @@ import { withBase } from '../lib/tenders.js';
           <button type="button" class="ops-pill" data-status="paid" aria-pressed="false">Paid</button>
           <button type="button" class="ops-pill" data-status="voided" aria-pressed="false">Voided</button>
         </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <input id="auditSearch" class="ops-input" type="search" placeholder="Filter partner or invoice..." />
-        </div>
+        <input id="auditSearch" class="ops-input" type="search" placeholder="Filter partner or invoice..." />
       </div>
 
       <div class="ops-section-head">
@@ -525,31 +683,11 @@ import { withBase } from '../lib/tenders.js';
         </table>
       </div>
       <div id="auditCommMobile" class="ops-mobile-list"></div>
-
-      <hr class="ops-divider" />
-
-      <div class="ops-section-head">
-        <h2>Recent Subscriber Attribution</h2>
-      </div>
-      <div class="ops-table-wrap">
-        <table class="ops-table">
-          <thead>
-            <tr>
-              <th>Signup Date</th>
-              <th>Agency Email</th>
-              <th>Company</th>
-              <th>Plan Status</th>
-              <th>Attribution</th>
-            </tr>
-          </thead>
-          <tbody id="auditSubsBody"></tbody>
-        </table>
-      </div>
-      <div id="auditSubsMobile" class="ops-mobile-list"></div>
+      <div id="auditPager" class="ops-pager"></div>
     </div>
   </section>
 
-  <!-- MODAL: Add / Edit Partner -->
+  <!-- MODAL: Add / Edit Partner (Wider 640px) -->
   <div id="partnerModal" class="ops-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="partnerModalTitle">
     <div class="ops-modal">
       <div class="ops-modal-head">
@@ -557,20 +695,29 @@ import { withBase } from '../lib/tenders.js';
         <button type="button" class="icon-btn" data-close-modal="partnerModal">Close</button>
       </div>
       <form id="partnerForm">
+        <input type="hidden" id="pfSourceLeadId" />
         <div id="partnerFormErr" class="ops-msg" style="display: none; color: #ef4444; border-color: rgba(239,68,68,0.4);"></div>
-        <div class="ops-field">
-          <label for="pfCode">Referral Code (lowercase, e.g. janemercer)</label>
-          <input id="pfCode" class="ops-input" type="text" required pattern="[a-z0-9_-]{2,48}" placeholder="janemercer" />
+        <div class="ops-form-grid">
+          <div class="ops-field">
+            <label for="pfCode">Referral Code (lowercase)</label>
+            <input id="pfCode" class="ops-input" type="text" required pattern="[a-z0-9_-]{2,48}" placeholder="janemercer" />
+          </div>
+          <div class="ops-field">
+            <label for="pfName">Partner Name / Firm</label>
+            <input id="pfName" class="ops-input" type="text" required placeholder="Jane Mercer (CyberSafe UK)" />
+          </div>
         </div>
-        <div class="ops-field">
-          <label for="pfName">Partner Name / Firm</label>
-          <input id="pfName" class="ops-input" type="text" required placeholder="Jane Mercer (CyberSafe UK)" />
+        <div class="ops-form-grid">
+          <div class="ops-field">
+            <label for="pfEmail">Partner Email</label>
+            <input id="pfEmail" class="ops-input" type="email" required placeholder="jane@cybersafe.co.uk" />
+          </div>
+          <div class="ops-field">
+            <label for="pfDomain">Corporate Domain (auto-filled)</label>
+            <input id="pfDomain" class="ops-input" type="text" placeholder="cybersafe.co.uk" />
+          </div>
         </div>
-        <div class="ops-field">
-          <label for="pfEmail">Partner Email</label>
-          <input id="pfEmail" class="ops-input" type="email" required placeholder="jane@cybersafe.co.uk" />
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="ops-form-grid">
           <div class="ops-field">
             <label for="pfMethod">Payout Rail</label>
             <select id="pfMethod" class="ops-select">
@@ -586,25 +733,24 @@ import { withBase } from '../lib/tenders.js';
             </select>
           </div>
         </div>
-        <div class="ops-field">
-          <label for="pfPayoutDetails">Wise / PayPal Destination Email or Handle</label>
-          <input id="pfPayoutDetails" class="ops-input" type="text" placeholder="jane@cybersafe.co.uk" />
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="ops-form-grid">
+          <div class="ops-field">
+            <label for="pfPayoutDetails">Wise / PayPal Destination</label>
+            <input id="pfPayoutDetails" class="ops-input" type="text" placeholder="jane@cybersafe.co.uk" />
+          </div>
           <div class="ops-field">
             <label for="pfPct">Commission %</label>
             <input id="pfPct" class="ops-input" type="number" min="1" max="80" value="30" />
-          </div>
-          <div class="ops-field">
-            <label for="pfDomain">Corporate Domain (auto-filled)</label>
-            <input id="pfDomain" class="ops-input" type="text" placeholder="cybersafe.co.uk" />
           </div>
         </div>
         <div class="ops-field">
           <label for="pfNotes">Internal Notes</label>
           <input id="pfNotes" class="ops-input" type="text" placeholder="Cyber Essentials assessor, UK" />
         </div>
-        <button type="submit" class="cta-btn" style="width: 100%; justify-content: center;">Save Partner</button>
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px;">
+          <button type="button" class="icon-btn" data-close-modal="partnerModal">Cancel</button>
+          <button type="submit" class="cta-btn">Save Partner</button>
+        </div>
       </form>
     </div>
   </div>
@@ -616,7 +762,7 @@ import { withBase } from '../lib/tenders.js';
         <h3 id="payoutModalTitle">Confirm Payout Sent</h3>
         <button type="button" class="icon-btn" data-close-modal="payoutModal">Close</button>
       </div>
-      <p id="payoutModalSub" style="margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);"></p>
+      <p id="payoutModalSub" style="margin: 0 0 18px; font-size: var(--text-sm); color: var(--ink-muted);"></p>
       <form id="payoutMarkForm">
         <input type="hidden" id="pmPartnerCode" />
         <div id="payoutMarkErr" class="ops-msg" style="display: none; color: #ef4444; border-color: rgba(239,68,68,0.4);"></div>
@@ -628,7 +774,10 @@ import { withBase } from '../lib/tenders.js';
           <label for="pmReference">Wise / PayPal Transaction Reference</label>
           <input id="pmReference" class="ops-input" type="text" required placeholder="WISE-984021394" />
         </div>
-        <button type="submit" class="cta-btn" style="width: 100%; justify-content: center;">Confirm &amp; Lock Paid</button>
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px;">
+          <button type="button" class="icon-btn" data-close-modal="payoutModal">Cancel</button>
+          <button type="submit" class="cta-btn">Confirm &amp; Lock Paid</button>
+        </div>
       </form>
     </div>
   </div>
@@ -643,16 +792,16 @@ import { withBase } from '../lib/tenders.js';
       <div id="twoFaMsg" class="ops-msg" style="display: none;"></div>
 
       <div id="twoFaEnableView" style="display: none;">
-        <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.6;">
+        <p style="margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.6;">
           Protect your Operations Desk with any TOTP authenticator app (Google Authenticator, 1Password, Authy).
         </p>
-        <button type="button" id="start2faSetupBtn" class="cta-btn" style="width: 100%; justify-content: center; margin-bottom: 16px;">Generate Authenticator Key</button>
+        <button type="button" id="start2faSetupBtn" class="cta-btn" style="margin-bottom: 18px;">Generate Authenticator Key</button>
         <div id="twoFaSecretBox" style="display: none;">
-          <div class="ops-card" style="margin-bottom: 14px; background: var(--bg);">
-            <div style="font-size: var(--text-xs); color: var(--ink-muted); margin-bottom: 6px;">Manual Setup Key (Time-based, 6 digits, 30s)</div>
-            <div style="display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap;">
-              <code id="twoFaSecretVal" style="font-size: 0.9rem; font-weight: 700; word-break: break-all;"></code>
-              <button type="button" id="copy2faSecretBtn" class="icon-btn" style="font-size: var(--text-xs); padding: 4px 10px;">Copy</button>
+          <div class="ops-card" style="margin-bottom: 16px; background: var(--bg);">
+            <div style="font-size: var(--text-xs); color: var(--ink-muted); margin-bottom: 8px;">Manual Setup Key (Time-based, 6 digits, 30s)</div>
+            <div style="display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap;">
+              <code id="twoFaSecretVal" style="font-size: 0.92rem; font-weight: 700; word-break: break-all;"></code>
+              <button type="button" id="copy2faSecretBtn" class="icon-btn">Copy Key</button>
             </div>
           </div>
           <form id="confirmEnable2faForm">
@@ -660,13 +809,15 @@ import { withBase } from '../lib/tenders.js';
               <label for="enable2faCode">Enter 6-digit code from your authenticator app</label>
               <input id="enable2faCode" class="ops-input" type="text" inputmode="numeric" maxlength="6" placeholder="123456" required />
             </div>
-            <button type="submit" class="cta-btn" style="width: 100%; justify-content: center;">Enable 2FA</button>
+            <div style="display: flex; justify-content: flex-end;">
+              <button type="submit" class="cta-btn">Enable 2FA</button>
+            </div>
           </form>
         </div>
       </div>
 
       <div id="twoFaDisableView" style="display: none;">
-        <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.6;">
+        <p style="margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.6;">
           Two-factor authentication is currently <strong>active</strong> for your Operations Desk sessions. Enter your current 6-digit code below if you want to turn it off.
         </p>
         <form id="confirmDisable2faForm">
@@ -674,7 +825,9 @@ import { withBase } from '../lib/tenders.js';
             <label for="disable2faCode">Current 6-digit authenticator code</label>
             <input id="disable2faCode" class="ops-input" type="text" inputmode="numeric" maxlength="6" placeholder="123456" required />
           </div>
-          <button type="submit" class="icon-btn" style="width: 100%; justify-content: center; color: #ef4444; border-color: rgba(239,68,68,0.4);">Disable 2FA</button>
+          <div style="display: flex; justify-content: flex-end;">
+            <button type="submit" class="icon-btn" style="color: #ef4444; border-color: rgba(239,68,68,0.4);">Disable 2FA</button>
+          </div>
         </form>
       </div>
     </div>
@@ -682,17 +835,22 @@ import { withBase } from '../lib/tenders.js';
 
   <script is:inline>
     (() => {
+      const PAGE_SIZE = 15;
       const state = {
         email: '',
         totpEnabled: false,
         activeTab: 'overview',
         partners: [],
         applications: [],
+        leads: [],
+        leadStats: null,
         payouts: null,
         commissions: [],
         subscribers: [],
         auditStatus: 'all',
+        subFilter: 'all',
         asOf: new Date().toISOString(),
+        pages: { partners: 1, leads: 1, payouts: 1, subscribers: 1, audit: 1 },
       };
 
       const esc = (s) =>
@@ -704,12 +862,10 @@ import { withBase } from '../lib/tenders.js';
 
       const fmtUsd = (cents) => `$${(Number(cents || 0) / 100).toFixed(2)}`;
       const fmtDate = (iso) => (iso ? String(iso).slice(0, 10) : '-');
-
       const show = (id, visible) => {
         const el = document.getElementById(id);
         if (el) el.style.display = visible ? '' : 'none';
       };
-
       const openModal = (id) => document.getElementById(id)?.classList.add('open');
       const closeModal = (id) => document.getElementById(id)?.classList.remove('open');
 
@@ -725,6 +881,43 @@ import { withBase } from '../lib/tenders.js';
         });
         const data = await res.json().catch(() => ({}));
         return { ok: res.ok, status: res.status, data };
+      };
+
+      const paginate = (items, pageKey) => {
+        const total = items.length;
+        const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        const cur = Math.min(Math.max(1, state.pages[pageKey] || 1), totalPages);
+        state.pages[pageKey] = cur;
+        const start = (cur - 1) * PAGE_SIZE;
+        return { slice: items.slice(start, start + PAGE_SIZE), cur, totalPages, total, start };
+      };
+
+      const renderPager = (elId, pageKey, cur, totalPages, total, onChange) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        if (total <= PAGE_SIZE) {
+          el.innerHTML = total ? `<span>Showing all ${total} rows</span>` : '';
+          return;
+        }
+        const from = (cur - 1) * PAGE_SIZE + 1;
+        const to = Math.min(total, cur * PAGE_SIZE);
+        el.innerHTML = `<span>Showing ${from} to ${to} of ${total} · Page ${cur} of ${totalPages}</span>
+          <div class="ops-pager-btns">
+            <button type="button" class="icon-btn" data-pg="prev" ${cur <= 1 ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>Previous</button>
+            <button type="button" class="icon-btn" data-pg="next" ${cur >= totalPages ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>Next</button>
+          </div>`;
+        el.querySelector('[data-pg="prev"]')?.addEventListener('click', () => {
+          if (state.pages[pageKey] > 1) {
+            state.pages[pageKey] -= 1;
+            onChange();
+          }
+        });
+        el.querySelector('[data-pg="next"]')?.addEventListener('click', () => {
+          if (state.pages[pageKey] < totalPages) {
+            state.pages[pageKey] += 1;
+            onChange();
+          }
+        });
       };
 
       const update2faBadge = () => {
@@ -745,8 +938,9 @@ import { withBase } from '../lib/tenders.js';
         });
         if (tab === 'overview') loadOverview();
         if (tab === 'partners') loadPartners();
+        if (tab === 'leads') loadLeads();
         if (tab === 'payouts') loadPayouts();
-        if (tab === 'audit') loadAudit();
+        if (tab === 'subscribers' || tab === 'audit') loadAudit();
       };
 
       document.querySelectorAll('.ops-tab').forEach((b) => {
@@ -761,6 +955,8 @@ import { withBase } from '../lib/tenders.js';
         const subs = data.subscribers || {};
         const tenders = data.tenders || {};
         const comm = data.commissions || {};
+        const act = data.last_24h || {};
+
         document.getElementById('kpiSubs').textContent = String((subs.pro || 0) + (subs.trialing || 0));
         document.getElementById('kpiSubsSub').textContent = `${subs.pro || 0} Pro · ${subs.trialing || 0} Trialing · ${subs.total || 0} total`;
         document.getElementById('kpiMrr').textContent = fmtUsd(subs.mrr_cents || 0).replace(/\.00$/, '');
@@ -768,6 +964,13 @@ import { withBase } from '../lib/tenders.js';
         document.getElementById('kpiTendersSub').textContent = `${tenders.enriched || 0} enriched · ${tenders.remaining || 0} queued`;
         document.getElementById('kpiComm').textContent = fmtUsd((comm.eligible_cents || 0) + (comm.pending_hold_cents || 0));
         document.getElementById('kpiCommSub').textContent = `${fmtUsd(comm.eligible_cents || 0)} eligible · ${fmtUsd(comm.pending_hold_cents || 0)} in 30d hold`;
+
+        document.getElementById('actNewTenders').textContent = String(act.new_tenders_24h || 0);
+        document.getElementById('actEnriched').textContent = String(act.enriched_24h || 0);
+        document.getElementById('actSocial').textContent = String(act.social_runs_24h || 0);
+        document.getElementById('actSocialSub').textContent = `${act.social_approved_24h || 0} approved / published in 24h`;
+        document.getElementById('actLeads').textContent = String(act.total_leads || 0);
+        document.getElementById('actLeadsSub').textContent = `${act.uncontacted_leads || 0} new · ${act.in_sequence_leads || 0} in sequence · +${act.new_leads_24h || 0} in 24h`;
 
         const pct = tenders.total > 0 ? Math.round((tenders.enriched / tenders.total) * 100) : 0;
         document.getElementById('overviewEnrichPct').textContent = `${pct}% enriched`;
@@ -792,45 +995,47 @@ import { withBase } from '../lib/tenders.js';
 
       const renderPartners = () => {
         const q = (document.getElementById('partnerSearch')?.value || '').trim().toLowerCase();
-        const rows = state.partners.filter(
+        const filtered = state.partners.filter(
           (p) => !q || `${p.name} ${p.code} ${p.email} ${p.payout_method}`.toLowerCase().includes(q)
         );
-        document.getElementById('partnersHeading').textContent = `Approved Partners (${rows.length})`;
+        document.getElementById('partnersHeading').textContent = `Approved Partners (${filtered.length})`;
+        const { slice, cur, totalPages, total } = paginate(filtered, 'partners');
         const tbody = document.getElementById('partnersTableBody');
         const mobile = document.getElementById('partnersMobileList');
 
-        if (!rows.length) {
+        if (!slice.length) {
           tbody.innerHTML = '<tr><td colspan="8" style="color:var(--ink-muted);text-align:center;padding:24px;">No approved partners yet. Click + Add Partner to issue your first referral code.</td></tr>';
           mobile.innerHTML = '<div class="ops-mobile-card" style="color:var(--ink-muted);">No approved partners yet.</div>';
         } else {
-          tbody.innerHTML = rows
+          tbody.innerHTML = slice
             .map((p) => {
               const badge = p.status === 'active' ? '<span class="ops-badge ops-badge-ok">Active</span>' : '<span class="ops-badge ops-badge-muted">Paused</span>';
               return `<tr>
                 <td><strong>${esc(p.name)}</strong><div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(p.email)}</div></td>
-                <td><code>?ref=${esc(p.code)}</code> <button type="button" class="icon-btn" data-copy-ref="${esc(p.referral_url)}" style="padding:3px 8px;font-size:0.72rem;margin-left:6px;">Copy</button></td>
+                <td><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><code>?ref=${esc(p.code)}</code><button type="button" class="icon-btn" data-copy-ref="${esc(p.referral_url)}">Copy</button></div></td>
                 <td style="text-transform:capitalize;">${esc(p.payout_method)}</td>
                 <td>${p.referred_signups || 0}</td>
                 <td>${fmtUsd(p.pending_hold_cents)}</td>
                 <td><strong>${fmtUsd(p.eligible_cents)}</strong></td>
                 <td>${badge}</td>
-                <td><button type="button" class="icon-btn" data-edit-partner="${esc(p.code)}" style="padding:5px 10px;font-size:var(--text-xs);">Edit</button></td>
+                <td><button type="button" class="icon-btn" data-edit-partner="${esc(p.code)}">Edit</button></td>
               </tr>`;
             })
             .join('');
 
-          mobile.innerHTML = rows
+          mobile.innerHTML = slice
             .map((p) => `<div class="ops-mobile-card">
               <div style="display:flex;justify-content:space-between;align-items:center;"><strong>${esc(p.name)}</strong><span class="ops-badge ${p.status === 'active' ? 'ops-badge-ok' : 'ops-badge-muted'}">${esc(p.status)}</span></div>
               <div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(p.email)} · ${esc(p.payout_method)}</div>
               <div><code>?ref=${esc(p.code)}</code> · Signups: <strong>${p.referred_signups || 0}</strong> · Eligible: <strong>${fmtUsd(p.eligible_cents)}</strong></div>
-              <div style="display:flex;gap:8px;margin-top:4px;">
-                <button type="button" class="icon-btn" data-copy-ref="${esc(p.referral_url)}" style="font-size:var(--text-xs);">Copy Ref Link</button>
-                <button type="button" class="icon-btn" data-edit-partner="${esc(p.code)}" style="font-size:var(--text-xs);">Edit</button>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="icon-btn" data-copy-ref="${esc(p.referral_url)}">Copy Ref Link</button>
+                <button type="button" class="icon-btn" data-edit-partner="${esc(p.code)}">Edit</button>
               </div>
             </div>`)
             .join('');
         }
+        renderPager('partnersPager', 'partners', cur, totalPages, total, renderPartners);
 
         document.querySelectorAll('[data-copy-ref]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -844,8 +1049,7 @@ import { withBase } from '../lib/tenders.js';
         document.querySelectorAll('[data-edit-partner]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const p = state.partners.find((x) => x.code === btn.getAttribute('data-edit-partner'));
-            if (!p) return;
-            openPartnerModal(p);
+            if (p) openPartnerModal(p);
           });
         });
 
@@ -860,17 +1064,14 @@ import { withBase } from '../lib/tenders.js';
                 <strong>${esc(a.name)}</strong> <span style="color:var(--ink-muted);font-size:var(--text-xs);">· ${esc(a.company)} · ${esc(a.topic)}</span>
                 <div style="font-size:var(--text-xs);color:var(--ink-muted);margin-top:4px;">${esc(a.email)} · ${fmtDate(a.created_at)}</div>
               </div>
-              <button type="button" class="cta-btn" data-approve-app="${esc(a.id)}" style="background:var(--accent);color:#fff;">Approve &amp; Issue Code</button>
+              <button type="button" class="cta-btn ops-cta-teal" data-approve-app="${esc(a.id)}">Approve &amp; Issue Code</button>
             </div>`)
             .join('');
           appsEl.querySelectorAll('[data-approve-app]').forEach((btn) => {
             btn.addEventListener('click', () => {
               const app = state.applications.find((x) => x.id === btn.getAttribute('data-approve-app'));
               if (!app) return;
-              const slug = String(app.company || app.name || '')
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '')
-                .slice(0, 24);
+              const slug = String(app.company || app.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24);
               openPartnerModal({
                 code: slug,
                 name: `${app.name}${app.company ? ` (${app.company})` : ''}`,
@@ -886,8 +1087,9 @@ import { withBase } from '../lib/tenders.js';
         }
       };
 
-      const openPartnerModal = (p = null) => {
+      const openPartnerModal = (p = null, sourceLeadId = '') => {
         document.getElementById('partnerModalTitle').textContent = p && state.partners.some((x) => x.code === p.code) ? `Edit Partner (${p.code})` : 'Add Partner';
+        document.getElementById('pfSourceLeadId').value = sourceLeadId || '';
         document.getElementById('pfCode').value = p?.code || '';
         document.getElementById('pfName').value = p?.name || '';
         document.getElementById('pfEmail').value = p?.email || '';
@@ -902,11 +1104,12 @@ import { withBase } from '../lib/tenders.js';
       };
 
       document.getElementById('addPartnerBtn')?.addEventListener('click', () => openPartnerModal(null));
-      document.getElementById('partnerSearch')?.addEventListener('input', renderPartners);
+      document.getElementById('partnerSearch')?.addEventListener('input', () => { state.pages.partners = 1; renderPartners(); });
 
       document.getElementById('partnerForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         show('partnerFormErr', false);
+        const sourceLeadId = document.getElementById('pfSourceLeadId').value.trim();
         const payload = {
           code: document.getElementById('pfCode').value.trim().toLowerCase(),
           name: document.getElementById('pfName').value.trim(),
@@ -925,8 +1128,12 @@ import { withBase } from '../lib/tenders.js';
           show('partnerFormErr', true);
           return;
         }
+        if (sourceLeadId) {
+          await api('/api/admin/leads', { method: 'PATCH', body: JSON.stringify({ id: sourceLeadId, status: 'converted' }) });
+        }
         closeModal('partnerModal');
         await loadPartners();
+        if (state.activeTab === 'leads') await loadLeads();
       });
 
       const loadPartners = async () => {
@@ -937,10 +1144,132 @@ import { withBase } from '../lib/tenders.js';
         renderPartners();
       };
 
-      const loadPayouts = async () => {
-        const { ok, data } = await api('/api/admin/payouts');
+      // TAB 3: LEADS
+      const renderLeads = () => {
+        const s = state.leadStats || {};
+        document.getElementById('leadsKpiTotal').textContent = String(s.total || 0);
+        document.getElementById('leadsKpiNew').textContent = `${s.new || 0} uncontacted`;
+        document.getElementById('leadsKpiSeq').textContent = String((s.email_1_sent || 0) + (s.email_2_sent || 0));
+        document.getElementById('leadsKpiSeqSub').textContent = `${s.email_1_sent || 0} Email 1 · ${s.email_2_sent || 0} Email 2`;
+        document.getElementById('leadsKpiConv').textContent = String((s.replied || 0) + (s.converted || 0));
+        document.getElementById('leadsKpiConvSub').textContent = `${s.replied || 0} replied · ${s.converted || 0} converted`;
+        document.getElementById('leadsKpiStale').textContent = String(s.stale_prunable || 0);
+
+        const cFilter = document.getElementById('leadCountryFilter')?.value || 'all';
+        const sFilter = document.getElementById('leadStatusFilter')?.value || 'all';
+        const q = (document.getElementById('leadSearch')?.value || '').trim().toLowerCase();
+        const filtered = state.leads.filter((l) => {
+          if (cFilter !== 'all' && l.country !== cFilter) return false;
+          if (sFilter !== 'all' && (l.status || 'new') !== sFilter) return false;
+          if (q && !`${l.contact_name} ${l.business_name} ${l.email} ${l.category} ${l.role}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const { slice, cur, totalPages, total } = paginate(filtered, 'leads');
+        const tbody = document.getElementById('leadsTableBody');
+        const mobile = document.getElementById('leadsMobileList');
+
+        const leadBadge = (l) => {
+          const st = l.status || 'new';
+          if (st === 'converted') return '<span class="ops-badge ops-badge-ok">Converted</span>';
+          if (st === 'replied') return '<span class="ops-badge ops-badge-teal">Replied</span>';
+          if (st === 'email_2_sent') return '<span class="ops-badge ops-badge-amber">Email 2 Sent</span>';
+          if (st === 'email_1_sent') return '<span class="ops-badge ops-badge-amber">Email 1 Sent</span>';
+          return '<span class="ops-badge ops-badge-muted">New</span>';
+        };
+
+        const leadActions = (l) => {
+          const st = l.status || 'new';
+          const nextBtn =
+            st === 'new'
+              ? `<button type="button" class="icon-btn" data-lead-step="${esc(l.id)}" data-next-status="email_1_sent">Email 1 Sent</button>`
+              : st === 'email_1_sent'
+                ? `<button type="button" class="icon-btn" data-lead-step="${esc(l.id)}" data-next-status="email_2_sent">Email 2 Sent</button>`
+                : st === 'email_2_sent'
+                  ? `<button type="button" class="icon-btn" data-lead-step="${esc(l.id)}" data-next-status="replied">Mark Replied</button>`
+                  : '';
+          const convertBtn =
+            st !== 'converted'
+              ? `<button type="button" class="cta-btn ops-cta-teal" data-lead-convert="${esc(l.id)}">Convert</button>`
+              : '';
+          return `<div style="display:flex;gap:8px;flex-wrap:wrap;">${nextBtn}${convertBtn}</div>`;
+        };
+
+        if (!slice.length) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--ink-muted);text-align:center;padding:24px;">No partner leads match this filter.</td></tr>';
+          mobile.innerHTML = '<div class="ops-mobile-card" style="color:var(--ink-muted);">No partner leads match this filter.</div>';
+        } else {
+          tbody.innerHTML = slice
+            .map((l) => `<tr>
+              <td><strong>${esc(l.contact_name || l.business_name)}</strong><div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(l.role)}${l.business_name ? ` · ${esc(l.business_name)}` : ''}</div></td>
+              <td>${esc(l.country)}<div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(l.category)}</div></td>
+              <td><a href="mailto:${esc(l.email)}">${esc(l.email)}</a>${l.website ? `<div style="font-size:var(--text-xs);"><a href="${esc(l.website)}" target="_blank" rel="noopener noreferrer">${esc(l.website.replace(/^https?:\/\//, '').slice(0, 32))}</a></div>` : ''}</td>
+              <td>${leadBadge(l)}${l.last_emailed_at ? `<div style="font-size:var(--text-xs);color:var(--ink-muted);margin-top:4px;">Last: ${fmtDate(l.last_emailed_at)}</div>` : ''}</td>
+              <td>${leadActions(l)}</td>
+            </tr>`)
+            .join('');
+
+          mobile.innerHTML = slice
+            .map((l) => `<div class="ops-mobile-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong>${esc(l.contact_name || l.business_name)}</strong>${leadBadge(l)}</div>
+              <div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(l.country)} · ${esc(l.category)}</div>
+              <div><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></div>
+              ${leadActions(l)}
+            </div>`)
+            .join('');
+        }
+        renderPager('leadsPager', 'leads', cur, totalPages, total, renderLeads);
+
+        document.querySelectorAll('[data-lead-step]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-lead-step');
+            const status = btn.getAttribute('data-next-status');
+            await api('/api/admin/leads', { method: 'PATCH', body: JSON.stringify({ id, status }) });
+            await loadLeads();
+          });
+        });
+
+        document.querySelectorAll('[data-lead-convert]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const lead = state.leads.find((x) => x.id === btn.getAttribute('data-lead-convert'));
+            if (!lead) return;
+            const slug = String(lead.contact_name || lead.business_name || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24);
+            openPartnerModal({
+              code: slug,
+              name: lead.contact_name ? `${lead.contact_name}${lead.business_name ? ` (${lead.business_name})` : ''}` : lead.business_name,
+              email: lead.email,
+              payout_method: 'wise',
+              payout_details: lead.email,
+              commission_pct: 30,
+              status: 'active',
+              notes: `${lead.country} · ${lead.category}`,
+            }, lead.id);
+          });
+        });
+      };
+
+      document.getElementById('leadCountryFilter')?.addEventListener('change', () => { state.pages.leads = 1; renderLeads(); });
+      document.getElementById('leadStatusFilter')?.addEventListener('change', () => { state.pages.leads = 1; renderLeads(); });
+      document.getElementById('leadSearch')?.addEventListener('input', () => { state.pages.leads = 1; renderLeads(); });
+      document.getElementById('pruneStaleLeadsBtn')?.addEventListener('click', async () => {
+        const { ok, data } = await api('/api/admin/leads/prune', { method: 'POST', body: JSON.stringify({ hold_days: 14 }) });
+        if (ok) {
+          alert(`Pruned ${data.pruned_count || 0} stale lead(s) with 2 emails sent and no reply after 14 days.`);
+          await loadLeads();
+        }
+      });
+
+      const loadLeads = async () => {
+        const { ok, data } = await api('/api/admin/leads');
         if (!ok) return;
-        state.payouts = data;
+        state.leads = data.leads || [];
+        state.leadStats = data.stats || {};
+        renderLeads();
+      };
+
+      // TAB 4: MONTHLY PAYOUTS
+      const renderPayouts = () => {
+        const data = state.payouts || {};
         const payable = data.payable_partners || [];
         const rollover = data.rollover_partners || [];
         document.getElementById('payoutKpiTotal').textContent = fmtUsd(data.total_payable_cents || 0);
@@ -948,30 +1277,32 @@ import { withBase } from '../lib/tenders.js';
         const rollTotal = rollover.reduce((a, r) => a + Number(r.commission_cents || 0), 0);
         document.getElementById('payoutKpiRollover').textContent = `${rollover.length} (${fmtUsd(rollTotal)})`;
 
+        const { slice, cur, totalPages, total } = paginate(payable, 'payouts');
         const tbody = document.getElementById('payoutsTableBody');
         const mobile = document.getElementById('payoutsMobileList');
-        if (!payable.length) {
+        if (!slice.length) {
           tbody.innerHTML = '<tr><td colspan="6" style="color:var(--ink-muted);text-align:center;padding:24px;">No partner balances >= $50 ready for payout yet.</td></tr>';
           mobile.innerHTML = '<div class="ops-mobile-card" style="color:var(--ink-muted);">No partner balances >= $50 ready for payout yet.</div>';
         } else {
-          tbody.innerHTML = payable
+          tbody.innerHTML = slice
             .map((p) => `<tr>
               <td><strong>${esc(p.partner_name)}</strong><div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(p.partner_code)}</div></td>
               <td>${p.invoice_count} invoice${p.invoice_count === 1 ? '' : 's'}</td>
               <td>${fmtUsd(p.gross_cents)}</td>
               <td><strong>${fmtUsd(p.commission_cents)}</strong></td>
               <td><span style="text-transform:capitalize;">${esc(p.payout_method)}</span> · ${esc(p.payout_details || p.partner_email)}</td>
-              <td><button type="button" class="cta-btn" data-mark-paid="${esc(p.partner_code)}" style="background:var(--accent);color:#fff;padding:7px 12px;font-size:var(--text-xs);">Mark as Paid</button></td>
+              <td><button type="button" class="cta-btn ops-cta-teal" data-mark-paid="${esc(p.partner_code)}">Mark as Paid</button></td>
             </tr>`)
             .join('');
-          mobile.innerHTML = payable
+          mobile.innerHTML = slice
             .map((p) => `<div class="ops-mobile-card">
               <div style="display:flex;justify-content:space-between;"><strong>${esc(p.partner_name)}</strong><strong>${fmtUsd(p.commission_cents)}</strong></div>
               <div style="font-size:var(--text-xs);color:var(--ink-muted);">${p.invoice_count} invoices · ${esc(p.payout_method)} · ${esc(p.payout_details || p.partner_email)}</div>
-              <button type="button" class="cta-btn" data-mark-paid="${esc(p.partner_code)}" style="background:var(--accent);color:#fff;font-size:var(--text-xs);justify-content:center;">Mark as Paid</button>
+              <button type="button" class="cta-btn ops-cta-teal" data-mark-paid="${esc(p.partner_code)}">Mark as Paid</button>
             </div>`)
             .join('');
         }
+        renderPager('payoutsPager', 'payouts', cur, totalPages, total, renderPayouts);
 
         document.querySelectorAll('[data-mark-paid]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -998,6 +1329,13 @@ import { withBase } from '../lib/tenders.js';
             </div>`)
             .join('');
         }
+      };
+
+      const loadPayouts = async () => {
+        const { ok, data } = await api('/api/admin/payouts');
+        if (!ok) return;
+        state.payouts = data;
+        renderPayouts();
       };
 
       document.getElementById('exportWiseCsvBtn')?.addEventListener('click', () => {
@@ -1042,17 +1380,66 @@ import { withBase } from '../lib/tenders.js';
         await loadPayouts();
       });
 
+      // TAB 5: SUBSCRIBERS (DEDICATED + PAGINATED)
+      const renderSubscribers = () => {
+        const q = (document.getElementById('subSearch')?.value || '').trim().toLowerCase();
+        const filtered = state.subscribers.filter((u) => {
+          if (state.subFilter === 'pro' && u.plan_status !== 'pro') return false;
+          if (state.subFilter === 'trialing' && !['trial', 'trialing'].includes(u.plan_status)) return false;
+          if (state.subFilter === 'referred' && !u.referred_by) return false;
+          if (state.subFilter === 'organic' && u.referred_by) return false;
+          if (q && !`${u.email} ${u.company_name || ''} ${u.referred_by || ''}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const { slice, cur, totalPages, total } = paginate(filtered, 'subscribers');
+        const tbody = document.getElementById('subsTableBody');
+        const mobile = document.getElementById('subsMobileList');
+        if (!slice.length) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--ink-muted);text-align:center;padding:24px;">No subscribers match this filter.</td></tr>';
+          mobile.innerHTML = '<div class="ops-mobile-card" style="color:var(--ink-muted);">No subscribers match this filter.</div>';
+        } else {
+          tbody.innerHTML = slice
+            .map((u) => `<tr>
+              <td>${fmtDate(u.created_at)}</td>
+              <td>${esc(u.email)}</td>
+              <td>${esc(u.company_name || '-')}</td>
+              <td><span class="ops-badge ${u.plan_status === 'pro' ? 'ops-badge-ok' : 'ops-badge-amber'}">${esc(u.plan_status)}</span></td>
+              <td>${u.referred_by ? `<code>${esc(u.referred_by)}</code> (Verified)` : '<span style="color:var(--ink-muted);">Organic</span>'}</td>
+            </tr>`)
+            .join('');
+          mobile.innerHTML = slice
+            .map((u) => `<div class="ops-mobile-card">
+              <div style="display:flex;justify-content:space-between;"><strong>${esc(u.email)}</strong><span class="ops-badge ops-badge-muted">${esc(u.plan_status)}</span></div>
+              <div style="font-size:var(--text-xs);color:var(--ink-muted);">${fmtDate(u.created_at)} · ${esc(u.company_name || '-')} · ${u.referred_by ? `Partner: ${esc(u.referred_by)}` : 'Organic'}</div>
+            </div>`)
+            .join('');
+        }
+        renderPager('subsPager', 'subscribers', cur, totalPages, total, renderSubscribers);
+      };
+
+      document.querySelectorAll('#subFilterPills .ops-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.subFilter = btn.getAttribute('data-sub-filter') || 'all';
+          state.pages.subscribers = 1;
+          document.querySelectorAll('#subFilterPills .ops-pill').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+          renderSubscribers();
+        });
+      });
+      document.getElementById('subSearch')?.addEventListener('input', () => { state.pages.subscribers = 1; renderSubscribers(); });
+
+      // TAB 6: AUDIT LOG (PAGINATED)
       const renderAudit = () => {
         const q = (document.getElementById('auditSearch')?.value || '').trim().toLowerCase();
         const nowIso = state.asOf;
-        const rows = state.commissions.filter((c) => {
-          const effectiveStatus =
-            c.status === 'pending_hold' && String(c.eligible_at || '') <= nowIso ? 'eligible' : c.status;
+        const filtered = state.commissions.filter((c) => {
+          const effectiveStatus = c.status === 'pending_hold' && String(c.eligible_at || '') <= nowIso ? 'eligible' : c.status;
           if (state.auditStatus !== 'all' && effectiveStatus !== state.auditStatus) return false;
           if (q && !`${c.partner_code} ${c.stripe_invoice_id} ${c.payout_reference || ''}`.toLowerCase().includes(q)) return false;
           return true;
         });
 
+        const { slice, cur, totalPages, total } = paginate(filtered, 'audit');
         const badgeFor = (c) => {
           if (c.status === 'paid') return '<span class="ops-badge ops-badge-ok">Paid</span>';
           if (c.status === 'voided') return '<span class="ops-badge ops-badge-red">Voided</span>';
@@ -1062,11 +1449,11 @@ import { withBase } from '../lib/tenders.js';
 
         const tbody = document.getElementById('auditCommBody');
         const mobile = document.getElementById('auditCommMobile');
-        if (!rows.length) {
+        if (!slice.length) {
           tbody.innerHTML = '<tr><td colspan="8" style="color:var(--ink-muted);text-align:center;padding:24px;">No commission events match this filter.</td></tr>';
           mobile.innerHTML = '<div class="ops-mobile-card" style="color:var(--ink-muted);">No commission events match this filter.</div>';
         } else {
-          tbody.innerHTML = rows
+          tbody.innerHTML = slice
             .map((c) => `<tr>
               <td>${fmtDate(c.paid_at)}</td>
               <td><code>${esc(c.partner_code)}</code></td>
@@ -1078,7 +1465,7 @@ import { withBase } from '../lib/tenders.js';
               <td>${esc(c.payout_reference || c.void_reason || '-')}</td>
             </tr>`)
             .join('');
-          mobile.innerHTML = rows
+          mobile.innerHTML = slice
             .map((c) => `<div class="ops-mobile-card">
               <div style="display:flex;justify-content:space-between;"><code>${esc(c.partner_code)}</code>${badgeFor(c)}</div>
               <div><strong>${fmtUsd(c.commission_cents)}</strong> of ${fmtUsd(c.gross_cents)} · Invoice <code>${esc(c.stripe_invoice_id)}</code></div>
@@ -1086,36 +1473,18 @@ import { withBase } from '../lib/tenders.js';
             </div>`)
             .join('');
         }
-
-        const subsBody = document.getElementById('auditSubsBody');
-        const subsMob = document.getElementById('auditSubsMobile');
-        subsBody.innerHTML = state.subscribers
-          .map((u) => `<tr>
-            <td>${fmtDate(u.created_at)}</td>
-            <td>${esc(u.email)}</td>
-            <td>${esc(u.company_name || '-')}</td>
-            <td><span class="ops-badge ${u.plan_status === 'pro' ? 'ops-badge-ok' : 'ops-badge-amber'}">${esc(u.plan_status)}</span></td>
-            <td>${u.referred_by ? `<code>${esc(u.referred_by)}</code> (Verified)` : '<span style="color:var(--ink-muted);">Organic</span>'}</td>
-          </tr>`)
-          .join('');
-        subsMob.innerHTML = state.subscribers
-          .map((u) => `<div class="ops-mobile-card">
-            <div style="display:flex;justify-content:space-between;"><strong>${esc(u.email)}</strong><span class="ops-badge ops-badge-muted">${esc(u.plan_status)}</span></div>
-            <div style="font-size:var(--text-xs);color:var(--ink-muted);">${fmtDate(u.created_at)} · ${u.referred_by ? `Partner: ${esc(u.referred_by)}` : 'Organic'}</div>
-          </div>`)
-          .join('');
+        renderPager('auditPager', 'audit', cur, totalPages, total, renderAudit);
       };
 
       document.querySelectorAll('#auditStatusPills .ops-pill').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.auditStatus = btn.getAttribute('data-status') || 'all';
-          document.querySelectorAll('#auditStatusPills .ops-pill').forEach((b) => {
-            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-          });
+          state.pages.audit = 1;
+          document.querySelectorAll('#auditStatusPills .ops-pill').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
           renderAudit();
         });
       });
-      document.getElementById('auditSearch')?.addEventListener('input', renderAudit);
+      document.getElementById('auditSearch')?.addEventListener('input', () => { state.pages.audit = 1; renderAudit(); });
 
       const loadAudit = async () => {
         const { ok, data } = await api('/api/admin/audit');
@@ -1123,6 +1492,7 @@ import { withBase } from '../lib/tenders.js';
         state.asOf = data.as_of || new Date().toISOString();
         state.commissions = data.commissions || [];
         state.subscribers = data.subscribers || [];
+        renderSubscribers();
         renderAudit();
       };
 
@@ -1143,8 +1513,7 @@ import { withBase } from '../lib/tenders.js';
       });
 
       document.getElementById('copy2faSecretBtn')?.addEventListener('click', () => {
-        const val = document.getElementById('twoFaSecretVal')?.textContent || '';
-        navigator.clipboard?.writeText(val);
+        navigator.clipboard?.writeText(document.getElementById('twoFaSecretVal')?.textContent || '');
       });
 
       document.getElementById('confirmEnable2faForm')?.addEventListener('submit', async (e) => {
