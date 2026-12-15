@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       market:
-        description: "Target market (all, UK, Australia, Canada, Ireland)"
+        description: "Target market (all, UK, Ireland, Australia, Canada)"
         required: false
         default: "all"
-      max_new:
-        description: "Max new verified leads to discover per run"
+      batch_links:
+        description: "Number of directory links to crawl in this polite slice (default 25)"
         required: false
         default: "25"
       prune_only:
@@ -17,7 +17,7 @@ on:
         default: "false"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: "partner-lead-finder"
@@ -35,24 +35,30 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run Partner Lead Finder & 14-day Stale-Lead Pruner
+      - name: Run 100% Deterministic Round-Robin Directory Scraper & Stale Pruner
         env:
           PYTHONPATH: ventures/tender-sniper
           INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
           TENDER_SNIPER_PROXIES: ${{ secrets.TENDER_SNIPER_PROXIES }}
         run: |
           MARKET="${{ github.event.inputs.market || 'all' }}"
-          MAX_NEW="${{ github.event.inputs.max_new || '25' }}"
+          BATCH="${{ github.event.inputs.batch_links || '25' }}"
           PRUNE_FLAG=""
           if [ "${{ github.event.inputs.prune_only }}" = "true" ]; then
             PRUNE_FLAG="--prune-only"
           fi
           python3 ventures/tender-sniper/sniper/partner_lead_finder.py \
             --market "$MARKET" \
-            --max-new "$MAX_NEW" \
+            --batch-links "$BATCH" \
             --hold-days 14 \
             $PRUNE_FLAG
+
+      - name: Commit updated lead_source_state.json cursor back to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet ventures/tender-sniper/output/partner-leads/lead_source_state.json; then
+            git add ventures/tender-sniper/output/partner-leads/lead_source_state.json
+            git commit -m "chore(leads): advance deterministic directory scraper cursor [skip ci]"
+            git push origin HEAD:main
+          fi

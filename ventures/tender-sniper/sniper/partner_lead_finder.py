@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""Automated Partner Gatekeeper Lead Finder & Stale-Lead Pruner.
+"""100% Deterministic Partner Gatekeeper Directory Scraper & Stale-Lead Pruner.
 
-Discovers live, verified UK, Australia, Canada, and Ireland adjacent gatekeepers
-(freelance public-sector IT bid writers, Cyber Essentials / ISO 27001 / IRAP
-consultants, framework advisors, and fractional CTOs), verifies live websites
-and contact emails, syncs deduplicated rows into D1 `partner_leads`, and prunes
-stale leads that received 2 outreach emails with no reply after 14 days.
+ZERO AI/LLM calls. Uses stateful round-robin directory rotation stored in git
+(`ventures/tender-sniper/output/partner-leads/lead_source_state.json`):
+  1. Picks the least-recently-run `active` official directory (never hammers one site).
+  2. Fetches existing domains/emails from D1 (`GET /api/internal/leads/domains`) so
+     already-known firms are skipped BEFORE making any HTTP request.
+  3. Processes one polite slice (`batch_links` links starting at `cursor_offset`),
+     crawling each site's `/`, `/about`, `/team`, and `/contact` pages via
+     `sniper/http_client.py` (full browser headers + optional `TENDER_SNIPER_PROXIES`).
+  4. Syncs net-new verified leads to D1 (`POST /api/internal/leads/sync`) and updates
+     `lead_source_state.json`, automatically marking a source `exhausted` when
+     `cursor_offset` reaches the end or `consecutive_zero_new >= 2`.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import html
 import json
 import os
@@ -18,33 +25,38 @@ import re
 import time
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any
 
 from sniper.http_client import get_text
 
 API_BASE = os.environ.get("OIT_API_BASE", "https://openittenders.com").rstrip("/")
 INTERNAL_SECRET = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
+DEFAULT_STATE_PATH = Path(__file__).resolve().parents[1] / "output" / "partner-leads" / "lead_source_state.json"
 
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+MAILTO_RE = re.compile(r'mailto:([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})', re.IGNORECASE)
 TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
-HREF_RE = re.compile(r'href=["\'](https?://[^"\']+)["\']', re.IGNORECASE)
-DDG_UDDG_RE = re.compile(r'uddg=([^&"\']+)', re.IGNORECASE)
+HREF_RE = re.compile(r'href=["\'](https?://[^"\'#\s]+)["\']', re.IGNORECASE)
 
 BLOCKED_DOMAINS = frozenset({
     "linkedin.com", "twitter.com", "x.com", "facebook.com", "instagram.com",
-    "youtube.com", "tiktok.com", "reddit.com", "wikipedia.org", "github.com",
-    "clutch.co", "upwork.com", "fiverr.com", "bark.com", "trustpilot.com",
-    "yell.com", "yelp.com", "glassdoor.com", "indeed.com", "reed.co.uk",
-    "gov.uk", "gov.au", "canada.ca", "gov.ie", "europa.eu", "amazon.com",
-    "microsoft.com", "google.com", "duckduckgo.com", "bing.com", "apple.com",
-    "medium.com", "substack.com", "crunchbase.com", "zoominfo.com", "apollo.io",
+    "youtube.com", "youtu.be", "tiktok.com", "reddit.com", "wikipedia.org",
+    "github.com", "vimeo.com", "clutch.co", "upwork.com", "fiverr.com",
+    "bark.com", "trustpilot.com", "yell.com", "yelp.com", "glassdoor.com",
+    "indeed.com", "reed.co.uk", "gov.uk", "gov.au", "canada.ca", "gov.ie",
+    "europa.eu", "amazon.com", "microsoft.com", "google.com", "googleapis.com",
+    "gstatic.com", "googletagmanager.com", "duckduckgo.com", "bing.com",
+    "apple.com", "cloudflare.com", "w3.org", "schema.org", "wordpress.org",
+    "wp.com", "gravatar.com", "fonts.google.com", "cookieyes.com", "onetrust.com",
+    "hubspot.com", "mailchimp.com", "eventbrite.com", "zoom.us",
 })
 
 BAD_EMAIL_LOCAL_PREFIXES = (
     "noreply", "no-reply", "donotreply", "do-not-reply", "mailer-daemon",
     "postmaster", "webmaster", "abuse", "privacy", "gdpr", "dpo", "legal",
     "press", "media", "careers", "jobs", "hr", "recruitment", "support",
-    "billing", "accounts", "invoice", "sales-ops", "unsubscribe",
+    "billing", "accounts", "invoice", "sales-ops", "unsubscribe", "security",
 )
 
 BAD_EMAIL_DOMAINS = (
@@ -55,23 +67,8 @@ BAD_EMAIL_DOMAINS = (
 
 BAD_EMAIL_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".js", ".woff", ".pdf")
 
-DISCOVERY_QUERIES: list[tuple[str, str, str]] = [
-    ("UK", "Bid Writing & Tender Management", 'freelance "bid writer" public sector IT UK contact'),
-    ("UK", "Cyber & ISO Certification", 'independent "Cyber Essentials" "ISO 27001" consultant UK contact'),
-    ("UK", "Framework & Marketplace Advisory", '"G-Cloud" OR "DOS" public sector procurement consultant UK contact'),
-    ("UK", "Agency Growth & Fractional CTO", '"fractional CTO" software agency UK contact'),
-    ("Australia", "Cyber & ISO Certification", 'independent "IRAP assessor" OR "ISO 27001" consultant Australia contact'),
-    ("Australia", "Bid Writing & Tender Management", 'freelance "tender writer" government IT Australia contact'),
-    ("Australia", "Agency Growth & Fractional CTO", '"fractional CTO" digital agency Australia contact'),
-    ("Canada", "Bid Writing & Tender Management", 'freelance "RFP" OR "proposal writer" government IT Canada contact'),
-    ("Canada", "Cyber & ISO Certification", 'independent "SOC 2" OR "ISO 27001" consultant Canada contact'),
-    ("Canada", "Agency Growth & Fractional CTO", '"fractional CTO" software agency Canada contact'),
-    ("Ireland", "Bid Writing & Tender Management", 'freelance "tender consultant" OR "bid writer" Ireland contact'),
-    ("Ireland", "Cyber & ISO Certification", 'independent "ISO 27001" cybersecurity consultant Ireland contact'),
-]
 
-
-def _extract_domain(url: str) -> str:
+def extract_domain(url: str) -> str:
     try:
         host = urllib.parse.urlparse(url).netloc.lower()
         return host[4:] if host.startswith("www.") else host
@@ -79,9 +76,11 @@ def _extract_domain(url: str) -> str:
         return ""
 
 
-def is_candidate_domain_allowed(url: str) -> bool:
-    dom = _extract_domain(url)
+def is_candidate_domain_allowed(url: str, source_domain: str = "") -> bool:
+    dom = extract_domain(url)
     if not dom or "." not in dom:
+        return False
+    if source_domain and (dom == source_domain or dom.endswith("." + source_domain)):
         return False
     for blocked in BLOCKED_DOMAINS:
         if dom == blocked or dom.endswith("." + blocked):
@@ -106,19 +105,18 @@ def is_valid_outreach_email(email: str) -> bool:
 
 
 def extract_best_email(html_text: str, site_domain: str = "") -> str:
-    found = EMAIL_RE.findall(html_text or "")
+    raw_found = MAILTO_RE.findall(html_text or "") + EMAIL_RE.findall(html_text or "")
     valid: list[str] = []
     seen: set[str] = set()
-    for raw in found:
+    for raw in raw_found:
         e = raw.strip().lower().rstrip(".")
         if e not in seen and is_valid_outreach_email(e):
             seen.add(e)
             valid.append(e)
     if not valid:
         return ""
-    # Prefer emails matching the website's own domain and personal-looking prefixes over info@/hello@
     site_dom = (site_domain or "").lower()
-    generic = {"info", "hello", "contact", "enquiries", "enquiry", "admin", "office", "team"}
+    generic = {"info", "hello", "contact", "enquiries", "enquiry", "admin", "office", "team", "sales"}
 
     def _score(e: str) -> tuple[int, int]:
         local, dom = e.split("@", 1)
@@ -135,136 +133,71 @@ def extract_page_title(html_text: str) -> str:
     if not m:
         return ""
     raw = html.unescape(re.sub(r"\s+", " ", m.group(1))).strip()
-    # Keep concise firm/person title before separator pipes/dashes
     parts = re.split(r"\s+[|\-–—]\s+", raw)
     return (parts[0] if parts else raw)[:100].strip()
 
 
-def search_gemini_grounded_urls(query: str, max_results: int = 10, diag: list[str] | None = None) -> list[str]:
-    """Discover real consultancy URLs via Gemini Google Search Grounding -> Groq fallback.
-
-    NOTE: We NEVER trust LLM-generated emails; we ONLY collect candidate domains/URLs,
-    then deterministically visit each website live to verify HTTP 200 and extract real emails.
-    """
-    from sniper.deep_enricher import build_provider_slots
-
-    slots = build_provider_slots(os.environ)
-    if not slots:
-        if diag is not None:
-            diag.append("no_llm_slots_configured")
-        return []
-
-    prompt = (
-        f"List {max_results} real, independent consultancy or freelance practitioner websites matching: {query}.\n"
-        "Focus on boutique firms and independent consultants (NOT LinkedIn, NOT Upwork, NOT Clutch, NOT gov sites).\n"
-        "Output one full https:// homepage URL per line."
-    )
-
-    for provider, api_key, model in slots:
-        try:
-            if provider == "gemini":
-                api_url = (
-                    f"https://generativelanguage.googleapis.com/v1beta/models/"
-                    f"{urllib.parse.quote(model, safe='')}:generateContent?key={urllib.parse.quote(api_key, safe='')}"
-                )
-                payload = {
-                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                    "tools": [{"google_search": {}}],
-                    "generationConfig": {"temperature": 0.2},
-                }
-                headers = {"Content-Type": "application/json"}
-            else:
-                api_url = "https://api.groq.com/openai/v1/chat/completions"
-                payload = {
-                    "model": model,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0.3,
-                }
-                headers = {
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                    "User-Agent": "OpenITTenders-LeadFinder/1.0",
-                }
-            req = urllib.request.Request(
-                api_url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers=headers,
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-
-            raw_urls: list[str] = []
-            if provider == "gemini":
-                cand = (data.get("candidates") or [{}])[0]
-                gm = cand.get("groundingMetadata") or {}
-                for chunk in gm.get("groundingChunks") or []:
-                    web = chunk.get("web") or {}
-                    uri = str(web.get("uri") or "").strip()
-                    title = str(web.get("title") or "").strip()
-                    if uri.startswith(("http://", "https://")) and "vertexaisearch.cloud.google.com" not in uri:
-                        raw_urls.append(uri)
-                    elif title and "." in title and " " not in title:
-                        raw_urls.append(f"https://{title.lower()}")
-                parts = ((cand.get("content") or {}).get("parts") or [])
-                text = "\n".join(str(p.get("text") or "") for p in parts if isinstance(p, dict))
-            else:
-                text = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
-
-            raw_urls.extend(re.findall(r"https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s\)\]>\"']*)?", text))
-
-            urls: list[str] = []
-            seen_domains: set[str] = set()
-            for u in raw_urls:
-                clean = u.rstrip(".,;:*`'\"")
-                if not is_candidate_domain_allowed(clean):
-                    continue
-                dom = _extract_domain(clean)
-                if dom in seen_domains:
-                    continue
-                seen_domains.add(dom)
-                urls.append(clean)
-                if len(urls) >= max_results:
-                    break
-            if urls:
-                if diag is not None:
-                    diag.append(f"ok:{provider}({model}):{len(urls)}_urls")
-                return urls
-        except Exception as exc:
-            if diag is not None:
-                diag.append(f"err:{provider}({model}):{str(exc)[:80]}")
-            continue
-    return []
-
-
-def search_duckduckgo_urls(query: str, max_results: int = 10) -> list[str]:
-    """Fetch candidate URLs from DuckDuckGo HTML endpoint using browser headers."""
-    url = "https://html.duckduckgo.com/html/?q=" + urllib.parse.quote_plus(query)
-    try:
-        body = get_text(url, timeout=15)
-    except Exception:
-        return []
-    urls: list[str] = []
+def extract_directory_links(directory_html: str, directory_url: str) -> list[str]:
+    """Deterministically extract unique external firm URLs from an official directory page."""
+    src_dom = extract_domain(directory_url)
+    out: list[str] = []
     seen_domains: set[str] = set()
-    for encoded in DDG_UDDG_RE.findall(body):
-        target = urllib.parse.unquote(encoded).strip()
-        if not target.startswith(("http://", "https://")):
+    for href in HREF_RE.findall(directory_html or ""):
+        clean = href.strip()
+        if any(clean.lower().endswith(ext) for ext in BAD_EMAIL_EXTS):
             continue
-        if not is_candidate_domain_allowed(target):
+        if not is_candidate_domain_allowed(clean, source_domain=src_dom):
             continue
-        dom = _extract_domain(target)
+        dom = extract_domain(clean)
         if dom in seen_domains:
             continue
         seen_domains.add(dom)
-        urls.append(target)
-        if len(urls) >= max_results:
-            break
-    return urls
+        out.append(clean)
+    return out
+
+
+def select_next_source(state: dict[str, Any], market: str = "all") -> dict[str, Any] | None:
+    """Round-robin picker: returns least-recently-run active source matching market."""
+    sources = [
+        s for s in (state.get("sources") or [])
+        if s.get("status") == "active"
+        and (market == "all" or str(s.get("country") or "").lower() == market.lower())
+    ]
+    if not sources:
+        return None
+    sources.sort(key=lambda s: str(s.get("last_run_at") or ""))
+    return sources[0]
+
+
+def update_source_cursor(
+    source: dict[str, Any],
+    *,
+    total_links: int,
+    slice_len: int,
+    net_new_inserted: int,
+    max_consecutive_zero: int = 2,
+    now_iso: str,
+) -> None:
+    """Advance cursor_offset and flip source to exhausted when finished or tapped out."""
+    prev_offset = int(source.get("cursor_offset") or 0)
+    next_offset = prev_offset + slice_len
+    source["cursor_offset"] = next_offset
+    source["total_links_last_seen"] = total_links
+    source["total_inserted"] = int(source.get("total_inserted") or 0) + net_new_inserted
+    source["last_run_at"] = now_iso
+
+    if net_new_inserted > 0:
+        source["consecutive_zero_new"] = 0
+    else:
+        source["consecutive_zero_new"] = int(source.get("consecutive_zero_new") or 0) + 1
+
+    if (total_links > 0 and next_offset >= total_links) or source["consecutive_zero_new"] >= max_consecutive_zero:
+        source["status"] = "exhausted"
 
 
 def probe_candidate_site(url: str, country: str, category: str) -> dict[str, Any] | None:
-    """Verify live HTTP 200 website and extract a real contact email + firm title."""
-    dom = _extract_domain(url)
+    """Deterministically visit live website (/, /contact, /about, /team) and extract real email."""
+    dom = extract_domain(url)
     base = f"https://{dom}"
     try:
         home_html = get_text(url, timeout=12)
@@ -273,7 +206,7 @@ def probe_candidate_site(url: str, country: str, category: str) -> dict[str, Any
 
     email = extract_best_email(home_html, dom)
     if not email:
-        for suffix in ("/contact", "/contact-us", "/about"):
+        for suffix in ("/contact", "/contact-us", "/about", "/team"):
             try:
                 sub_html = get_text(base + suffix, timeout=10)
                 email = extract_best_email(sub_html, dom)
@@ -300,21 +233,22 @@ def probe_candidate_site(url: str, country: str, category: str) -> dict[str, Any
         "country": country,
         "category": category,
         "services_focus": category,
-        "personalization_note": f"Discovered live {country} {category.lower()} practice ({dom}).",
+        "personalization_note": f"Accredited {country} {category.lower()} firm ({dom}).",
         "source_url": url,
     }
 
 
-def _api_request(method: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+def _api_request(method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
     if not INTERNAL_SECRET:
         raise RuntimeError("INTERNAL_DIGEST_SECRET is not set.")
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
     req = urllib.request.Request(
         f"{API_BASE}{path}",
-        data=json.dumps(payload).encode("utf-8"),
+        data=data,
         headers={
             "Authorization": f"Bearer {INTERNAL_SECRET}",
             "Content-Type": "application/json",
-            "User-Agent": "OpenITTenders-LeadFinder/1.0",
+            "User-Agent": "OpenITTenders-LeadFinder/2.0",
         },
         method=method,
     )
@@ -324,20 +258,26 @@ def _api_request(method: str, path: str, payload: dict[str, Any]) -> dict[str, A
 
 def run_lead_pipeline(
     *,
+    state_path: Path = DEFAULT_STATE_PATH,
     market: str = "all",
-    max_new: int = 20,
+    batch_links: int | None = None,
     hold_days: int = 14,
     prune_only: bool = False,
     dry_run: bool = False,
 ) -> dict[str, Any]:
+    now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     summary: dict[str, Any] = {
         "ok": True,
         "market": market,
         "prune_only": prune_only,
         "dry_run": dry_run,
         "pruned_count": 0,
+        "source_id": None,
+        "slice_crawled": 0,
+        "skipped_known_domains": 0,
         "discovered": 0,
         "synced_inserted": 0,
+        "source_status_after": None,
     }
 
     if not dry_run:
@@ -347,47 +287,82 @@ def run_lead_pipeline(
     if prune_only:
         return summary
 
-    queries = [q for q in DISCOVERY_QUERIES if market == "all" or q[0].lower() == market.lower()]
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    source = select_next_source(state, market=market)
+    if not source:
+        summary["message"] = "All configured directories are exhausted. Add new directory URLs to lead_source_state.json."
+        return summary
+
+    summary["source_id"] = source["id"]
+    known_domains: set[str] = set()
+    known_emails: set[str] = set()
+    if not dry_run:
+        known = _api_request("GET", "/api/internal/leads/domains")
+        known_domains = set(known.get("domains") or [])
+        known_emails = set(known.get("emails") or [])
+
+    dir_html = get_text(source["directory_url"], timeout=20)
+    all_links = extract_directory_links(dir_html, source["directory_url"])
+    offset = int(source.get("cursor_offset") or 0)
+    slice_size = batch_links or int(state.get("batch_links_per_run") or 25)
+    link_slice = all_links[offset : offset + slice_size]
+
     leads: list[dict[str, Any]] = []
-    seen_emails: set[str] = set()
-    diag: list[str] = []
+    skipped_known = 0
+    for cand_url in link_slice:
+        dom = extract_domain(cand_url)
+        if dom in known_domains:
+            skipped_known += 1
+            continue
+        lead = probe_candidate_site(cand_url, source["country"], source["category"])
+        if lead and lead["email"] not in known_emails:
+            known_emails.add(lead["email"])
+            known_domains.add(dom)
+            leads.append(lead)
+        time.sleep(0.5)
 
-    for country, category, query in queries:
-        if len(leads) >= max_new:
-            break
-        candidates = search_gemini_grounded_urls(query, max_results=10, diag=diag) or search_duckduckgo_urls(query, max_results=6)
-        for cand_url in candidates:
-            if len(leads) >= max_new:
-                break
-            lead = probe_candidate_site(cand_url, country, category)
-            if lead and lead["email"] not in seen_emails:
-                seen_emails.add(lead["email"])
-                leads.append(lead)
-            time.sleep(0.5)
-
-    summary["discovered"] = len(leads)
-    summary["diagnostics"] = diag[:12]
+    inserted = 0
     if leads and not dry_run:
         sync_res = _api_request("POST", "/api/internal/leads/sync", {"leads": leads})
-        summary["synced_inserted"] = int(sync_res.get("inserted") or 0)
-    elif dry_run:
-        summary["sample_leads"] = leads[:5]
+        inserted = int(sync_res.get("inserted") or 0)
 
+    update_source_cursor(
+        source,
+        total_links=len(all_links),
+        slice_len=len(link_slice),
+        net_new_inserted=inserted if not dry_run else len(leads),
+        max_consecutive_zero=int(state.get("max_consecutive_zero_new") or 2),
+        now_iso=now_iso,
+    )
+    if not dry_run:
+        state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+
+    summary["total_links_on_source"] = len(all_links)
+    summary["slice_crawled"] = len(link_slice)
+    summary["skipped_known_domains"] = skipped_known
+    summary["discovered"] = len(leads)
+    summary["synced_inserted"] = inserted
+    summary["cursor_offset_after"] = source["cursor_offset"]
+    summary["source_status_after"] = source["status"]
+    if dry_run:
+        summary["sample_leads"] = leads[:5]
     return summary
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Partner lead discovery & 14-day stale-lead auto-pruner.")
-    parser.add_argument("--market", default="all", help="all, UK, Australia, Canada, or Ireland")
-    parser.add_argument("--max-new", type=int, default=20)
+    parser = argparse.ArgumentParser(description="Deterministic round-robin partner directory scraper & pruner.")
+    parser.add_argument("--state-file", default=str(DEFAULT_STATE_PATH))
+    parser.add_argument("--market", default="all", help="all, UK, Ireland, Australia, or Canada")
+    parser.add_argument("--batch-links", type=int, default=25)
     parser.add_argument("--hold-days", type=int, default=14)
     parser.add_argument("--prune-only", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
     res = run_lead_pipeline(
+        state_path=Path(args.state_file),
         market=args.market,
-        max_new=args.max_new,
+        batch_links=args.batch_links,
         hold_days=args.hold_days,
         prune_only=args.prune_only,
         dry_run=args.dry_run,
