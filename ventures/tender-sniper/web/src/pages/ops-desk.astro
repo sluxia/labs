@@ -142,7 +142,7 @@ import { withBase } from '../lib/tenders.js';
       border: 1px solid var(--border);
       border-radius: 8px;
       background: var(--surface);
-      overflow-x: auto;
+      overflow: visible;
     }
     .ops-table {
       width: 100%;
@@ -234,10 +234,66 @@ import { withBase } from '../lib/tenders.js';
       padding: 9px 14px;
       border-radius: 6px;
       border: 1px solid var(--border);
-      background: var(--bg);
+      background-color: var(--bg);
       color: var(--ink);
       font: inherit;
       font-size: var(--text-sm);
+    }
+    .ops-tip-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ops-tip-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hover);
+      background: var(--surface-muted);
+      color: var(--ink-muted);
+      font: inherit;
+      font-size: 0.7rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .ops-tip-btn:hover,
+    .ops-tip-btn[aria-expanded='true'] {
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+    .ops-tip-pop {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      z-index: 60;
+      width: 260px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hover);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: var(--text-xs);
+      font-weight: 400;
+      line-height: 1.5;
+      white-space: normal;
+      text-transform: none;
+      letter-spacing: normal;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+      display: none;
+    }
+    .ops-tip-pop.right {
+      left: auto;
+      right: 0;
+    }
+    .ops-tip-pop.open {
+      display: block;
     }
     .ops-cta-teal {
       background: var(--accent);
@@ -389,7 +445,11 @@ import { withBase } from '../lib/tenders.js';
         <button type="button" class="ops-tab" role="tab" data-tab="audit" aria-selected="false">Audit Log</button>
       </div>
       <div class="ops-head-actions">
-        <button type="button" id="ops2faToggleBtn" class="icon-btn">2FA: Off</button>
+        <span class="ops-tip-wrap">
+          <button type="button" id="ops2faToggleBtn" class="icon-btn">2FA: Off</button>
+          <button type="button" class="ops-tip-btn" data-tip="tip-2fa" aria-expanded="false" aria-label="About 2FA">?</button>
+          <span id="tip-2fa" class="ops-tip-pop right" role="tooltip">Protects Operations Desk sessions with a 6-digit authenticator app code (Google Authenticator, 1Password, Authy).</span>
+        </span>
         <button type="button" id="opsRefreshBtn" class="icon-btn">Refresh</button>
       </div>
     </div>
@@ -555,7 +615,11 @@ import { withBase } from '../lib/tenders.js';
           </select>
           <input id="leadSearch" class="ops-input" type="search" placeholder="Search name, firm, email..." />
         </div>
-        <button type="button" id="pruneStaleLeadsBtn" class="icon-btn">Prune Stale (2 Emails, 14d+)</button>
+        <span class="ops-tip-wrap">
+          <button type="button" id="pruneStaleLeadsBtn" class="icon-btn">Prune Stale (2 Emails, 14d+)</button>
+          <button type="button" class="ops-tip-btn" data-tip="tip-prune" aria-expanded="false" aria-label="About Prune Stale">?</button>
+          <span id="tip-prune" class="ops-tip-pop right" role="tooltip">Deletes leads that received 2 outreach emails with no reply after 14 days so the board stays clean.</span>
+        </span>
       </div>
 
       <div class="ops-table-wrap">
@@ -565,8 +629,20 @@ import { withBase } from '../lib/tenders.js';
               <th>Contact &amp; Firm</th>
               <th>Country &amp; Specialty</th>
               <th>Email</th>
-              <th>Outreach Status</th>
-              <th>Actions</th>
+              <th>
+                <span class="ops-tip-wrap">
+                  <span>Outreach Status</span>
+                  <button type="button" class="ops-tip-btn" data-tip="tip-outreach" aria-expanded="false" aria-label="About Outreach Status">?</button>
+                  <span id="tip-outreach" class="ops-tip-pop" role="tooltip">Updated automatically by outreach (New -> Email 1 -> Email 2). Use this dropdown as a manual override if someone replies off-thread so Email 2 and pruning stop.</span>
+                </span>
+              </th>
+              <th>
+                <span class="ops-tip-wrap">
+                  <span>Actions</span>
+                  <button type="button" class="ops-tip-btn" data-tip="tip-convert" aria-expanded="false" aria-label="About Convert">?</button>
+                  <span id="tip-convert" class="ops-tip-pop right" role="tooltip">Convert opens the Add Partner form pre-filled with this lead, activates their ?ref= link and 30% Stripe commission tracking, and marks them Converted.</span>
+                </span>
+              </th>
             </tr>
           </thead>
           <tbody id="leadsTableBody"></tbody>
@@ -595,7 +671,11 @@ import { withBase } from '../lib/tenders.js';
 
       <div class="ops-section-head">
         <h2>Ready for Founder Approval</h2>
-        <button type="button" id="exportWiseCsvBtn" class="cta-btn">Export Wise Batch CSV</button>
+        <span class="ops-tip-wrap">
+          <button type="button" id="exportWiseCsvBtn" class="cta-btn">Export Wise Batch CSV</button>
+          <button type="button" class="ops-tip-btn" data-tip="tip-wise" aria-expanded="false" aria-label="About Wise Batch CSV">?</button>
+          <span id="tip-wise" class="ops-tip-pop right" role="tooltip">Downloads a Wise-ready CSV of all partners past the 30-day refund hold with $50 or more eligible. Balances under $50 roll over automatically.</span>
+        </span>
       </div>
 
       <div class="ops-table-wrap">
@@ -877,6 +957,29 @@ import { withBase } from '../lib/tenders.js';
 
       document.querySelectorAll('[data-close-modal]').forEach((btn) => {
         btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+      });
+
+      const closeAllTips = () => {
+        document.querySelectorAll('.ops-tip-pop.open').forEach((el) => el.classList.remove('open'));
+        document.querySelectorAll('.ops-tip-btn[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+      };
+      document.querySelectorAll('.ops-tip-btn[data-tip]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const tip = document.getElementById(btn.getAttribute('data-tip'));
+          const wasOpen = tip?.classList.contains('open');
+          closeAllTips();
+          if (tip && !wasOpen) {
+            tip.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
+          }
+        });
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.ops-tip-wrap')) closeAllTips();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAllTips();
       });
 
       const api = async (path, opts = {}) => {
