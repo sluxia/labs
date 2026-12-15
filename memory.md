@@ -74,6 +74,11 @@ Persistent project memory for all agents working in `sluxia/labs`. Append new da
 - **Founder rule:** Never use LLMs to search or invent partner leads, never allow bounceable emails into D1 `partner_leads`, enforce a strict 2-email outreach cap with automatic 14-day stale-lead deletion, and rotate gently across official directories without hammering a single site.
 - **Rule going forward:** `sniper/partner_lead_finder.py` runs strictly via git-backed round-robin cursor state (`output/partner-leads/lead_source_state.json`), pre-skipping domains already in D1 (`GET /api/internal/leads/domains`) and passing every candidate through three gates before D1 insert: (1) deterministic ICP/mega-corp/university/asset filtering, (2) Cloudflare DoH DNS `MX` mail-server verification, and (3) a `<= 20`-lead batch AI ICP & irregularity audit using the comma-separated `GEMINI_*` / `GROQ_*` CSV slot rotator (`400`/`401`/`403`/`404`/`429` circuit breaker, zero hardcoded model names).
 
+### 2026-12-15 — Use Connected Chrome (`tools.browse`) for Logged-In Project Accounts & Isolate Outreach on `connect.openittenders.com`
+- **Founder correction:** Always use the connected Chrome `tools.browse` browser (`keepVisible: true`) — where Resend, Cloudflare, Stripe, GSC, and project dashboards are signed in — rather than opening the blank embedded `tools.browser` pane when operating external web accounts.
+- **Outreach subdomain isolation:** Partner outreach sends and receives strictly via **`robert.m@connect.openittenders.com`** (`connect.openittenders.com` on Resend `eu-west-1`, DKIM + SPF + Inbound `MX` + `_dmarc` verified), never via `maria@mail.openittenders.com` (`mail.openittenders.com`), so outreach sender reputation stays completely isolated from subscriber transactional/digest delivery.
+
+
 
 
 
