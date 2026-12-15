@@ -513,11 +513,11 @@ def _split_csv(raw: str | None) -> list[str]:
 
 
 def _is_slot_exhaustion_error(exc: Exception) -> bool:
-    """Returns True for quota (429), missing model (404), or bad key (401/403) errors that should cool off the slot."""
-    if isinstance(exc, urllib.error.HTTPError) and exc.code in (401, 403, 404, 429):
+    """Returns True for quota (429), missing model (404), or bad key/request (400/401/403) errors that should cool off the slot."""
+    if isinstance(exc, urllib.error.HTTPError) and exc.code in (400, 401, 403, 404, 429):
         return True
     msg = str(exc)
-    return bool(re.search(r"\b(?:429|404|401|403|RESOURCE_EXHAUSTED|Too Many Requests)\b", msg, re.IGNORECASE))
+    return bool(re.search(r"\b(?:429|404|401|403|400|RESOURCE_EXHAUSTED|Too Many Requests)\b", msg, re.IGNORECASE))
 
 
 def build_provider_slots(cfg: dict[str, str] | os._Environ[str]) -> list[tuple[str, str, str]]:

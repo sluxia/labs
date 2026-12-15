@@ -2650,7 +2650,43 @@ export default {
         });
       }
 
-      // 19b. Internal Partner Leads Bulk Sync & Auto-Pruner (Protected by INTERNAL_DIGEST_SECRET)
+      // 19b. Internal Partner Leads Bulk Sync, Known Domains & Auto-Pruner (Protected by INTERNAL_DIGEST_SECRET)
+      if (request.method === 'GET' && path === '/api/internal/leads/domains') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const [leadRows, partnerRows] = await Promise.all([
+          env.DB.prepare('SELECT email, website FROM partner_leads').all(),
+          env.DB.prepare('SELECT email, domain FROM partners').all(),
+        ]);
+        const domains = new Set();
+        const emails = new Set();
+        const addDomainFromUrl = (u) => {
+          try {
+            const host = new URL(String(u || '').trim()).hostname.toLowerCase().replace(/^www\./, '');
+            if (host) domains.add(host);
+          } catch {}
+        };
+        for (const r of leadRows.results || []) {
+          const em = String(r.email || '').trim().toLowerCase();
+          if (em) {
+            emails.add(em);
+            const d = extractBusinessDomain(em);
+            if (d) domains.add(d);
+          }
+          addDomainFromUrl(r.website);
+        }
+        for (const p of partnerRows.results || []) {
+          const em = String(p.email || '').trim().toLowerCase();
+          if (em) emails.add(em);
+          const d = String(p.domain || '').trim().toLowerCase() || extractBusinessDomain(em);
+          if (d) domains.add(d);
+        }
+        return jsonResponse(request, 200, {
+          ok: true,
+          domains: Array.from(domains),
+          emails: Array.from(emails),
+        });
+      }
+
       if (request.method === 'POST' && path === '/api/internal/leads/sync') {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
         const body = await readJsonBody(request);
@@ -3276,7 +3312,7 @@ export default {
 
       // 7. Twice-weekly Partner Lead Finder (Tue & Fri at 09:15 UTC, 0 extra cron slots)
       if ((dt.getUTCDay() === 2 || dt.getUTCDay() === 5) && hour === 9 && minute === 15) {
-        await dispatch('partner-lead-finder.yml', { market: 'all', max_new: '25', prune_only: 'false' });
+        await dispatch('partner-lead-finder.yml', { market: 'all', batch_links: '25', prune_only: 'false' });
       }
     };
 
