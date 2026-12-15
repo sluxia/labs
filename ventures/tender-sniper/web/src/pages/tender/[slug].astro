@@ -196,7 +196,7 @@ const jsonLd = [
 
         <div
           id="sidebarChecksCard"
-          class="tender-meta-card"
+          class="tender-meta-card sidebar-checks-card"
           data-auth-only
           style="display: none;"
           aria-label="Readiness and criteria snapshot"
@@ -229,13 +229,18 @@ const jsonLd = [
         background: var(--surface);
         padding: 18px 20px;
       }
+      .tender-meta-card.sidebar-checks-card {
+        border: 1.5px solid #b45309;
+        background: #b45309;
+        color: #ffffff;
+      }
       .sidebar-checks-heading {
         margin: 0 0 12px;
         font-size: var(--text-xs);
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.06em;
-        color: var(--ink-muted);
+        color: rgba(255, 255, 255, 0.88);
       }
       .sidebar-checks-list {
         list-style: none;
@@ -383,10 +388,22 @@ const jsonLd = [
             if (sidebarChecksEl) {
               const sLi = document.createElement('li');
               const isLast = checksList.indexOf(c) === checksList.length - 1;
+              const dividerRule = '1px solid rgba(255, 255, 255, 0.24)';
               sLi.style.cssText = isLast
-                ? 'padding:10px 0 0;border-top:1px solid var(--border);'
-                : 'padding:10px 0;border-top:1px solid var(--border);';
-              sLi.innerHTML = `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;"><strong style="font-size:var(--text-sm);color:var(--ink);line-height:1.35;">${escCheck(c.label)}</strong><span style="font-weight:700;font-size:var(--text-xs);text-transform:uppercase;letter-spacing:0.04em;color:${badgeColor};flex-shrink:0;">${badgeText}</span></div><div style="margin-top:3px;font-size:var(--text-xs);color:var(--ink-muted);line-height:1.4;">${escCheck(c.detail)}</div>`;
+                ? `padding:10px 0 0;border-top:${dividerRule};`
+                : `padding:10px 0;border-top:${dividerRule};`;
+
+              let statusIconSvg =
+                '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true" style="flex-shrink:0;display:block;"><circle cx="10" cy="10" r="8.2" fill="rgba(255,255,255,0.16)" stroke="#ffffff" stroke-width="1.8"/><path d="M10 6.2v4.4M10 13.8h.01" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/></svg>';
+              if (c.status === 'pass') {
+                statusIconSvg =
+                  '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true" style="flex-shrink:0;display:block;"><circle cx="10" cy="10" r="9" fill="#ffffff"/><path d="m6.3 10.3 2.4 2.4 5-5.2" stroke="#15803d" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+              } else if (c.status === 'blocker') {
+                statusIconSvg =
+                  '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true" style="flex-shrink:0;display:block;"><circle cx="10" cy="10" r="9" fill="#ffffff"/><path d="m7.2 7.2 5.6 5.6M12.8 7.2l-5.6 5.6" stroke="#b91c1c" stroke-width="2.2" stroke-linecap="round"/></svg>';
+              }
+
+              sLi.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><strong style="font-size:var(--text-sm);color:#ffffff;line-height:1.35;">${escCheck(c.label)}</strong><span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:var(--text-xs);text-transform:uppercase;letter-spacing:0.04em;color:#ffffff;flex-shrink:0;">${statusIconSvg}<span>${badgeText}</span></span></div><div style="margin-top:3px;font-size:var(--text-xs);color:rgba(255,255,255,0.9);line-height:1.4;">${escCheck(c.detail)}</div>`;
               sidebarChecksEl.appendChild(sLi);
             }
           });
@@ -695,7 +712,7 @@ const jsonLd = [
         }
 
         const rev = localStorage.getItem('oit_profile_rev') || '0';
-        const cacheKey = `oit_brief_v1:${slug}`;
+        const cacheKey = `oit_brief_v2:${slug}`;
         try {
           const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
           if (cached && cached.rev === rev && Date.now() - cached.ts < 1000 * 60 * 15 && cached.brief) {
