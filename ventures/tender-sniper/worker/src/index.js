@@ -1117,6 +1117,74 @@ export default {
         return jsonResponse(request, 200, { ok: true, service: 'open-it-tenders-api' });
       }
 
+      // 1b. Public-Safe Active Tender Snapshot for Build-Time Static Sync (Zero subscriber/analysis data)
+      if (request.method === 'GET' && path === '/api/public/active-snapshot') {
+        const { results } = await env.DB.prepare(
+          'SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at FROM live_tenders ORDER BY score DESC, updated_at DESC'
+        ).all();
+
+        const tenders = [];
+        const countsByRegion = {};
+        const countsByCategory = {};
+        let latestUpdated = '';
+
+        for (const r of results || []) {
+          let p = {};
+          try {
+            p = JSON.parse(r.payload_json || '{}');
+          } catch {
+            p = {};
+          }
+          const region = String(p.region || r.region || 'OTHER').toUpperCase();
+          const regKey = region.toLowerCase();
+          countsByRegion[regKey] = (countsByRegion[regKey] || 0) + 1;
+
+          const cats = Array.isArray(p.taxonomy?.categories) ? p.taxonomy.categories : [];
+          for (const c of cats) {
+            countsByCategory[c] = (countsByCategory[c] || 0) + 1;
+          }
+
+          const upd = String(r.updated_at || '');
+          if (upd > latestUpdated) latestUpdated = upd;
+
+          tenders.push({
+            uid: p.uid || r.uid,
+            slug: p.slug || r.slug,
+            title: p.title || r.title,
+            summary: p.summary || '',
+            region,
+            country_code: p.country_code || r.country_code || '',
+            country_name: p.country_name || '',
+            language: p.language || 'en',
+            buyer: p.buyer || { name: r.buyer_name || 'Public Buyer' },
+            budget: p.budget || (r.budget_eur != null ? { amount: r.budget_eur, currency: 'EUR', amount_eur: r.budget_eur } : null),
+            published_at: p.published_at || null,
+            deadline_at: p.deadline_at || r.deadline_at || null,
+            portal_url: p.portal_url || '',
+            taxonomy: { categories: cats },
+            fit_score: Number(p.fit_score ?? r.score ?? 50),
+          });
+        }
+
+        const generatedAt = latestUpdated || new Date().toISOString();
+        return jsonResponse(
+          request,
+          200,
+          {
+            ok: true,
+            manifest: {
+              schema_version: '1.0',
+              generated_at: generatedAt,
+              total_active: tenders.length,
+              counts_by_region: countsByRegion,
+              counts_by_category: countsByCategory,
+            },
+            tenders,
+          },
+          { 'Cache-Control': 'public, max-age=300' }
+        );
+      }
+
       // 2. Trial / Subscription Onboarding (saves preferences + business profile + credentials -> returns Stripe 3-day trial URL if configured)
       if (request.method === 'POST' && path === '/api/trial-signup') {
         const body = await readJsonBody(request);
