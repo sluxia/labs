@@ -28,9 +28,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Generate Monday Weekly Digest JSON + Markdown & post to #social-ready
+      - name: Generate Monday Weekly Digest JSON + Markdown, publish to Dev.to & post to #social-ready
         env:
           INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CH_SOCIAL: ${{ secrets.SLACK_CH_SOCIAL }}
         run: |
