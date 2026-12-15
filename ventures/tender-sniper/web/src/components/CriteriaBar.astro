@@ -1,30 +1,6 @@
 ---
 ---
 <div class="criteria-wrap" aria-label="My criteria matcher">
-  <div class="criteria-toolbar">
-    <button
-      id="criteriaToggle"
-      class="criteria-toggle"
-      type="button"
-      aria-expanded="false"
-      aria-controls="criteriaPanel"
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <line x1="4" x2="20" y1="6" y2="6"></line>
-        <circle cx="9" cy="6" r="2" fill="currentColor"></circle>
-        <line x1="4" x2="20" y1="12" y2="12"></line>
-        <circle cx="15" cy="12" r="2" fill="currentColor"></circle>
-        <line x1="4" x2="20" y1="18" y2="18"></line>
-        <circle cx="11" cy="18" r="2" fill="currentColor"></circle>
-      </svg>
-      <span id="criteriaToggleLabel">Set my criteria</span>
-      <svg class="criteria-toggle-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m6 9 6 6 6-6"></path>
-      </svg>
-    </button>
-    <span class="criteria-hint">Match open tenders to your deal size, lead time, and keywords — no sign-in needed.</span>
-  </div>
-
   <div id="criteriaPanel" class="criteria-panel" hidden>
     <div class="criteria-grid">
       <div class="criteria-field">
@@ -172,7 +148,7 @@
     function syncToggleLabel() {
       const count = activeCriteriaCount(state);
       if (toggleLabel) {
-        toggleLabel.textContent = count > 0 ? `My criteria (${count})` : 'Set my criteria';
+        toggleLabel.textContent = count > 0 ? `Criteria (${count})` : 'Criteria';
       }
       if (toggleBtn) {
         toggleBtn.classList.toggle('is-active', count > 0);

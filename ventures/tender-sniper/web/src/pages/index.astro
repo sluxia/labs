@@ -22,6 +22,19 @@ const marketOptions = PHASE_1_MARKETS.map((m) => ({
   ...m,
   count: filterTendersByMarket(ledgerTenders, m).length,
 }));
+const totalDisclosedEur = ledgerTenders.reduce((sum, t) => {
+  const eur = Number(t?.budget?.amount_eur || t?.budget?.eur_approx || 0);
+  return sum + (Number.isFinite(eur) && eur > 0 ? eur : 0);
+}, 0);
+const disclosedPotLabel =
+  totalDisclosedEur >= 1_000_000_000
+    ? `€${(totalDisclosedEur / 1_000_000_000).toFixed(1)}B+`
+    : totalDisclosedEur >= 1_000_000
+      ? `€${Math.round(totalDisclosedEur / 1_000_000)}M+`
+      : 'Disclosed';
+const closingSoonCount = ledgerTenders.filter(
+  (t) => typeof t?.days_remaining === 'number' && t.days_remaining >= 0 && t.days_remaining <= 14
+).length;
 const siteOrigin = (Astro.site ? Astro.site.origin : 'https://openittenders.com').replace(/\/$/, '');
 const homeJsonLd = [
   {
@@ -67,10 +80,125 @@ const homeJsonLd = [
   jsonLd={homeJsonLd}
 >
   <section style="margin-bottom: 12px;">
-    <h1>Public-sector IT tenders, structured for agency bids</h1>
-    <p class="hero-subtitle">
-      Open software, cloud, data, and AI contracts across the UK, Ireland, Australia, Canada, and English-language EU with plain-English scope, deliverables, evaluation splits, and direct submission links.
-    </p>
+    <div class="hero-split">
+      <div class="hero-copy">
+        <h1 style="margin-top: 0;">Public-sector IT tenders, structured for agency bids</h1>
+        <p class="hero-subtitle" style="font-size: 1.08rem; line-height: 1.6; margin-bottom: 24px;">
+          Open software, cloud, data, and AI contracts across the UK, Ireland, Australia, Canada, and English-language EU with plain-English scope, deliverables, evaluation splits, and direct submission links.
+        </p>
+        <div class="hero-actions">
+          <a data-anon-only class="btn-primary" href={withBase('/#access')}>Start 3-day free trial</a>
+          <a data-auth-only class="btn-primary" href={withBase('/workspace/')}>Open my workspace</a>
+          <a class="icon-btn" href={withBase('/tools/readiness-check/')}>Free readiness check &rarr;</a>
+        </div>
+      </div>
+
+      <aside class="pulse-card" aria-label="Live market snapshot">
+        <div class="pulse-grid">
+          <div class="pulse-cell">
+            <div class="pulse-num">{ledgerTenders.length}</div>
+            <div class="pulse-label">Open IT tenders</div>
+          </div>
+          <div class="pulse-cell">
+            <div class="pulse-num">{disclosedPotLabel}</div>
+            <div class="pulse-label">Disclosed budgets</div>
+          </div>
+          <div class="pulse-cell">
+            <div class="pulse-num">{closingSoonCount}</div>
+            <div class="pulse-label">Closing in 14 days</div>
+          </div>
+          <div class="pulse-cell">
+            <div class="pulse-num">{PHASE_1_MARKETS.length}</div>
+            <div class="pulse-label">English markets<span class="pulse-sub">UK · IE · AU · CA · EU</span></div>
+          </div>
+        </div>
+        <div class="pulse-footer">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>Refreshed daily · Updated {manifest.generated_at.slice(0, 10)}</span>
+        </div>
+      </aside>
+    </div>
+
+    <style>
+      .hero-split {
+        display: grid;
+        grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.92fr);
+        gap: 32px 44px;
+        align-items: center;
+        padding: 28px 0 44px;
+        margin-bottom: 40px;
+      }
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+      }
+      .pulse-card {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .pulse-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .pulse-cell {
+        padding: 18px 20px;
+      }
+      .pulse-cell:nth-child(even) {
+        border-left: 1px solid var(--border);
+      }
+      .pulse-cell:nth-child(n + 3) {
+        border-top: 1px solid var(--border);
+      }
+      .pulse-num {
+        font-family: var(--font-serif);
+        font-size: 1.85rem;
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+      }
+      .pulse-label {
+        margin-top: 5px;
+        font-size: var(--text-xs);
+        color: var(--ink-muted);
+        line-height: 1.4;
+      }
+      .pulse-sub {
+        display: block;
+        margin-top: 2px;
+        font-size: 0.72rem;
+        letter-spacing: 0.03em;
+        color: var(--ink-muted);
+        opacity: 0.85;
+      }
+      .pulse-footer {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 20px;
+        border-top: 1px solid var(--border);
+        font-size: var(--text-xs);
+        color: var(--ink-muted);
+      }
+      .pulse-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--status-go, #15803d);
+        flex-shrink: 0;
+      }
+      @media (max-width: 900px) {
+        .hero-split {
+          grid-template-columns: 1fr;
+          gap: 22px;
+          margin-bottom: 24px;
+        }
+      }
+    </style>
 
     <div class="filter-bar" role="search" aria-label="Filter open tenders">
       <div class="search-field">
@@ -102,6 +230,27 @@ const homeJsonLd = [
             <option value={cat}>{formatCategoryLabel(cat)} ({count})</option>
           ))}
         </select>
+
+        <button
+          id="criteriaToggle"
+          class="criteria-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="criteriaPanel"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" x2="20" y1="6" y2="6"></line>
+            <circle cx="9" cy="6" r="2" fill="currentColor"></circle>
+            <line x1="4" x2="20" y1="12" y2="12"></line>
+            <circle cx="15" cy="12" r="2" fill="currentColor"></circle>
+            <line x1="4" x2="20" y1="18" y2="18"></line>
+            <circle cx="11" cy="18" r="2" fill="currentColor"></circle>
+          </svg>
+          <span id="criteriaToggleLabel">Criteria</span>
+          <svg class="criteria-toggle-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"></path>
+          </svg>
+        </button>
       </div>
     </div>
 
@@ -164,7 +313,7 @@ const homeJsonLd = [
       </div>
     </section>
 
-    <section id="access" class="sheet" style="padding-top: 32px; border-top: 1px solid var(--border);">
+    <section id="access" class="sheet" style="margin-top: 68px; margin-bottom: 68px; padding-top: 48px; padding-bottom: 20px; border-top: 1px solid var(--border);">
       <h2>Start your 3-day free trial</h2>
       <p style="color: var(--ink-muted); margin-bottom: 10px;">
         Set your target markets, capabilities, and minimum contract value below. Open IT Tenders filters live public-sector IT notices against your criteria and opens full qualification briefs, official submission links, and your private workspace so you decide which contracts to pursue.
