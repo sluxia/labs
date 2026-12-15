@@ -15,6 +15,10 @@
   X-Robots-Tag: noindex, nofollow, noarchive
   Cache-Control: private, no-cache
 
+/ops-desk/*
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet
+  Cache-Control: private, no-store
+
 /_assets/*
   Cache-Control: public, max-age=31536000, immutable
 

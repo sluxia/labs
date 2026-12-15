@@ -79,9 +79,20 @@
   - **Why manual batch via Wise / PayPal instead of Stripe Connect:** Standard Stripe cannot pay external affiliates without Stripe Connect KYC onboarding and per-account fees. Founder-approved monthly batches via **Wise** (best FX for UK/IE/AU/CA + CSV batch upload) or **PayPal** keep overhead at `$0` and strictly enforce the Founder `PAYMENT` gate.
   - **Minimum Payout Threshold:** **`$50`** (`5000` cents). Eligible balances under `$50` automatically roll over to the next month.
   - **Monthly Runbook (3 steps):**
-    1. Call `GET /api/internal/partners/payout-preview` (with `Authorization: Bearer $INTERNAL_DIGEST_SECRET`) to generate the clean approval sheet (`payable_partners`, `rollover_partners`, invoice counts, Wise/PayPal payout details, exact cents owed).
-    2. Founder reviews and executes the approved Wise/PayPal batch payout.
-    3. Call `POST /api/internal/partners/mark-paid` with `{ "partner_code": "...", "payout_batch_id": "2027-01", "payout_reference": "<Wise/PayPal ref>" }` to mark eligible rows `paid` and lock the audit trail.
+    1. Open your private Founder Operations Desk (`/ops-desk/`) -> **Monthly Payouts** tab (or call `GET /api/internal/partners/payout-preview`) to review `payable_partners` (`>= $50`) and `rollover_partners` (`< $50`).
+    2. Click **Export Wise Batch CSV** (or send PayPal transfers) and execute the approved batch.
+    3. Click **Mark as Paid** per partner and paste the Wise/PayPal transaction reference to lock `status = 'paid'` in D1.
+
+---
+
+## 6b. Founder Operations Desk (`/ops-desk/`) & Optional TOTP 2FA
+
+- **Purpose:** Private visual admin dashboard with 4 horizontal tabs (**Overview**, **Partners**, **Monthly Payouts**, **Audit Log**) for managing subscribers, partner registry/applications, Wise/PayPal payouts, and commission audits.
+- **Security (4 Layers):**
+  1. **Empty static shell:** Zero user, partner, or revenue data is baked into HTML/JS; everything loads dynamically from `/api/admin/*`.
+  2. **Encrypted `ADMIN_EMAILS` Worker secret:** Every `/api/admin/*` route requires a valid `HttpOnly` `oit_session` cookie **and** `user.email ∈ ADMIN_EMAILS`. Non-admins get `HTTP 403` and see a generic `"Page not found"` screen.
+  3. **In-App TOTP 2FA Toggle (`008_admin_2fa.sql`):** Toggle **2FA: On / Off** directly inside `/ops-desk/` using any RFC 6238 authenticator app (Google Authenticator, 1Password, Authy). When enabled, new sessions must enter a 6-digit code (`/api/admin/2fa/verify`) before any `/api/admin/*` data endpoint responds.
+  4. **Zero Indexing / Zero Discovery:** Excluded from `robots.txt`, `sitemap*.xml`, `llms.txt`, header, and footer; locked down with `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet`, `Cache-Control: private, no-store`, and `<meta name="robots" content="noindex, nofollow" />`.
 
 ---
 

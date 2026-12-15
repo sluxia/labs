@@ -7,8 +7,11 @@ import {
   escapeHtml,
   evaluateTenderReadiness,
   extractBusinessDomain,
+  generateTotpCode,
+  generateTotpSecret,
   hashPassword,
   hmacSha256Hex,
+  isAdminEmail,
   isSafeWebhookUrl,
   isSelfReferral,
   isValidSocialStatus,
@@ -17,6 +20,7 @@ import {
   renderDigestHtml,
   summarizeMonthlyPayouts,
   verifyPassword,
+  verifyTotpCode,
 } from '../src/index.js';
 
 test('PBKDF2 password hashing and verification', async () => {
@@ -176,5 +180,22 @@ test('partner attribution anti-self-referral, commission math, and monthly payou
   assert.equal(summary.rollover_partners[0].partner_code, 'solo');
   assert.equal(summary.rollover_partners[0].commission_cents, 2370);
   assert.equal(summary.total_payable_cents, 7110);
+});
+
+test('RFC 6238 TOTP 2FA code generation, verification, clock skew window, and admin allowlist', async () => {
+  const secret = generateTotpSecret(20);
+  assert.match(secret, /^[A-Z2-7]{32}$/);
+  const now = 1765800000000;
+  const code = await generateTotpCode(secret, now);
+  assert.match(code, /^\d{6}$/);
+  assert.equal(await verifyTotpCode(secret, code, now), true);
+  assert.equal(await verifyTotpCode(secret, code, now + 29000), true);
+  assert.equal(await verifyTotpCode(secret, '000000', now), false);
+
+  const env = { ADMIN_EMAILS: 'Founder@OpenITTenders.com, ops@openittenders.com' };
+  assert.equal(isAdminEmail('founder@openittenders.com', env), true);
+  assert.equal(isAdminEmail('ops@openittenders.com', env), true);
+  assert.equal(isAdminEmail('random@agency.co.uk', env), false);
+  assert.equal(isAdminEmail('founder@openittenders.com', {}), false);
 });
 
