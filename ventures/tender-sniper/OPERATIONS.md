@@ -81,9 +81,9 @@ GitHub Actions native `schedule:` triggers drop runs during `:00` and `:30` runn
 
 ---
 
-## 5. Cloudflare D1 Database Schema Map (18 Tables)
+## 5. Cloudflare D1 Database Schema Map (21 Tables)
 
-All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `ventures/tender-sniper/worker/migrations/002_*.sql` through `010_*.sql`:
+All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `ventures/tender-sniper/worker/migrations/002_*.sql` through `011_*.sql`:
 
 | Domain | Table | Source Migration | Identifier & Purpose |
 |---|---|---|---|
@@ -105,6 +105,9 @@ All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `v
 | **Partners & Leads** | `partner_commissions` | `007_partners_and_commissions.sql` | `id` (`stripe_invoice_id` unique). Ledger of 10% recurring commissions (`pending_hold` with 30-day `eligible_at`, `paid` with `payout_batch_id` & `payout_reference`, or `voided` on refund/dispute). |
 | **Partners & Leads** | `partner_leads` | `009` + `010` | `id` (`email` unique). MX-verified SME gatekeeper outreach pipeline (`contact_name`, `role`, `business_name`, `website`, `country`, `category`, `personalization_note`, `source_url`, `status`, `emails_sent`, `last_emailed_at`, `replied_at`, `first_subject`, `last_resend_id`). |
 | **Partners & Leads** | `outreach_suppressions` | `010_outreach_hygiene.sql` | `email` (`domain` indexed). Zero-Resend-quota D1 blocklist of bounced, complained, or unsubscribed addresses/domains so deleted rows are never re-scraped or re-emailed. |
+| **Anti-Scraping & Security** | `mcp_brief_access` | `011_mcp_anti_scraping.sql` | `(user_id, slug, day_utc)`. Tracks unique deep-brief opens per Pro subscriber (`<= 15/day`, `<= 60/month`; repeat reads of an already-opened `slug` that day cost `0`). |
+| **Anti-Scraping & Security** | `mcp_rate_buckets` | `011_mcp_anti_scraping.sql` | `(user_id, minute_bucket)`. Enforces `10` req/min burst ceiling on `POST /api/mcp` (auto-pruned daily at `05:30 UTC`). |
+| **Anti-Scraping & Security** | `security_alerts` | `011_mcp_anti_scraping.sql` | `id`. Logs automatic velocity token revocations (`15` unique briefs in `< 5 min`) and preference-walking throttles (`> 5` preference edits/day with active token) for `/ops-desk/` -> **Audit Log**. |
 
 ---
 
@@ -161,7 +164,16 @@ Never commit secret values to git or print secret names in public web pages.
   - `checkout.session.completed`: Links `stripe_customer_id` and `stripe_subscription_id`, sets `plan_status = 'trialing'` (or `'pro'`), logs `payment_events`, and sends Maria's welcome email with initial matched tenders.
   - `invoice.paid`: When `amount_paid > 0`, upgrades `plan_status = 'pro'`, logs `payment_events`, and records a 10% `pending_hold` commission in `partner_commissions` (`eligible_at = paid_at + 30 days`) if `users.referred_by` maps to an active partner.
   - `charge.refunded` and `charge.dispute.created`: Automatically updates any `pending_hold` commission matching that `stripe_charge_id` or `stripe_invoice_id` to `voided`.
-  - `customer.subscription.deleted`: Sets `plan_status = 'cancelled'`.
+  - `customer.subscription.deleted`: Sets `plan_status = 'cancelled'` and revokes active `api_keys`.
+
+### Pro-Only Workspace Connector (`POST /api/mcp`) and 7 Anti-Scraping Defenses
+- **1. Cash-Paid `pro` Gate Only:** `trial`, `trialing`, and `cancelled` accounts receive `HTTP 403`. Stripe refunds, disputes, and cancellations auto-revoke active `api_keys`.
+- **2. Zero Pagination & Preference-Walk Throttle:** Exposes 3 bounded JSON-RPC 2.0 tools (`list_matched_tenders` max `15` summaries, `get_tender_brief`, `get_saved_shortlist` max `25` summaries) with zero `offset`/`page` arguments. `PATCH /api/preferences` is capped at `5` updates per UTC day while a workspace token is active.
+- **3. Hard Unique-Brief Ceiling (`15/day`, `60/month`):** Re-reading a `slug` already opened that UTC day is free; new distinct `slug`s cap at `15` per UTC day and `60` per UTC month (`mcp_brief_access`).
+- **4. Velocity Auto-Revoke Tripwire:** Burst rate-limited to `10` requests/minute (`mcp_rate_buckets`); pulling all `15` daily unique briefs within `< 5 minutes` automatically revokes `api_keys.revoked_at` and writes a `mcp_velocity_auto_revoke` alert to `security_alerts` (surfaced in `/ops-desk/` -> **Audit Log**).
+- **5. Sanitized Projection:** `sanitizeMcpTenderSummary` and `sanitizeMcpFullBrief` strip raw `uid`, `content_hash`, `score`, `payload_json`, and `analysis._meta`.
+- **6. Per-Subscriber Canary Watermark:** Every brief embeds `brief_ref: "OIT-XXXXXXXXXX"` computed via `HMAC-SHA256(INTERNAL_DIGEST_SECRET, "brief-canary:<user_id>:<slug>")` so any leaked brief identifies the exact subscriber account.
+- **7. Zero Static Bundle Disclosure:** Connection config and endpoint URL are returned dynamically from `/api/me` and `/api/api-keys/rotate` only to authenticated `pro` users (zero `"MCP"` or `/api/mcp` strings in static `dist/`).
 
 ---
 
