@@ -18,7 +18,7 @@ import sys
 import time
 import urllib.request
 
-from sniper.deep_enricher import analyze_tender
+from sniper.deep_enricher import AllProvidersExhaustedError, analyze_tender
 
 API_BASE = os.environ.get("OIT_API_BASE", "https://openittenders.com").rstrip("/")
 INTERNAL_SECRET = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
@@ -59,15 +59,23 @@ def main(argv: list[str] | None = None) -> int:
     enriched_payloads = []
     vetoed_count = 0
     failures = []
+    exhausted_slots: set[tuple[str, str, str]] = set()
+    stopped_early = False
+    stopped_early_reason = ""
 
     for idx, t in enumerate(tenders):
         try:
-            analysis = analyze_tender(t)
+            analysis = analyze_tender(t, exhausted_slots=exhausted_slots)
             t["analysis"] = analysis
             t["analyzed_at"] = analysis["_meta"]["analyzed_at"]
             if not analysis.get("is_true_it_deliverable", True):
                 vetoed_count += 1
             enriched_payloads.append(t)
+        except AllProvidersExhaustedError as exc:
+            stopped_early = True
+            stopped_early_reason = str(exc)
+            failures.append(f"{t.get('slug')}: {exc}")
+            break
         except Exception as exc:
             failures.append(f"{t.get('slug')}: {exc}")
         if args.pace > 0 and idx + 1 < len(tenders):
@@ -80,9 +88,12 @@ def main(argv: list[str] | None = None) -> int:
     summary = {
         "ok": True,
         "remaining_before": remaining_before,
-        "attempted": len(tenders),
+        "attempted": idx + 1 if tenders else 0,
         "enriched_sent": len(enriched_payloads),
         "vetoed_non_it": vetoed_count,
+        "exhausted_slots_count": len(exhausted_slots),
+        "stopped_early": stopped_early,
+        "stopped_early_reason": stopped_early_reason,
         "sync_result": sync_res,
         "estimated_remaining_after": max(0, remaining_before - len(enriched_payloads)),
         "failures": failures,
