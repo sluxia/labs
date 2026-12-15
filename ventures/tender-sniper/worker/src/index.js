@@ -3254,6 +3254,30 @@ export default {
       if (dt.getUTCDay() === 1 && hour === 7 && minute === 45) {
         await dispatch('social-weekly-newsletter.yml', { count: '10' });
       }
+
+      // 6. Daily 05:30 UTC native D1 stale-lead auto-pruner (2 emails sent, 14d+ no reply, 0 GH runner minutes)
+      if (hour === 5 && minute === 30) {
+        try {
+          const cutoffIso = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+          const res = await env.DB.prepare(
+            `DELETE FROM partner_leads
+             WHERE status = 'email_2_sent'
+               AND emails_sent >= 2
+               AND last_emailed_at IS NOT NULL
+               AND last_emailed_at <= ?`
+          )
+            .bind(cutoffIso)
+            .run();
+          console.log(`[cron] pruned ${res?.meta?.changes ?? 0} stale partner leads (cutoff=${cutoffIso})`);
+        } catch (pruneErr) {
+          console.error('[cron] stale partner lead prune warning:', pruneErr);
+        }
+      }
+
+      // 7. Twice-weekly Partner Lead Finder (Tue & Fri at 09:15 UTC, 0 extra cron slots)
+      if ((dt.getUTCDay() === 2 || dt.getUTCDay() === 5) && hour === 9 && minute === 15) {
+        await dispatch('partner-lead-finder.yml', { market: 'all', max_new: '25', prune_only: 'false' });
+      }
     };
 
     if (ctx && typeof ctx.waitUntil === 'function') {
