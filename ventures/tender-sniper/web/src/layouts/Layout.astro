@@ -247,9 +247,10 @@ const intlCategoryCombos = [
       .wordmark {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 9px;
         font-family: var(--font-serif);
-        font-size: 1.05rem;
+        font-size: 1.15rem;
+        line-height: 1;
         font-weight: 600;
         letter-spacing: 0.055em;
         text-transform: uppercase;
@@ -257,10 +258,11 @@ const intlCategoryCombos = [
         white-space: nowrap;
       }
       .wordmark-mark {
-        width: 24px;
-        height: 18px;
+        height: 0.72em;
+        width: auto;
         flex-shrink: 0;
         display: block;
+        transform: translateY(-0.04em);
       }
       .wordmark:hover { color: var(--ink); text-decoration: none; }
 
