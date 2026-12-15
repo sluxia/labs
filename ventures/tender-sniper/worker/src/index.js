@@ -1167,22 +1167,17 @@ export default {
         }
 
         const generatedAt = latestUpdated || new Date().toISOString();
-        return jsonResponse(
-          request,
-          200,
-          {
-            ok: true,
-            manifest: {
-              schema_version: '1.0',
-              generated_at: generatedAt,
-              total_active: tenders.length,
-              counts_by_region: countsByRegion,
-              counts_by_category: countsByCategory,
-            },
-            tenders,
+        return jsonResponse(request, 200, {
+          ok: true,
+          manifest: {
+            schema_version: '1.0',
+            generated_at: generatedAt,
+            total_active: tenders.length,
+            counts_by_region: countsByRegion,
+            counts_by_category: countsByCategory,
           },
-          { 'Cache-Control': 'public, max-age=300' }
-        );
+          tenders,
+        });
       }
 
       // 2. Trial / Subscription Onboarding (saves preferences + business profile + credentials -> returns Stripe 3-day trial URL if configured)
