@@ -22,6 +22,9 @@ export function getStaticPaths() {
 
 const { tender, relatedTenders } = Astro.props;
 const budgetText = formatBudget(tender.budget);
+const budgetMatch = budgetText.match(/^([^(]+?)\s*(\(.+\))$/);
+const budgetPrimary = budgetMatch ? budgetMatch[1].trim() : budgetText;
+const budgetSecondary = budgetMatch ? budgetMatch[2].trim() : '';
 const isGo = tender.verdict === 'STRONG_GO';
 const primaryCat = (tender.taxonomy?.categories || [])[0] || '';
 const marketLabelMap = {
@@ -97,51 +100,29 @@ const jsonLd = [
       Buyer: <strong style="color: var(--ink);">{tender.buyer.name}</strong> · {tender.country_name} ({tender.country_code})<span id="authHeaderFit" data-auth-only style="display: none;"></span>
     </p>
 
-    <dl
-      style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 18px; padding: 18px 0; margin: 0 0 24px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);"
-    >
-      <div>
-        <dt style="font-size: var(--text-sm); color: var(--ink-muted);">Estimated budget</dt>
-        <dd style="margin: 4px 0 0; font-weight: 700;">{budgetText}</dd>
-      </div>
-      <div>
-        <dt style="font-size: var(--text-sm); color: var(--ink-muted);">Submission deadline</dt>
-        <dd style="margin: 4px 0 0; font-weight: 700;">
-          {tender.deadline_at || 'See official portal'}
-          {tender.days_remaining != null ? ` (${tender.days_remaining} days left)` : ''}
-        </dd>
-      </div>
-      <div>
-        <dt style="font-size: var(--text-sm); color: var(--ink-muted);">Published date</dt>
-        <dd style="margin: 4px 0 0; font-weight: 700;">{tender.published_at}</dd>
-      </div>
-      <div>
-        <dt style="font-size: var(--text-sm); color: var(--ink-muted);">Category</dt>
-        <dd style="margin: 4px 0 0; font-weight: 700;">{(tender.taxonomy.categories || []).map(formatCategoryLabel).join(', ')}</dd>
-      </div>
-    </dl>
+    <div class="tender-body-grid">
+      <div class="tender-main">
+        <h2 style="margin-top: 0;">Public overview</h2>
+        <p style="color: var(--ink-muted); margin-bottom: 28px;">{tender.summary}</p>
 
-    <h2>Public overview</h2>
-    <p style="color: var(--ink-muted); margin-bottom: 24px;">{tender.summary}</p>
+        <div data-anon-only>
+          <h2>Full qualification brief and compliance checklist</h2>
+          <p style="color: var(--ink-muted); margin-bottom: 24px;">
+            Eligibility requirements, deliverables, evaluation weightings, clearances, buyer reference codes, and structured qualification briefs matched to your agency's criteria are included in your trial and Pro workspace.
+          </p>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
+            <a class="btn-primary" href={withBase('/#access')}>Start 3-day free matched feed</a>
+            <a class="inline-link" href={tender.portal_url} target="_blank" rel="noopener noreferrer">
+              <span>Official public notice</span>
+              <svg class="arrow-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path>
+              </svg>
+            </a>
+          </div>
+        </div>
 
-    <div data-anon-only>
-      <h2>Full qualification brief and compliance checklist</h2>
-      <p style="color: var(--ink-muted); margin-bottom: 20px;">
-        Eligibility requirements, deliverables, evaluation weightings, clearances, buyer reference codes, and structured qualification briefs matched to your agency's criteria are included in your trial and Pro workspace.
-      </p>
-      <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
-        <a class="btn-primary" href={withBase('/#access')}>Start 3-day free matched feed</a>
-        <a class="inline-link" href={tender.portal_url} target="_blank" rel="noopener noreferrer">
-          <span>Official public notice</span>
-          <svg class="arrow-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7 7h10v10"></path>
-            <path d="M7 17 17 7"></path>
-          </svg>
-        </a>
-      </div>
-    </div>
-
-    <div data-auth-only id="subscriberBriefRoot" data-slug={tender.slug} style="padding-top: 22px; border-top: 1px solid var(--border);">
+        <div data-auth-only id="subscriberBriefRoot" data-slug={tender.slug} style="padding-top: 22px; border-top: 1px solid var(--border);">
       <div id="briefLoading" style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 18px;">
         Loading your tailored qualification brief...
       </div>
@@ -183,6 +164,108 @@ const jsonLd = [
         <a class="icon-btn" href={withBase('/workspace/?tab=preferences')}>Adjust match preferences</a>
       </div>
     </div>
+      </div>
+
+      <aside class="tender-meta-card" aria-label="Contract key facts">
+        <dl class="tender-meta-list">
+          <div class="tender-meta-row">
+            <dt>Estimated budget</dt>
+            <dd class={hasDisclosedBudget ? 'tender-budget-hero' : ''}>
+              <span>{budgetPrimary}</span>
+              {budgetSecondary && <span class="tender-budget-sub">{budgetSecondary}</span>}
+            </dd>
+          </div>
+          <div class="tender-meta-row">
+            <dt>Category</dt>
+            <dd>{(tender.taxonomy.categories || []).map(formatCategoryLabel).join(', ')}</dd>
+          </div>
+          <div class="tender-meta-row">
+            <dt>Published date</dt>
+            <dd>{tender.published_at}</dd>
+          </div>
+          <div class="tender-meta-row">
+            <dt>Submission deadline</dt>
+            <dd>
+              {tender.deadline_at || 'See official portal'}
+              {tender.days_remaining != null ? ` (${tender.days_remaining} days left)` : ''}
+            </dd>
+          </div>
+        </dl>
+      </aside>
+    </div>
+
+    <style>
+      .tender-body-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 32px 44px;
+        align-items: start;
+        padding-top: 24px;
+        border-top: 1px solid var(--border);
+      }
+      .tender-meta-card {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        padding: 18px 20px;
+        position: sticky;
+        top: 88px;
+      }
+      .tender-meta-list {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .tender-meta-row {
+        padding: 12px 0;
+        border-top: 1px solid var(--border);
+      }
+      .tender-meta-row:first-child {
+        padding-top: 0;
+        border-top: none;
+      }
+      .tender-meta-row:last-child {
+        padding-bottom: 0;
+      }
+      .tender-meta-row dt {
+        font-size: var(--text-xs);
+        color: var(--ink-muted);
+        margin-bottom: 4px;
+      }
+      .tender-meta-row dd {
+        margin: 0;
+        font-weight: 700;
+        font-size: var(--text-sm);
+        color: var(--ink);
+        line-height: 1.45;
+      }
+      .tender-meta-row dd.tender-budget-hero {
+        font-family: var(--font-serif);
+        font-size: 1.75rem;
+        line-height: 1.15;
+        letter-spacing: -0.015em;
+        margin-top: 2px;
+      }
+      .tender-budget-sub {
+        display: block;
+        margin-top: 4px;
+        font-family: var(--font-sans);
+        font-size: var(--text-xs);
+        font-weight: 500;
+        color: var(--ink-muted);
+        letter-spacing: 0;
+      }
+      @media (max-width: 860px) {
+        .tender-body-grid {
+          grid-template-columns: 1fr;
+          gap: 24px;
+        }
+        .tender-meta-card {
+          position: static;
+          order: -1;
+        }
+      }
+    </style>
 
     <script is:inline>
       (function () {
@@ -541,7 +624,7 @@ const jsonLd = [
   </article>
 
   {relatedTenders.length > 0 && (
-    <section data-anon-only aria-label="Related open tenders" style="margin-top: 44px;">
+    <section data-anon-only aria-label="Related open tenders" style="margin-top: 64px; padding-top: 36px; border-top: 1px solid var(--border);">
       <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px;">
         <h2 style="margin: 0;">More open tenders like this</h2>
         <a style="font-size: var(--text-sm);" href={withBase(`/region/${tender.region.toLowerCase()}/`)}>
@@ -560,7 +643,7 @@ const jsonLd = [
     data-current-slug={tender.slug}
     data-current-cats={(tender.taxonomy.categories || []).join(',')}
     aria-label="More matched tenders for your agency"
-    style="margin-top: 44px; display: none;"
+    style="margin-top: 64px; padding-top: 36px; border-top: 1px solid var(--border); display: none;"
   >
     <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px;">
       <h2 style="margin: 0;">More matched tenders for your agency</h2>
