@@ -3,11 +3,33 @@ import path from 'node:path';
 
 const SNAPSHOT_URL = process.env.OIT_SNAPSHOT_URL || 'https://openittenders.com/api/public/active-snapshot';
 const DATA_ROOT = path.resolve(process.cwd(), '../output/data/v1');
+const FRESH_WINDOW_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 async function main() {
   if (process.env.SKIP_LIVE_SYNC === '1') {
     console.log('[prebuild] SKIP_LIVE_SYNC=1 — using local snapshot files.');
     return;
+  }
+
+  const manifestPath = path.join(DATA_ROOT, 'manifest.json');
+  const activePath = path.join(DATA_ROOT, 'active.json');
+
+  if (process.env.FORCE_LIVE_SYNC !== '1') {
+    try {
+      const localManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+      const localActive = JSON.parse(fs.readFileSync(activePath, 'utf-8'));
+      const ageMs = Date.now() - Date.parse(localManifest?.generated_at || '');
+      const hasDaysRemaining =
+        Array.isArray(localActive) &&
+        localActive.length >= 20 &&
+        localActive.some((t) => typeof t?.days_remaining === 'number');
+      if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs < FRESH_WINDOW_MS && hasDaysRemaining) {
+        console.log(
+          `[prebuild] Local snapshot is already fresh (${Math.round(ageMs / 60000)}m old, ${localActive.length} tenders with days_remaining); skipping remote fetch.`
+        );
+        return;
+      }
+    } catch {}
   }
 
   try {
@@ -34,9 +56,8 @@ async function main() {
     }
 
     fs.mkdirSync(DATA_ROOT, { recursive: true });
-    fs.writeFileSync(path.join(DATA_ROOT, 'active.json'), JSON.stringify(data.tenders, null, 2) + '\n', 'utf-8');
+    fs.writeFileSync(activePath, JSON.stringify(data.tenders, null, 2) + '\n', 'utf-8');
 
-    const manifestPath = path.join(DATA_ROOT, 'manifest.json');
     let existingManifest = {};
     try {
       existingManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
