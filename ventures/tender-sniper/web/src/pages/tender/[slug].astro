@@ -166,31 +166,44 @@ const jsonLd = [
     </div>
       </div>
 
-      <aside class="tender-meta-card" aria-label="Contract key facts">
-        <dl class="tender-meta-list">
-          <div class="tender-meta-row">
-            <dt>Estimated budget</dt>
-            <dd class={hasDisclosedBudget ? 'tender-budget-hero' : ''}>
-              <span>{budgetPrimary}</span>
-              {budgetSecondary && <span class="tender-budget-sub">{budgetSecondary}</span>}
-            </dd>
-          </div>
-          <div class="tender-meta-row">
-            <dt>Category</dt>
-            <dd>{(tender.taxonomy.categories || []).map(formatCategoryLabel).join(', ')}</dd>
-          </div>
-          <div class="tender-meta-row">
-            <dt>Published date</dt>
-            <dd>{tender.published_at}</dd>
-          </div>
-          <div class="tender-meta-row">
-            <dt>Submission deadline</dt>
-            <dd>
-              {tender.deadline_at || 'See official portal'}
-              {tender.days_remaining != null ? ` (${tender.days_remaining} days left)` : ''}
-            </dd>
-          </div>
-        </dl>
+      <aside class="tender-sidebar" aria-label="Contract summary and readiness">
+        <div class="tender-meta-card">
+          <dl class="tender-meta-list">
+            <div class="tender-meta-row">
+              <dt>Estimated budget</dt>
+              <dd class={hasDisclosedBudget ? 'tender-budget-hero' : ''}>
+                <span>{budgetPrimary}</span>
+                {budgetSecondary && <span class="tender-budget-sub">{budgetSecondary}</span>}
+              </dd>
+            </div>
+            <div class="tender-meta-row">
+              <dt>Category</dt>
+              <dd>{(tender.taxonomy.categories || []).map(formatCategoryLabel).join(', ')}</dd>
+            </div>
+            <div class="tender-meta-row">
+              <dt>Published date</dt>
+              <dd>{tender.published_at}</dd>
+            </div>
+            <div class="tender-meta-row">
+              <dt>Submission deadline</dt>
+              <dd>
+                {tender.deadline_at || 'See official portal'}
+                {tender.days_remaining != null ? ` (${tender.days_remaining} days left)` : ''}
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <div
+          id="sidebarChecksCard"
+          class="tender-meta-card"
+          data-auth-only
+          style="display: none;"
+          aria-label="Readiness and criteria snapshot"
+        >
+          <div class="sidebar-checks-heading">Readiness &amp; criteria checks</div>
+          <ul id="sidebarBriefChecks" class="sidebar-checks-list"></ul>
+        </div>
       </aside>
     </div>
 
@@ -203,13 +216,33 @@ const jsonLd = [
         padding-top: 24px;
         border-top: 1px solid var(--border);
       }
+      .tender-sidebar {
+        position: sticky;
+        top: 88px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
       .tender-meta-card {
         border: 1px solid var(--border);
         border-radius: 10px;
         background: var(--surface);
         padding: 18px 20px;
-        position: sticky;
-        top: 88px;
+      }
+      .sidebar-checks-heading {
+        margin: 0 0 12px;
+        font-size: var(--text-xs);
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--ink-muted);
+      }
+      .sidebar-checks-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
       }
       .tender-meta-list {
         margin: 0;
@@ -260,7 +293,7 @@ const jsonLd = [
           grid-template-columns: 1fr;
           gap: 24px;
         }
-        .tender-meta-card {
+        .tender-sidebar {
           position: static;
           order: -1;
         }
@@ -317,22 +350,49 @@ const jsonLd = [
           }
 
           const checksEl = document.getElementById('briefChecks');
-          if (checksEl) {
-            checksEl.innerHTML = '';
-            (r.checks || []).forEach((c) => {
+          const sidebarCardEl = document.getElementById('sidebarChecksCard');
+          const sidebarChecksEl = document.getElementById('sidebarBriefChecks');
+          const escCheck = (s) =>
+            String(s || '')
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;');
+
+          if (checksEl) checksEl.innerHTML = '';
+          if (sidebarChecksEl) sidebarChecksEl.innerHTML = '';
+
+          const checksList = Array.isArray(r.checks) ? r.checks : [];
+          checksList.forEach((c) => {
+            const badgeColor =
+              c.status === 'pass'
+                ? 'var(--status-go)'
+                : c.status === 'blocker'
+                ? 'var(--status-exclude)'
+                : 'var(--signal)';
+            const badgeText =
+              c.status === 'pass' ? 'Aligned' : c.status === 'blocker' ? 'Blocker' : 'Review';
+
+            if (checksEl) {
               const li = document.createElement('li');
               li.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--border);font-size:var(--text-sm);';
-              const badgeColor =
-                c.status === 'pass'
-                  ? 'var(--status-go)'
-                  : c.status === 'blocker'
-                  ? 'var(--status-exclude)'
-                  : 'var(--signal)';
-              const badgeText =
-                c.status === 'pass' ? 'Aligned' : c.status === 'blocker' ? 'Blocker' : 'Review';
-              li.innerHTML = `<span><strong style="color:var(--ink);">${c.label}</strong> <span style="color:var(--ink-muted);">· ${c.detail}</span></span><span style="font-weight:700;font-size:var(--text-xs);text-transform:uppercase;color:${badgeColor};">${badgeText}</span>`;
+              li.innerHTML = `<span><strong style="color:var(--ink);">${escCheck(c.label)}</strong> <span style="color:var(--ink-muted);">· ${escCheck(c.detail)}</span></span><span style="font-weight:700;font-size:var(--text-xs);text-transform:uppercase;color:${badgeColor};">${badgeText}</span>`;
               checksEl.appendChild(li);
-            });
+            }
+
+            if (sidebarChecksEl) {
+              const sLi = document.createElement('li');
+              const isLast = checksList.indexOf(c) === checksList.length - 1;
+              sLi.style.cssText = isLast
+                ? 'padding:10px 0 0;border-top:1px solid var(--border);'
+                : 'padding:10px 0;border-top:1px solid var(--border);';
+              sLi.innerHTML = `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;"><strong style="font-size:var(--text-sm);color:var(--ink);line-height:1.35;">${escCheck(c.label)}</strong><span style="font-weight:700;font-size:var(--text-xs);text-transform:uppercase;letter-spacing:0.04em;color:${badgeColor};flex-shrink:0;">${badgeText}</span></div><div style="margin-top:3px;font-size:var(--text-xs);color:var(--ink-muted);line-height:1.4;">${escCheck(c.detail)}</div>`;
+              sidebarChecksEl.appendChild(sLi);
+            }
+          });
+
+          if (sidebarCardEl) {
+            sidebarCardEl.style.display = checksList.length > 0 ? '' : 'none';
           }
 
           const listEl = document.getElementById('briefChecklist');

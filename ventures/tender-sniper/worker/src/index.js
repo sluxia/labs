@@ -380,6 +380,40 @@ export function classifyContractVehicle(tender) {
   return 'Direct Open Tender (RFP / RFT)';
 }
 
+const CATEGORY_HUMAN_LABELS = {
+  'software-dev': 'Software Development',
+  'cloud-infra': 'Cloud & Infrastructure',
+  cybersecurity: 'Cybersecurity',
+  'data-analytics': 'Data & Analytics',
+  'ai-ml': 'AI & Machine Learning',
+  'it-consulting': 'IT Consulting & Advisory',
+  'managed-it': 'Managed IT & Support',
+  'crm-erp': 'CRM & ERP',
+  'web-mobile-ux': 'Web, Mobile & UX',
+  'networking-telecom': 'Networking & Telecoms',
+  'hardware-infra': 'Hardware & End-User Devices',
+  'gis-iot': 'GIS, Spatial & IoT',
+};
+
+function formatHumanCategory(slug) {
+  const s = normalizeCategorySlug(slug);
+  return CATEGORY_HUMAN_LABELS[s] || s;
+}
+
+function computeUtcDaysRemaining(deadlineRaw, nowMs = Date.now()) {
+  if (!deadlineRaw) return null;
+  const m = String(deadlineRaw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    const now = new Date(nowMs);
+    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const dlUtcMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return Math.round((dlUtcMs - todayUtcMs) / 86400000);
+  }
+  const parsed = Date.parse(deadlineRaw);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.floor((parsed - nowMs) / 86400000);
+}
+
 export function evaluateTenderReadiness(tender, prefs, businessProfile, userCreds = []) {
   const checks = [];
   const blockers = [];
@@ -427,15 +461,17 @@ export function evaluateTenderReadiness(tender, prefs, businessProfile, userCred
   // 3. Lead time check
   const minLead = Number(prefs?.min_lead_days || 0);
   if (tender.deadline_at) {
-    const daysLeft = Math.floor((Date.parse(tender.deadline_at) - Date.now()) / (1000 * 60 * 60 * 24));
-    if (daysLeft < 7) {
-      checks.push({ label: 'Submission runway', status: 'warn', detail: `Urgent: only ${Math.max(0, daysLeft)} days remaining` });
-      cautions.push(`Urgent deadline (${Math.max(0, daysLeft)}d)`);
-    } else if (minLead > 0 && daysLeft < minLead) {
-      checks.push({ label: 'Submission runway', status: 'warn', detail: `${daysLeft}d left (below your ${minLead}d target)` });
-      cautions.push(`Below ${minLead}d lead time`);
-    } else {
-      checks.push({ label: 'Submission runway', status: 'pass', detail: `${daysLeft} days remaining` });
+    const daysLeft = computeUtcDaysRemaining(tender.deadline_at);
+    if (daysLeft != null) {
+      if (daysLeft < 7) {
+        checks.push({ label: 'Submission runway', status: 'warn', detail: `Urgent: only ${Math.max(0, daysLeft)} days remaining` });
+        cautions.push(`Urgent deadline (${Math.max(0, daysLeft)}d)`);
+      } else if (minLead > 0 && daysLeft < minLead) {
+        checks.push({ label: 'Submission runway', status: 'warn', detail: `${daysLeft}d left (below your ${minLead}d target)` });
+        cautions.push(`Below ${minLead}d lead time`);
+      } else {
+        checks.push({ label: 'Submission runway', status: 'pass', detail: `${daysLeft} days remaining` });
+      }
     }
   }
 
@@ -504,8 +540,8 @@ export function buildQualificationBrief(tender, prefs, businessProfile, userCred
 
   let daysLeft = null;
   if (tender.deadline_at) {
-    const ms = Date.parse(tender.deadline_at) - Date.now();
-    if (Number.isFinite(ms)) daysLeft = Math.max(0, Math.floor(ms / (1000 * 60 * 60 * 24)));
+    const d = computeUtcDaysRemaining(tender.deadline_at);
+    if (d != null) daysLeft = Math.max(0, d);
   }
 
   // Criteria alignment checks against user's Match Preferences
@@ -526,14 +562,15 @@ export function buildQualificationBrief(tender, prefs, businessProfile, userCred
 
   const targetCats = (prefs?.categories || []).map(normalizeCategorySlug);
   const tCats = (tender.taxonomy?.categories || []).map(normalizeCategorySlug);
+  const tCatLabels = tCats.map(formatHumanCategory);
   if (targetCats.length > 0) {
     const catMatch = tCats.some((c) => targetCats.includes(c));
     criteriaChecks.push({
       label: 'IT capability',
       status: catMatch ? 'pass' : 'warn',
       detail: catMatch
-        ? `Matches your focus categories (${tCats.join(', ')})`
-        : `Tagged as ${tCats.join(', ') || 'general IT'}`,
+        ? `Matches your focus categories (${tCatLabels.join(', ')})`
+        : `Tagged as ${tCatLabels.join(', ') || 'General IT'}`,
     });
   }
 

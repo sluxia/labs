@@ -16,7 +16,14 @@ import {
 
 const manifest = loadManifest();
 const tenders = loadActiveTenders();
-const ledgerTenders = tenders;
+const ledgerTenders = [...tenders].sort((a, b) => {
+  const pubCmp = String(b?.published_at || '').localeCompare(String(a?.published_at || ''));
+  if (pubCmp !== 0) return pubCmp;
+  const aDays = typeof a?.days_remaining === 'number' && !Number.isNaN(a.days_remaining) ? a.days_remaining : 999999;
+  const bDays = typeof b?.days_remaining === 'number' && !Number.isNaN(b.days_remaining) ? b.days_remaining : 999999;
+  if (aDays !== bDays) return aDays - bDays;
+  return Number(b?.budget?.amount_eur || 0) - Number(a?.budget?.amount_eur || 0);
+});
 const categories = Object.entries(manifest.counts_by_category || {});
 const marketOptions = PHASE_1_MARKETS.map((m) => ({
   ...m,
@@ -198,6 +205,14 @@ const homeJsonLd = [
           margin-bottom: 24px;
         }
       }
+      @media (min-width: 861px) {
+        .filter-bar .search-field {
+          flex: 1 1 220px;
+        }
+        .filter-bar .filter-select {
+          min-width: 162px;
+        }
+      }
     </style>
 
     <div class="filter-bar" role="search" aria-label="Filter open tenders">
@@ -229,6 +244,12 @@ const homeJsonLd = [
           {categories.map(([cat, count]) => (
             <option value={cat}>{formatCategoryLabel(cat)} ({count})</option>
           ))}
+        </select>
+
+        <select id="sortSelect" class="filter-select" aria-label="Sort tenders">
+          <option value="newest">Newest published</option>
+          <option value="closing">Closing soonest</option>
+          <option value="budget">Highest budget</option>
         </select>
 
         <button
@@ -333,6 +354,7 @@ const homeJsonLd = [
       const searchBox = document.getElementById('searchBox');
       const countrySelect = document.getElementById('countrySelect');
       const categorySelect = document.getElementById('categorySelect');
+      const sortSelect = document.getElementById('sortSelect');
       const ledgerList = document.getElementById('ledgerList');
       const rows = Array.from(document.querySelectorAll('#ledgerList .ledger-row'));
       const emptyState = document.getElementById('emptyState');
@@ -349,6 +371,39 @@ const homeJsonLd = [
       let currentPage = 1;
       let isFiltered = false;
 
+      function rowDays(row) {
+        const raw = row.getAttribute('data-days-remaining');
+        if (raw == null || raw === '') return 999999;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : 999999;
+      }
+
+      function rowBudget(row) {
+        const raw = row.getAttribute('data-budget-eur');
+        if (raw == null || raw === '') return -1;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : -1;
+      }
+
+      function compareRows(a, b, mode) {
+        if (mode === 'closing') {
+          const dDiff = rowDays(a) - rowDays(b);
+          if (dDiff !== 0) return dDiff;
+          return (b.getAttribute('data-published') || '').localeCompare(a.getAttribute('data-published') || '');
+        }
+        if (mode === 'budget') {
+          const bDiff = rowBudget(b) - rowBudget(a);
+          if (bDiff !== 0) return bDiff;
+          return (b.getAttribute('data-published') || '').localeCompare(a.getAttribute('data-published') || '');
+        }
+        // Default: 'newest' (Newest published first, tie-broken by Closing soonest)
+        const pubCmp = (b.getAttribute('data-published') || '').localeCompare(a.getAttribute('data-published') || '');
+        if (pubCmp !== 0) return pubCmp;
+        const dDiff = rowDays(a) - rowDays(b);
+        if (dDiff !== 0) return dDiff;
+        return rowBudget(b) - rowBudget(a);
+      }
+
       function scrollToLedgerTop() {
         if (!ledgerList) return;
         const prefersReduced =
@@ -364,11 +419,21 @@ const homeJsonLd = [
 
         const start = (currentPage - 1) * PAGE_SIZE;
         const end = Math.min(start + PAGE_SIZE, total);
-        const pageSet = new Set(matchingRows.slice(start, end));
+        const pageRows = matchingRows.slice(start, end);
+        const pageSet = new Set(pageRows);
 
         rows.forEach((row) => {
           row.style.display = pageSet.has(row) ? '' : 'none';
         });
+        if (ledgerList) {
+          pageRows.forEach((row) => {
+            if (emptyState && emptyState.parentNode === ledgerList) {
+              ledgerList.insertBefore(row, emptyState);
+            } else {
+              ledgerList.appendChild(row);
+            }
+          });
+        }
 
         const noun = total === 1 ? 'tender' : 'tenders';
         if (visibleCount) {
@@ -428,6 +493,9 @@ const homeJsonLd = [
           return matchLoc && matchCat && matchQ && criteriaResult.visible;
         });
 
+        const sortMode = sortSelect?.value || 'newest';
+        matchingRows.sort((a, b) => compareRows(a, b, sortMode));
+
         currentPage = 1;
         renderPage();
       }
@@ -452,11 +520,13 @@ const homeJsonLd = [
       searchBox?.addEventListener('input', applyFilters);
       countrySelect?.addEventListener('change', applyFilters);
       categorySelect?.addEventListener('change', applyFilters);
+      sortSelect?.addEventListener('change', applyFilters);
       window.addEventListener('ts-criteria-change', applyFilters);
       resetFilters?.addEventListener('click', function () {
         if (searchBox) searchBox.value = '';
         if (countrySelect) countrySelect.value = 'ALL';
         if (categorySelect) categorySelect.value = 'ALL';
+        if (sortSelect) sortSelect.value = 'newest';
         if (window.location.search) {
           window.history.replaceState({}, '', window.location.pathname);
         }

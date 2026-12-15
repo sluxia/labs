@@ -32,6 +32,7 @@ const searchBlob = `${tender.title} ${tender.buyer.name} ${tender.country_name} 
   data-categories={cats.join(',')}
   data-budget-eur={budgetEurAttr}
   data-days-remaining={daysRemainingAttr}
+  data-published={tender.published_at || ''}
   data-search={searchBlob}
 >
   <div>
