@@ -1,0 +1,1226 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { withBase } from '../lib/tenders.js';
+---
+<Layout
+  title="Operations Desk | Open IT Tenders"
+  description="Private operations desk."
+  noindex={true}
+>
+  <style>
+    .ops-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .ops-head h1 {
+      margin: 0 0 6px;
+    }
+    .ops-head p {
+      margin: 0;
+      color: var(--ink-muted);
+      font-size: var(--text-sm);
+    }
+    .ops-head-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .ops-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+    .ops-tab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 10px 2px 12px;
+      margin-bottom: -1px;
+      font: inherit;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+    .ops-tab:hover {
+      color: var(--ink);
+    }
+    .ops-tab[aria-selected='true'] {
+      color: var(--ink);
+      border-bottom-color: var(--accent);
+    }
+    .ops-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .ops-kpi-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .ops-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+    .ops-kpi-label {
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+    }
+    .ops-kpi-val {
+      font-family: var(--font-serif);
+      font-size: 1.85rem;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.15;
+      margin-bottom: 6px;
+    }
+    .ops-kpi-sub {
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+    }
+    .ops-two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .ops-section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .ops-section-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+    .ops-bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      overflow: hidden;
+      margin: 12px 0 18px;
+    }
+    .ops-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .ops-region-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 48px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      font-size: var(--text-sm);
+    }
+    .ops-table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .ops-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+    .ops-table th {
+      text-align: left;
+      padding: 12px 16px;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--ink-muted);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-muted);
+    }
+    .ops-table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      color: var(--ink);
+    }
+    .ops-table tr:last-child td {
+      border-bottom: none;
+    }
+    .ops-mobile-list {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ops-mobile-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: var(--text-sm);
+    }
+    .ops-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      border: 1px solid var(--border);
+    }
+    .ops-badge-ok { color: #22c55e; border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.1); }
+    .ops-badge-teal { color: var(--accent); border-color: rgba(38, 148, 188, 0.4); background: rgba(38, 148, 188, 0.1); }
+    .ops-badge-amber { color: var(--signal); border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.1); }
+    .ops-badge-red { color: #ef4444; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.1); }
+    .ops-badge-muted { color: var(--ink-muted); background: var(--surface-muted); }
+    .ops-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .ops-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .ops-pill {
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-muted);
+      font: inherit;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ops-pill[aria-pressed='true'] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .ops-input,
+    .ops-select {
+      padding: 9px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font: inherit;
+      font-size: var(--text-sm);
+    }
+    .ops-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 90;
+    }
+    .ops-modal-backdrop.open {
+      display: flex;
+    }
+    .ops-modal {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .ops-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .ops-modal-head h3 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.25rem;
+    }
+    .ops-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .ops-field label {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    .ops-msg {
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: var(--text-xs);
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .ops-divider {
+      margin: 32px 0;
+      border: none;
+      border-top: 1px solid var(--border);
+    }
+    @media (max-width: 900px) {
+      .ops-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ops-kpi-grid-3 { grid-template-columns: 1fr; }
+      .ops-two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 767px) {
+      .ops-kpi-grid { grid-template-columns: 1fr; }
+      .ops-table-wrap { display: none; }
+      .ops-mobile-list { display: flex; }
+      .ops-input, .ops-select { font-size: 16px; }
+    }
+  </style>
+
+  <!-- Loading state -->
+  <section id="opsLoading" style="padding: 48px 0; color: var(--ink-muted); font-size: var(--text-sm);">
+    Loading...
+  </section>
+
+  <!-- Generic Not Found state for unauthenticated or non-admin users (reveals nothing) -->
+  <section id="opsNotFound" style="display: none; padding: 56px 0;">
+    <h1 style="margin: 0 0 12px;">Page not found</h1>
+    <p style="margin: 0 0 20px; color: var(--ink-muted); font-size: var(--text-body);">
+      The page you requested does not exist or requires an authorized session.
+    </p>
+    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+      <a class="cta-btn" href={withBase('/')}>Return to open tenders</a>
+      <a class="icon-btn" href={withBase('/signin/?next=/ops-desk/')}>Sign in</a>
+    </div>
+  </section>
+
+  <!-- 2FA Challenge Gate (shown when TOTP 2FA is enabled on founder account) -->
+  <section id="ops2faGate" style="display: none; padding: 48px 0; max-width: 440px;">
+    <h1 style="margin: 0 0 10px;">Two-factor verification</h1>
+    <p style="margin: 0 0 20px; color: var(--ink-muted); font-size: var(--text-sm); line-height: 1.6;">
+      Enter the 6-digit code from your authenticator app to unlock the Operations Desk for this session.
+    </p>
+    <form id="ops2faVerifyForm" class="ops-card">
+      <div id="ops2faVerifyErr" class="ops-msg" style="display: none; color: #ef4444; border-color: rgba(239,68,68,0.4);"></div>
+      <div class="ops-field">
+        <label for="ops2faVerifyCode">Authenticator 6-digit code</label>
+        <input id="ops2faVerifyCode" class="ops-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required />
+      </div>
+      <button type="submit" class="cta-btn" style="width: 100%; justify-content: center;">Verify and continue</button>
+    </form>
+  </section>
+
+  <!-- Main Authenticated Operations Desk -->
+  <section id="opsApp" style="display: none;">
+    <div class="ops-head">
+      <div>
+        <h1>Operations Desk</h1>
+        <p>Private founder view for subscribers, partner attribution, and monthly Wise or PayPal payouts.</p>
+      </div>
+      <div class="ops-head-actions">
+        <span id="opsAdminEmail" style="font-size: var(--text-xs); color: var(--ink-muted);"></span>
+        <button type="button" id="ops2faToggleBtn" class="icon-btn" style="font-size: var(--text-xs); padding: 7px 12px;">2FA: Off</button>
+        <button type="button" id="opsRefreshBtn" class="icon-btn" style="font-size: var(--text-xs); padding: 7px 12px;">Refresh</button>
+      </div>
+    </div>
+
+    <div class="ops-tabs" role="tablist" aria-label="Operations Desk sections">
+      <button type="button" class="ops-tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button type="button" class="ops-tab" role="tab" data-tab="partners" aria-selected="false">Partners</button>
+      <button type="button" class="ops-tab" role="tab" data-tab="payouts" aria-selected="false">Monthly Payouts</button>
+      <button type="button" class="ops-tab" role="tab" data-tab="audit" aria-selected="false">Audit Log</button>
+    </div>
+
+    <!-- TAB 1: OVERVIEW -->
+    <div id="tab-overview" data-panel>
+      <div class="ops-kpi-grid">
+        <div class="ops-card">
+          <div class="ops-kpi-label">Active Subscribers</div>
+          <div class="ops-kpi-val" id="kpiSubs">-</div>
+          <div class="ops-kpi-sub" id="kpiSubsSub">-</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">Monthly Recurring Revenue</div>
+          <div class="ops-kpi-val" id="kpiMrr">-</div>
+          <div class="ops-kpi-sub">$79/mo Pro Plan</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">Active IT Tenders</div>
+          <div class="ops-kpi-val" id="kpiTenders">-</div>
+          <div class="ops-kpi-sub" id="kpiTendersSub">-</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">Partner Commissions</div>
+          <div class="ops-kpi-val" id="kpiComm">-</div>
+          <div class="ops-kpi-sub" id="kpiCommSub">-</div>
+        </div>
+      </div>
+
+      <div class="ops-two-col">
+        <div class="ops-card">
+          <div class="ops-section-head" style="margin-bottom: 4px;">
+            <h2>Enrichment Pipeline Health</h2>
+            <span id="overviewEnrichPct" style="font-size: var(--text-xs); font-weight: 600; color: var(--accent);">0% enriched</span>
+          </div>
+          <div class="ops-bar-track"><div class="ops-bar-fill" id="overviewEnrichBar" style="width: 0%;"></div></div>
+          <div id="overviewRegions"></div>
+        </div>
+
+        <div class="ops-card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 16px;">
+          <div>
+            <div class="ops-section-head" style="margin-bottom: 10px;">
+              <h2>Next Monthly Payout (1st of Month)</h2>
+            </div>
+            <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px;">
+              <span class="ops-kpi-val" id="overviewPayableAmt" style="margin: 0;">$0.00</span>
+              <span style="font-size: var(--text-sm); color: var(--ink-muted);">payable via Wise / PayPal</span>
+            </div>
+            <p id="overviewPayableSub" style="margin: 0; font-size: var(--text-xs); color: var(--ink-muted);">-</p>
+          </div>
+          <div style="border-top: 1px solid var(--border); padding-top: 16px; display: flex; justify-content: flex-end;">
+            <button type="button" id="overviewGoPayoutsBtn" class="cta-btn">Review Payouts</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: PARTNERS -->
+    <div id="tab-partners" data-panel style="display: none;">
+      <div class="ops-section-head">
+        <h2 id="partnersHeading">Approved Partners</h2>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <input id="partnerSearch" class="ops-input" type="search" placeholder="Search partners..." />
+          <button type="button" id="addPartnerBtn" class="cta-btn">+ Add Partner</button>
+        </div>
+      </div>
+
+      <div class="ops-table-wrap">
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th>Partner</th>
+              <th>Code &amp; Ref Link</th>
+              <th>Payout Rail</th>
+              <th>Signups</th>
+              <th>Pending Hold</th>
+              <th>Eligible Now</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="partnersTableBody"></tbody>
+        </table>
+      </div>
+      <div id="partnersMobileList" class="ops-mobile-list"></div>
+
+      <hr class="ops-divider" />
+
+      <div class="ops-section-head">
+        <h2 id="appsHeading">Inbound Partner Applications</h2>
+      </div>
+      <div id="partnerAppsList" style="display: flex; flex-direction: column; gap: 12px;"></div>
+    </div>
+
+    <!-- TAB 3: MONTHLY PAYOUTS -->
+    <div id="tab-payouts" data-panel style="display: none;">
+      <div class="ops-kpi-grid-3">
+        <div class="ops-card">
+          <div class="ops-kpi-label">Total Payable Now (Past 30d Hold)</div>
+          <div class="ops-kpi-val" id="payoutKpiTotal">$0.00</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">Ready to Pay (&ge; $50)</div>
+          <div class="ops-kpi-val" id="payoutKpiReady">0 Partners</div>
+        </div>
+        <div class="ops-card">
+          <div class="ops-kpi-label">Rolling Over (&lt; $50)</div>
+          <div class="ops-kpi-val" id="payoutKpiRollover">0 Partners</div>
+        </div>
+      </div>
+
+      <div class="ops-section-head">
+        <h2>Ready for Founder Approval</h2>
+        <button type="button" id="exportWiseCsvBtn" class="cta-btn">Export Wise Batch CSV</button>
+      </div>
+
+      <div class="ops-table-wrap">
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th>Partner</th>
+              <th>Paid Invoices</th>
+              <th>Gross Collected</th>
+              <th>30% Commission</th>
+              <th>Payout Method &amp; Destination</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="payoutsTableBody"></tbody>
+        </table>
+      </div>
+      <div id="payoutsMobileList" class="ops-mobile-list"></div>
+
+      <hr class="ops-divider" />
+
+      <div class="ops-section-head">
+        <h2>Rollover Balances (Under $50 Minimum)</h2>
+      </div>
+      <div id="rolloverList" style="display: flex; flex-direction: column; gap: 10px;"></div>
+    </div>
+
+    <!-- TAB 4: AUDIT LOG -->
+    <div id="tab-audit" data-panel style="display: none;">
+      <div class="ops-filter-row">
+        <div class="ops-pills" id="auditStatusPills">
+          <button type="button" class="ops-pill" data-status="all" aria-pressed="true">All</button>
+          <button type="button" class="ops-pill" data-status="pending_hold" aria-pressed="false">Pending Hold</button>
+          <button type="button" class="ops-pill" data-status="eligible" aria-pressed="false">Eligible</button>
+          <button type="button" class="ops-pill" data-status="paid" aria-pressed="false">Paid</button>
+          <button type="button" class="ops-pill" data-status="voided" aria-pressed="false">Voided</button>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <input id="auditSearch" class="ops-input" type="search" placeholder="Filter partner or invoice..." />
+        </div>
+      </div>
+
+      <div class="ops-section-head">
+        <h2>Commission Events Ledger</h2>
+      </div>
+      <div class="ops-table-wrap">
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Partner</th>
+              <th>Stripe Invoice</th>
+              <th>Gross</th>
+              <th>30% Share</th>
+              <th>Hold Until</th>
+              <th>Status</th>
+              <th>Reference</th>
+            </tr>
+          </thead>
+          <tbody id="auditCommBody"></tbody>
+        </table>
+      </div>
+      <div id="auditCommMobile" class="ops-mobile-list"></div>
+
+      <hr class="ops-divider" />
+
+      <div class="ops-section-head">
+        <h2>Recent Subscriber Attribution</h2>
+      </div>
+      <div class="ops-table-wrap">
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th>Signup Date</th>
+              <th>Agency Email</th>
+              <th>Company</th>
+              <th>Plan Status</th>
+              <th>Attribution</th>
+            </tr>
+          </thead>
+          <tbody id="auditSubsBody"></tbody>
+        </table>
+      </div>
+      <div id="auditSubsMobile" class="ops-mobile-list"></div>
+    </div>
+  </section>
+
+  <!-- MODAL: Add / Edit Partner -->
+  <div id="partnerModal" class="ops-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="partnerModalTitle">
+    <div class="ops-modal">
+      <div class="ops-modal-head">
+        <h3 id="partnerModalTitle">Add Partner</h3>
+        <button type="button" class="icon-btn" data-close-modal="partnerModal">Close</button>
+      </div>
+      <form id="partnerForm">
+        <div id="partnerFormErr" class="ops-msg" style="display: none; color: #ef4444; border-color: rgba(239,68,68,0.4);"></div>
+        <div class="ops-field">
+          <label for="pfCode">Referral Code (lowercase, e.g. janemercer)</label>
+          <input id="pfCode" class="ops-input" type="text" required pattern="[a-z0-9_-]{2,48}" placeholder="janemercer" />
+        </div>
+        <div class="ops-field">
+          <label for="pfName">Partner Name / Firm</label>
+          <input id="pfName" class="ops-input" type="text" required placeholder="Jane Mercer (CyberSafe UK)" />
+        </div>
+        <div class="ops-field">
+          <label for="pfEmail">Partner Email</label>
+          <input id="pfEmail" class="ops-input" type="email" required placeholder="jane@cybersafe.co.uk" />
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="ops-field">
+            <label for="pfMethod">Payout Rail</label>
+            <select id="pfMethod" class="ops-select">
+              <option value="wise">Wise</option>
+              <option value="paypal">PayPal</option>
+            </select>
+          </div>
+          <div class="ops-field">
+            <label for="pfStatus">Status</label>
+            <select id="pfStatus" class="ops-select">
+              <option value="active">Active</option>
+              <option value="paused">Paused</option>
+            </select>
+          </div>
+        </div>
+        <div class="ops-field">
+          <label for="pfPayoutDetails">Wise / PayPal Destination Email or Handle</label>
+          <input id="pfPayoutDetails" class="ops-input" type="text" placeholder="jane@cybersafe.co.uk" />
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="ops-field">
+            <label for="pfPct">Commission %</label>
+            <input id="pfPct" class="ops-input" type="number" min="1" max="80" value="30" />
+          </div>
+          <div class="ops-field">
+            <label for="pfDomain">Corporate Domain (auto-filled)</label>
+            <input id="pfDomain" class="ops-input" type="text" placeholder="cybersafe.co.uk" />
+          </div>
+        </div>
+        <div class="ops-field">
+          <label for="pfNotes">Internal Notes</label>
+          <input id="pfNotes" class="ops-input" type="text" placeholder="Cyber Essentials assessor, UK" />
+        </div>
+        <button type="submit" class="cta-btn" style="width: 100%; justify-content: center;">Save Partner</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Mark Payout Sent -->
+  <div id="payoutModal" class="ops-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="payoutModalTitle">
+    <div class="ops-modal">
+      <div class="ops-modal-head">
+        <h3 id="payoutModalTitle">Confirm Payout Sent</h3>
+        <button type="button" class="icon-btn" data-close-modal="payoutModal">Close</button>
+      </div>
+      <p id="payoutModalSub" style="margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink-muted);"></p>
+      <form id="payoutMarkForm">
+        <input type="hidden" id="pmPartnerCode" />
+        <div id="payoutMarkErr" class="ops-msg" style="display: none; color: #ef4444; border-color: rgba(239,68,68,0.4);"></div>
+        <div class="ops-field">
+          <label for="pmBatchId">Payout Batch ID</label>
+          <input id="pmBatchId" class="ops-input" type="text" required />
+        </div>
+        <div class="ops-field">
+          <label for="pmReference">Wise / PayPal Transaction Reference</label>
+          <input id="pmReference" class="ops-input" type="text" required placeholder="WISE-984021394" />
+        </div>
+        <button type="submit" class="cta-btn" style="width: 100%; justify-content: center;">Confirm &amp; Lock Paid</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Two-Factor Authentication Toggle -->
+  <div id="twoFaModal" class="ops-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="twoFaModalTitle">
+    <div class="ops-modal">
+      <div class="ops-modal-head">
+        <h3 id="twoFaModalTitle">Two-Factor Authentication (2FA)</h3>
+        <button type="button" class="icon-btn" data-close-modal="twoFaModal">Close</button>
+      </div>
+      <div id="twoFaMsg" class="ops-msg" style="display: none;"></div>
+
+      <div id="twoFaEnableView" style="display: none;">
+        <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.6;">
+          Protect your Operations Desk with any TOTP authenticator app (Google Authenticator, 1Password, Authy).
+        </p>
+        <button type="button" id="start2faSetupBtn" class="cta-btn" style="width: 100%; justify-content: center; margin-bottom: 16px;">Generate Authenticator Key</button>
+        <div id="twoFaSecretBox" style="display: none;">
+          <div class="ops-card" style="margin-bottom: 14px; background: var(--bg);">
+            <div style="font-size: var(--text-xs); color: var(--ink-muted); margin-bottom: 6px;">Manual Setup Key (Time-based, 6 digits, 30s)</div>
+            <div style="display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap;">
+              <code id="twoFaSecretVal" style="font-size: 0.9rem; font-weight: 700; word-break: break-all;"></code>
+              <button type="button" id="copy2faSecretBtn" class="icon-btn" style="font-size: var(--text-xs); padding: 4px 10px;">Copy</button>
+            </div>
+          </div>
+          <form id="confirmEnable2faForm">
+            <div class="ops-field">
+              <label for="enable2faCode">Enter 6-digit code from your authenticator app</label>
+              <input id="enable2faCode" class="ops-input" type="text" inputmode="numeric" maxlength="6" placeholder="123456" required />
+            </div>
+            <button type="submit" class="cta-btn" style="width: 100%; justify-content: center;">Enable 2FA</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="twoFaDisableView" style="display: none;">
+        <p style="margin: 0 0 14px; font-size: var(--text-sm); color: var(--ink-muted); line-height: 1.6;">
+          Two-factor authentication is currently <strong>active</strong> for your Operations Desk sessions. Enter your current 6-digit code below if you want to turn it off.
+        </p>
+        <form id="confirmDisable2faForm">
+          <div class="ops-field">
+            <label for="disable2faCode">Current 6-digit authenticator code</label>
+            <input id="disable2faCode" class="ops-input" type="text" inputmode="numeric" maxlength="6" placeholder="123456" required />
+          </div>
+          <button type="submit" class="icon-btn" style="width: 100%; justify-content: center; color: #ef4444; border-color: rgba(239,68,68,0.4);">Disable 2FA</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    (() => {
+      const state = {
+        email: '',
+        totpEnabled: false,
+        activeTab: 'overview',
+        partners: [],
+        applications: [],
+        payouts: null,
+        commissions: [],
+        subscribers: [],
+        auditStatus: 'all',
+        asOf: new Date().toISOString(),
+      };
+
+      const esc = (s) =>
+        String(s ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+
+      const fmtUsd = (cents) => `$${(Number(cents || 0) / 100).toFixed(2)}`;
+      const fmtDate = (iso) => (iso ? String(iso).slice(0, 10) : '-');
+
+      const show = (id, visible) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = visible ? '' : 'none';
+      };
+
+      const openModal = (id) => document.getElementById(id)?.classList.add('open');
+      const closeModal = (id) => document.getElementById(id)?.classList.remove('open');
+
+      document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+      });
+
+      const api = async (path, opts = {}) => {
+        const res = await fetch(path, {
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+          ...opts,
+        });
+        const data = await res.json().catch(() => ({}));
+        return { ok: res.ok, status: res.status, data };
+      };
+
+      const update2faBadge = () => {
+        const btn = document.getElementById('ops2faToggleBtn');
+        if (!btn) return;
+        btn.textContent = state.totpEnabled ? '2FA: On' : '2FA: Off';
+        btn.style.borderColor = state.totpEnabled ? 'rgba(34, 197, 94, 0.45)' : 'var(--border)';
+        btn.style.color = state.totpEnabled ? '#22c55e' : 'var(--ink)';
+      };
+
+      const switchTab = (tab) => {
+        state.activeTab = tab;
+        document.querySelectorAll('.ops-tab').forEach((b) => {
+          b.setAttribute('aria-selected', b.getAttribute('data-tab') === tab ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-panel]').forEach((p) => {
+          p.style.display = p.id === `tab-${tab}` ? '' : 'none';
+        });
+        if (tab === 'overview') loadOverview();
+        if (tab === 'partners') loadPartners();
+        if (tab === 'payouts') loadPayouts();
+        if (tab === 'audit') loadAudit();
+      };
+
+      document.querySelectorAll('.ops-tab').forEach((b) => {
+        b.addEventListener('click', () => switchTab(b.getAttribute('data-tab')));
+      });
+      document.getElementById('overviewGoPayoutsBtn')?.addEventListener('click', () => switchTab('payouts'));
+      document.getElementById('opsRefreshBtn')?.addEventListener('click', () => switchTab(state.activeTab));
+
+      const loadOverview = async () => {
+        const { ok, data } = await api('/api/admin/overview');
+        if (!ok) return;
+        const subs = data.subscribers || {};
+        const tenders = data.tenders || {};
+        const comm = data.commissions || {};
+        document.getElementById('kpiSubs').textContent = String((subs.pro || 0) + (subs.trialing || 0));
+        document.getElementById('kpiSubsSub').textContent = `${subs.pro || 0} Pro · ${subs.trialing || 0} Trialing · ${subs.total || 0} total`;
+        document.getElementById('kpiMrr').textContent = fmtUsd(subs.mrr_cents || 0).replace(/\.00$/, '');
+        document.getElementById('kpiTenders').textContent = String(tenders.total || 0);
+        document.getElementById('kpiTendersSub').textContent = `${tenders.enriched || 0} enriched · ${tenders.remaining || 0} queued`;
+        document.getElementById('kpiComm').textContent = fmtUsd((comm.eligible_cents || 0) + (comm.pending_hold_cents || 0));
+        document.getElementById('kpiCommSub').textContent = `${fmtUsd(comm.eligible_cents || 0)} eligible · ${fmtUsd(comm.pending_hold_cents || 0)} in 30d hold`;
+
+        const pct = tenders.total > 0 ? Math.round((tenders.enriched / tenders.total) * 100) : 0;
+        document.getElementById('overviewEnrichPct').textContent = `${pct}% enriched`;
+        document.getElementById('overviewEnrichBar').style.width = `${pct}%`;
+
+        const regionsEl = document.getElementById('overviewRegions');
+        const maxReg = Math.max(1, ...(tenders.by_region || []).map((r) => r.total));
+        regionsEl.innerHTML = (tenders.by_region || [])
+          .map((r) => {
+            const w = Math.max(4, Math.round((r.total / maxReg) * 100));
+            return `<div class="ops-region-row">
+              <span>${esc(r.region)}</span>
+              <div class="ops-bar-track" style="margin:0;height:6px;"><div class="ops-bar-fill" style="width:${w}%;opacity:0.7;"></div></div>
+              <span style="text-align:right;font-weight:600;">${r.total}</span>
+            </div>`;
+          })
+          .join('');
+
+        document.getElementById('overviewPayableAmt').textContent = fmtUsd(comm.total_payable_cents || 0);
+        document.getElementById('overviewPayableSub').textContent = `${comm.payable_partners_count || 0} partners ready (>= $50) · ${comm.rollover_partners_count || 0} rolling over`;
+      };
+
+      const renderPartners = () => {
+        const q = (document.getElementById('partnerSearch')?.value || '').trim().toLowerCase();
+        const rows = state.partners.filter(
+          (p) => !q || `${p.name} ${p.code} ${p.email} ${p.payout_method}`.toLowerCase().includes(q)
+        );
+        document.getElementById('partnersHeading').textContent = `Approved Partners (${rows.length})`;
+        const tbody = document.getElementById('partnersTableBody');
+        const mobile = document.getElementById('partnersMobileList');
+
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="8" style="color:var(--ink-muted);text-align:center;padding:24px;">No approved partners yet. Click + Add Partner to issue your first referral code.</td></tr>';
+          mobile.innerHTML = '<div class="ops-mobile-card" style="color:var(--ink-muted);">No approved partners yet.</div>';
+        } else {
+          tbody.innerHTML = rows
+            .map((p) => {
+              const badge = p.status === 'active' ? '<span class="ops-badge ops-badge-ok">Active</span>' : '<span class="ops-badge ops-badge-muted">Paused</span>';
+              return `<tr>
+                <td><strong>${esc(p.name)}</strong><div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(p.email)}</div></td>
+                <td><code>?ref=${esc(p.code)}</code> <button type="button" class="icon-btn" data-copy-ref="${esc(p.referral_url)}" style="padding:3px 8px;font-size:0.72rem;margin-left:6px;">Copy</button></td>
+                <td style="text-transform:capitalize;">${esc(p.payout_method)}</td>
+                <td>${p.referred_signups || 0}</td>
+                <td>${fmtUsd(p.pending_hold_cents)}</td>
+                <td><strong>${fmtUsd(p.eligible_cents)}</strong></td>
+                <td>${badge}</td>
+                <td><button type="button" class="icon-btn" data-edit-partner="${esc(p.code)}" style="padding:5px 10px;font-size:var(--text-xs);">Edit</button></td>
+              </tr>`;
+            })
+            .join('');
+
+          mobile.innerHTML = rows
+            .map((p) => `<div class="ops-mobile-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;"><strong>${esc(p.name)}</strong><span class="ops-badge ${p.status === 'active' ? 'ops-badge-ok' : 'ops-badge-muted'}">${esc(p.status)}</span></div>
+              <div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(p.email)} · ${esc(p.payout_method)}</div>
+              <div><code>?ref=${esc(p.code)}</code> · Signups: <strong>${p.referred_signups || 0}</strong> · Eligible: <strong>${fmtUsd(p.eligible_cents)}</strong></div>
+              <div style="display:flex;gap:8px;margin-top:4px;">
+                <button type="button" class="icon-btn" data-copy-ref="${esc(p.referral_url)}" style="font-size:var(--text-xs);">Copy Ref Link</button>
+                <button type="button" class="icon-btn" data-edit-partner="${esc(p.code)}" style="font-size:var(--text-xs);">Edit</button>
+              </div>
+            </div>`)
+            .join('');
+        }
+
+        document.querySelectorAll('[data-copy-ref]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            navigator.clipboard?.writeText(btn.getAttribute('data-copy-ref') || '');
+            const prev = btn.textContent;
+            btn.textContent = 'Copied';
+            setTimeout(() => (btn.textContent = prev), 1400);
+          });
+        });
+
+        document.querySelectorAll('[data-edit-partner]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = state.partners.find((x) => x.code === btn.getAttribute('data-edit-partner'));
+            if (!p) return;
+            openPartnerModal(p);
+          });
+        });
+
+        const appsEl = document.getElementById('partnerAppsList');
+        document.getElementById('appsHeading').textContent = `Inbound Partner Applications (${state.applications.length})`;
+        if (!state.applications.length) {
+          appsEl.innerHTML = '<div class="ops-card" style="color:var(--ink-muted);font-size:var(--text-sm);">No pending applications from /partners/.</div>';
+        } else {
+          appsEl.innerHTML = state.applications
+            .map((a) => `<div class="ops-card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+              <div>
+                <strong>${esc(a.name)}</strong> <span style="color:var(--ink-muted);font-size:var(--text-xs);">· ${esc(a.company)} · ${esc(a.topic)}</span>
+                <div style="font-size:var(--text-xs);color:var(--ink-muted);margin-top:4px;">${esc(a.email)} · ${fmtDate(a.created_at)}</div>
+              </div>
+              <button type="button" class="cta-btn" data-approve-app="${esc(a.id)}" style="background:var(--accent);color:#fff;">Approve &amp; Issue Code</button>
+            </div>`)
+            .join('');
+          appsEl.querySelectorAll('[data-approve-app]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const app = state.applications.find((x) => x.id === btn.getAttribute('data-approve-app'));
+              if (!app) return;
+              const slug = String(app.company || app.name || '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '')
+                .slice(0, 24);
+              openPartnerModal({
+                code: slug,
+                name: `${app.name}${app.company ? ` (${app.company})` : ''}`,
+                email: app.email,
+                payout_method: 'wise',
+                payout_details: app.email,
+                commission_pct: 30,
+                status: 'active',
+                notes: app.topic || '',
+              });
+            });
+          });
+        }
+      };
+
+      const openPartnerModal = (p = null) => {
+        document.getElementById('partnerModalTitle').textContent = p && state.partners.some((x) => x.code === p.code) ? `Edit Partner (${p.code})` : 'Add Partner';
+        document.getElementById('pfCode').value = p?.code || '';
+        document.getElementById('pfName').value = p?.name || '';
+        document.getElementById('pfEmail').value = p?.email || '';
+        document.getElementById('pfMethod').value = p?.payout_method || 'wise';
+        document.getElementById('pfStatus').value = p?.status || 'active';
+        document.getElementById('pfPayoutDetails').value = p?.payout_details || '';
+        document.getElementById('pfPct').value = p?.commission_pct ?? 30;
+        document.getElementById('pfDomain').value = p?.domain || '';
+        document.getElementById('pfNotes').value = p?.notes || '';
+        show('partnerFormErr', false);
+        openModal('partnerModal');
+      };
+
+      document.getElementById('addPartnerBtn')?.addEventListener('click', () => openPartnerModal(null));
+      document.getElementById('partnerSearch')?.addEventListener('input', renderPartners);
+
+      document.getElementById('partnerForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        show('partnerFormErr', false);
+        const payload = {
+          code: document.getElementById('pfCode').value.trim().toLowerCase(),
+          name: document.getElementById('pfName').value.trim(),
+          email: document.getElementById('pfEmail').value.trim(),
+          payout_method: document.getElementById('pfMethod').value,
+          status: document.getElementById('pfStatus').value,
+          payout_details: document.getElementById('pfPayoutDetails').value.trim(),
+          commission_pct: Number(document.getElementById('pfPct').value || 30),
+          domain: document.getElementById('pfDomain').value.trim(),
+          notes: document.getElementById('pfNotes').value.trim(),
+        };
+        const { ok, data } = await api('/api/admin/partners', { method: 'POST', body: JSON.stringify(payload) });
+        if (!ok) {
+          const errEl = document.getElementById('partnerFormErr');
+          errEl.textContent = data.error || 'Could not save partner.';
+          show('partnerFormErr', true);
+          return;
+        }
+        closeModal('partnerModal');
+        await loadPartners();
+      });
+
+      const loadPartners = async () => {
+        const { ok, data } = await api('/api/admin/partners');
+        if (!ok) return;
+        state.partners = data.partners || [];
+        state.applications = data.applications || [];
+        renderPartners();
+      };
+
+      const loadPayouts = async () => {
+        const { ok, data } = await api('/api/admin/payouts');
+        if (!ok) return;
+        state.payouts = data;
+        const payable = data.payable_partners || [];
+        const rollover = data.rollover_partners || [];
+        document.getElementById('payoutKpiTotal').textContent = fmtUsd(data.total_payable_cents || 0);
+        document.getElementById('payoutKpiReady').textContent = `${payable.length} Partner${payable.length === 1 ? '' : 's'}`;
+        const rollTotal = rollover.reduce((a, r) => a + Number(r.commission_cents || 0), 0);
+        document.getElementById('payoutKpiRollover').textContent = `${rollover.length} (${fmtUsd(rollTotal)})`;
+
+        const tbody = document.getElementById('payoutsTableBody');
+        const mobile = document.getElementById('payoutsMobileList');
+        if (!payable.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="color:var(--ink-muted);text-align:center;padding:24px;">No partner balances >= $50 ready for payout yet.</td></tr>';
+          mobile.innerHTML = '<div class="ops-mobile-card" style="color:var(--ink-muted);">No partner balances >= $50 ready for payout yet.</div>';
+        } else {
+          tbody.innerHTML = payable
+            .map((p) => `<tr>
+              <td><strong>${esc(p.partner_name)}</strong><div style="font-size:var(--text-xs);color:var(--ink-muted);">${esc(p.partner_code)}</div></td>
+              <td>${p.invoice_count} invoice${p.invoice_count === 1 ? '' : 's'}</td>
+              <td>${fmtUsd(p.gross_cents)}</td>
+              <td><strong>${fmtUsd(p.commission_cents)}</strong></td>
+              <td><span style="text-transform:capitalize;">${esc(p.payout_method)}</span> · ${esc(p.payout_details || p.partner_email)}</td>
+              <td><button type="button" class="cta-btn" data-mark-paid="${esc(p.partner_code)}" style="background:var(--accent);color:#fff;padding:7px 12px;font-size:var(--text-xs);">Mark as Paid</button></td>
+            </tr>`)
+            .join('');
+          mobile.innerHTML = payable
+            .map((p) => `<div class="ops-mobile-card">
+              <div style="display:flex;justify-content:space-between;"><strong>${esc(p.partner_name)}</strong><strong>${fmtUsd(p.commission_cents)}</strong></div>
+              <div style="font-size:var(--text-xs);color:var(--ink-muted);">${p.invoice_count} invoices · ${esc(p.payout_method)} · ${esc(p.payout_details || p.partner_email)}</div>
+              <button type="button" class="cta-btn" data-mark-paid="${esc(p.partner_code)}" style="background:var(--accent);color:#fff;font-size:var(--text-xs);justify-content:center;">Mark as Paid</button>
+            </div>`)
+            .join('');
+        }
+
+        document.querySelectorAll('[data-mark-paid]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = payable.find((x) => x.partner_code === btn.getAttribute('data-mark-paid'));
+            if (!p) return;
+            document.getElementById('payoutModalTitle').textContent = `Confirm Payout Sent (${fmtUsd(p.commission_cents)})`;
+            document.getElementById('payoutModalSub').textContent = `Recording ${p.payout_method.toUpperCase()} payout to ${p.partner_name} for ${p.invoice_count} paid invoice(s).`;
+            document.getElementById('pmPartnerCode').value = p.partner_code;
+            document.getElementById('pmBatchId').value = `batch-${new Date().toISOString().slice(0, 7)}-${p.partner_code}`;
+            document.getElementById('pmReference').value = '';
+            show('payoutMarkErr', false);
+            openModal('payoutModal');
+          });
+        });
+
+        const rollEl = document.getElementById('rolloverList');
+        if (!rollover.length) {
+          rollEl.innerHTML = '<div class="ops-card" style="color:var(--ink-muted);font-size:var(--text-sm);">No rollover balances under $50.</div>';
+        } else {
+          rollEl.innerHTML = rollover
+            .map((r) => `<div class="ops-card" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:var(--text-sm);">
+              <span><strong>${esc(r.partner_name)}</strong> · ${r.invoice_count} invoice${r.invoice_count === 1 ? '' : 's'} · ${esc(r.payout_method)}</span>
+              <span><strong>${fmtUsd(r.commission_cents)}</strong> <span style="color:var(--ink-muted);font-size:var(--text-xs);">(rolls over automatically)</span></span>
+            </div>`)
+            .join('');
+        }
+      };
+
+      document.getElementById('exportWiseCsvBtn')?.addEventListener('click', () => {
+        const payable = state.payouts?.payable_partners || [];
+        if (!payable.length) return;
+        const header = 'name,recipientEmail,paymentReference,amountCurrency,amount,sourceCurrency';
+        const month = new Date().toISOString().slice(0, 7);
+        const lines = payable.map((p) => {
+          const cols = [
+            p.partner_name,
+            p.payout_details || p.partner_email,
+            `Open IT Tenders Partner Commission ${month}`,
+            p.currency || 'USD',
+            (Number(p.commission_cents || 0) / 100).toFixed(2),
+            'USD',
+          ];
+          return cols.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',');
+        });
+        const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `open-it-tenders-wise-payouts-${month}.csv`;
+        a.click();
+      });
+
+      document.getElementById('payoutMarkForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        show('payoutMarkErr', false);
+        const payload = {
+          partner_code: document.getElementById('pmPartnerCode').value,
+          payout_batch_id: document.getElementById('pmBatchId').value.trim(),
+          payout_reference: document.getElementById('pmReference').value.trim(),
+        };
+        const { ok, data } = await api('/api/admin/payouts/mark-paid', { method: 'POST', body: JSON.stringify(payload) });
+        if (!ok) {
+          const errEl = document.getElementById('payoutMarkErr');
+          errEl.textContent = data.error || 'Could not mark payout as paid.';
+          show('payoutMarkErr', true);
+          return;
+        }
+        closeModal('payoutModal');
+        await loadPayouts();
+      });
+
+      const renderAudit = () => {
+        const q = (document.getElementById('auditSearch')?.value || '').trim().toLowerCase();
+        const nowIso = state.asOf;
+        const rows = state.commissions.filter((c) => {
+          const effectiveStatus =
+            c.status === 'pending_hold' && String(c.eligible_at || '') <= nowIso ? 'eligible' : c.status;
+          if (state.auditStatus !== 'all' && effectiveStatus !== state.auditStatus) return false;
+          if (q && !`${c.partner_code} ${c.stripe_invoice_id} ${c.payout_reference || ''}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const badgeFor = (c) => {
+          if (c.status === 'paid') return '<span class="ops-badge ops-badge-ok">Paid</span>';
+          if (c.status === 'voided') return '<span class="ops-badge ops-badge-red">Voided</span>';
+          if (String(c.eligible_at || '') <= nowIso) return '<span class="ops-badge ops-badge-teal">Eligible</span>';
+          return '<span class="ops-badge ops-badge-amber">Pending Hold</span>';
+        };
+
+        const tbody = document.getElementById('auditCommBody');
+        const mobile = document.getElementById('auditCommMobile');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="8" style="color:var(--ink-muted);text-align:center;padding:24px;">No commission events match this filter.</td></tr>';
+          mobile.innerHTML = '<div class="ops-mobile-card" style="color:var(--ink-muted);">No commission events match this filter.</div>';
+        } else {
+          tbody.innerHTML = rows
+            .map((c) => `<tr>
+              <td>${fmtDate(c.paid_at)}</td>
+              <td><code>${esc(c.partner_code)}</code></td>
+              <td><code>${esc(c.stripe_invoice_id)}</code></td>
+              <td>${fmtUsd(c.gross_cents)}</td>
+              <td><strong>${fmtUsd(c.commission_cents)}</strong></td>
+              <td>${fmtDate(c.eligible_at)}</td>
+              <td>${badgeFor(c)}</td>
+              <td>${esc(c.payout_reference || c.void_reason || '-')}</td>
+            </tr>`)
+            .join('');
+          mobile.innerHTML = rows
+            .map((c) => `<div class="ops-mobile-card">
+              <div style="display:flex;justify-content:space-between;"><code>${esc(c.partner_code)}</code>${badgeFor(c)}</div>
+              <div><strong>${fmtUsd(c.commission_cents)}</strong> of ${fmtUsd(c.gross_cents)} · Invoice <code>${esc(c.stripe_invoice_id)}</code></div>
+              <div style="font-size:var(--text-xs);color:var(--ink-muted);">Paid ${fmtDate(c.paid_at)} · Hold until ${fmtDate(c.eligible_at)} · Ref: ${esc(c.payout_reference || c.void_reason || '-')}</div>
+            </div>`)
+            .join('');
+        }
+
+        const subsBody = document.getElementById('auditSubsBody');
+        const subsMob = document.getElementById('auditSubsMobile');
+        subsBody.innerHTML = state.subscribers
+          .map((u) => `<tr>
+            <td>${fmtDate(u.created_at)}</td>
+            <td>${esc(u.email)}</td>
+            <td>${esc(u.company_name || '-')}</td>
+            <td><span class="ops-badge ${u.plan_status === 'pro' ? 'ops-badge-ok' : 'ops-badge-amber'}">${esc(u.plan_status)}</span></td>
+            <td>${u.referred_by ? `<code>${esc(u.referred_by)}</code> (Verified)` : '<span style="color:var(--ink-muted);">Organic</span>'}</td>
+          </tr>`)
+          .join('');
+        subsMob.innerHTML = state.subscribers
+          .map((u) => `<div class="ops-mobile-card">
+            <div style="display:flex;justify-content:space-between;"><strong>${esc(u.email)}</strong><span class="ops-badge ops-badge-muted">${esc(u.plan_status)}</span></div>
+            <div style="font-size:var(--text-xs);color:var(--ink-muted);">${fmtDate(u.created_at)} · ${u.referred_by ? `Partner: ${esc(u.referred_by)}` : 'Organic'}</div>
+          </div>`)
+          .join('');
+      };
+
+      document.querySelectorAll('#auditStatusPills .ops-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.auditStatus = btn.getAttribute('data-status') || 'all';
+          document.querySelectorAll('#auditStatusPills .ops-pill').forEach((b) => {
+            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+          });
+          renderAudit();
+        });
+      });
+      document.getElementById('auditSearch')?.addEventListener('input', renderAudit);
+
+      const loadAudit = async () => {
+        const { ok, data } = await api('/api/admin/audit');
+        if (!ok) return;
+        state.asOf = data.as_of || new Date().toISOString();
+        state.commissions = data.commissions || [];
+        state.subscribers = data.subscribers || [];
+        renderAudit();
+      };
+
+      // 2FA Toggle Modal Logic
+      document.getElementById('ops2faToggleBtn')?.addEventListener('click', () => {
+        show('twoFaMsg', false);
+        show('twoFaSecretBox', false);
+        show('twoFaEnableView', !state.totpEnabled);
+        show('twoFaDisableView', state.totpEnabled);
+        openModal('twoFaModal');
+      });
+
+      document.getElementById('start2faSetupBtn')?.addEventListener('click', async () => {
+        const { ok, data } = await api('/api/admin/2fa/setup', { method: 'POST', body: '{}' });
+        if (!ok) return;
+        document.getElementById('twoFaSecretVal').textContent = data.secret || '';
+        show('twoFaSecretBox', true);
+      });
+
+      document.getElementById('copy2faSecretBtn')?.addEventListener('click', () => {
+        const val = document.getElementById('twoFaSecretVal')?.textContent || '';
+        navigator.clipboard?.writeText(val);
+      });
+
+      document.getElementById('confirmEnable2faForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = document.getElementById('enable2faCode').value.trim();
+        const { ok, data } = await api('/api/admin/2fa/enable', { method: 'POST', body: JSON.stringify({ code }) });
+        const msg = document.getElementById('twoFaMsg');
+        msg.style.display = '';
+        if (!ok) {
+          msg.style.color = '#ef4444';
+          msg.textContent = data.error || 'Could not enable 2FA.';
+          return;
+        }
+        state.totpEnabled = true;
+        update2faBadge();
+        msg.style.color = '#22c55e';
+        msg.textContent = 'Two-factor authentication is now enabled.';
+        show('twoFaEnableView', false);
+        show('twoFaDisableView', true);
+      });
+
+      document.getElementById('confirmDisable2faForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = document.getElementById('disable2faCode').value.trim();
+        const { ok, data } = await api('/api/admin/2fa/disable', { method: 'POST', body: JSON.stringify({ code }) });
+        const msg = document.getElementById('twoFaMsg');
+        msg.style.display = '';
+        if (!ok) {
+          msg.style.color = '#ef4444';
+          msg.textContent = data.error || 'Could not disable 2FA.';
+          return;
+        }
+        state.totpEnabled = false;
+        update2faBadge();
+        msg.style.color = '#22c55e';
+        msg.textContent = 'Two-factor authentication has been disabled.';
+        show('twoFaDisableView', false);
+        show('twoFaEnableView', true);
+      });
+
+      document.getElementById('ops2faVerifyForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        show('ops2faVerifyErr', false);
+        const code = document.getElementById('ops2faVerifyCode').value.trim();
+        const { ok, data } = await api('/api/admin/2fa/verify', { method: 'POST', body: JSON.stringify({ code }) });
+        if (!ok) {
+          const errEl = document.getElementById('ops2faVerifyErr');
+          errEl.textContent = data.error || 'Invalid code.';
+          show('ops2faVerifyErr', true);
+          return;
+        }
+        show('ops2faGate', false);
+        show('opsApp', true);
+        switchTab('overview');
+      });
+
+      const boot = async () => {
+        const { ok, data } = await api('/api/admin/status');
+        show('opsLoading', false);
+        if (!ok || !data?.ok) {
+          show('opsNotFound', true);
+          return;
+        }
+        state.email = data.email || '';
+        state.totpEnabled = Boolean(data.totp_enabled);
+        document.getElementById('opsAdminEmail').textContent = state.email;
+        update2faBadge();
+        if (data.needs_2fa) {
+          show('ops2faGate', true);
+        } else {
+          show('opsApp', true);
+          switchTab('overview');
+        }
+      };
+
+      boot();
+    })();
+  </script>
+</Layout>

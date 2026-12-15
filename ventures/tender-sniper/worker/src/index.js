@@ -100,6 +100,98 @@ export function summarizeMonthlyPayouts(commissionRows, partnerMap, nowIso, minP
   };
 }
 
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+export function generateTotpSecret(byteLen = 20) {
+  const bytes = new Uint8Array(byteLen);
+  crypto.getRandomValues(bytes);
+  let bits = 0;
+  let value = 0;
+  let output = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    value = (value << 8) | bytes[i];
+    bits += 8;
+    while (bits >= 5) {
+      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) {
+    output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  }
+  return output;
+}
+
+export function base32Decode(str) {
+  const clean = String(str || '')
+    .toUpperCase()
+    .replace(/=+$/, '')
+    .replace(/[^A-Z2-7]/g, '');
+  let bits = 0;
+  let value = 0;
+  const out = [];
+  for (let i = 0; i < clean.length; i += 1) {
+    const idx = BASE32_ALPHABET.indexOf(clean[i]);
+    if (idx === -1) continue;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(out);
+}
+
+export async function generateTotpCode(secretBase32, timeMs = Date.now(), stepSec = 30) {
+  const keyBytes = base32Decode(secretBase32);
+  if (!keyBytes.length) return '';
+  const counter = Math.floor(timeMs / 1000 / stepSec);
+  const msg = new Uint8Array(8);
+  let c = counter;
+  for (let i = 7; i >= 0; i -= 1) {
+    msg[i] = c & 0xff;
+    c = Math.floor(c / 256);
+  }
+  const cryptoKey = await crypto.subtle.importKey(
+    'raw',
+    keyBytes,
+    { name: 'HMAC', hash: 'SHA-1' },
+    false,
+    ['sign']
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, msg));
+  const offset = sig[sig.length - 1] & 0x0f;
+  const binary =
+    ((sig[offset] & 0x7f) << 24) |
+    ((sig[offset + 1] & 0xff) << 16) |
+    ((sig[offset + 2] & 0xff) << 8) |
+    (sig[offset + 3] & 0xff);
+  return String(binary % 1000000).padStart(6, '0');
+}
+
+export async function verifyTotpCode(secretBase32, code, timeMs = Date.now(), windowSteps = 1) {
+  const clean = String(code || '').replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(clean) || !secretBase32) return false;
+  for (let w = -windowSteps; w <= windowSteps; w += 1) {
+    const expected = await generateTotpCode(secretBase32, timeMs + w * 30000, 30);
+    if (expected && constantTimeEqual(clean, expected)) return true;
+  }
+  return false;
+}
+
+export function isAdminEmail(email, env) {
+  const target = String(email || '').trim().toLowerCase();
+  if (!target) return false;
+  const allowRaw = String(env?.ADMIN_EMAILS || '').trim();
+  if (!allowRaw) return false;
+  const allowed = allowRaw
+    .split(/[,\n]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return allowed.includes(target);
+}
+
 export function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -754,6 +846,35 @@ async function getAuthenticatedUser(request, env) {
     return null;
   }
   return row;
+}
+
+async function getAdminSession(request, env) {
+  const rawToken = getCookie(request, SESSION_COOKIE);
+  if (!rawToken) return null;
+  const tokenHash = await sha256Hex(rawToken);
+  const row = await env.DB.prepare(
+    `SELECT u.id, u.email, u.company_name, u.totp_secret, u.totp_enabled,
+            s.token_hash, s.expires_at, s.admin_2fa_verified_at
+     FROM sessions s
+     JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ?`
+  )
+    .bind(tokenHash)
+    .first();
+  if (!row) return null;
+  if (Date.parse(row.expires_at) < Date.now()) {
+    await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+    return null;
+  }
+  if (!isAdminEmail(row.email, env)) return null;
+  const totpEnabled = Number(row.totp_enabled || 0) === 1 && Boolean(row.totp_secret);
+  const verified = Boolean(row.admin_2fa_verified_at);
+  return {
+    user: row,
+    tokenHash,
+    totpEnabled,
+    needs2fa: totpEnabled && !verified,
+  };
 }
 
 async function loadUserFullState(env, userId) {
@@ -2527,6 +2648,359 @@ export default {
           marked_paid_count: updated,
           marked_at: nowIso,
         });
+      }
+
+      // 20. Founder Operations Desk Admin API (/api/admin/* — gated by ADMIN_EMAILS + optional TOTP 2FA)
+      if (path.startsWith('/api/admin/')) {
+        const admin = await getAdminSession(request, env);
+        if (!admin) {
+          return jsonResponse(request, 403, { error: 'Forbidden' });
+        }
+
+        if (request.method === 'GET' && path === '/api/admin/status') {
+          return jsonResponse(request, 200, {
+            ok: true,
+            email: admin.user.email,
+            totp_enabled: admin.totpEnabled,
+            needs_2fa: admin.needs2fa,
+          });
+        }
+
+        if (request.method === 'POST' && path === '/api/admin/2fa/verify') {
+          const body = await readJsonBody(request);
+          const code = String(body?.code || '').trim();
+          const valid = await verifyTotpCode(admin.user.totp_secret, code);
+          if (!valid) {
+            return jsonResponse(request, 400, { error: 'Invalid 6-digit authenticator code. Please try again.' });
+          }
+          const nowIso = new Date().toISOString();
+          await env.DB.prepare('UPDATE sessions SET admin_2fa_verified_at = ? WHERE token_hash = ?')
+            .bind(nowIso, admin.tokenHash)
+            .run();
+          return jsonResponse(request, 200, { ok: true, verified_at: nowIso });
+        }
+
+        // All remaining /api/admin/* endpoints require 2FA verification when totp_enabled == 1
+        if (admin.needs2fa) {
+          return jsonResponse(request, 403, { error: '2FA verification required', needs_2fa: true });
+        }
+
+        if (request.method === 'POST' && path === '/api/admin/2fa/setup') {
+          const secret = generateTotpSecret(20);
+          const nowIso = new Date().toISOString();
+          await env.DB.prepare('UPDATE users SET totp_secret = ?, updated_at = ? WHERE id = ?')
+            .bind(secret, nowIso, admin.user.id)
+            .run();
+          const label = encodeURIComponent(`OpenITTenders:${admin.user.email}`);
+          const otpauthUri = `otpauth://totp/${label}?secret=${secret}&issuer=OpenITTenders&algorithm=SHA1&digits=6&period=30`;
+          return jsonResponse(request, 200, {
+            ok: true,
+            secret,
+            otpauth_uri: otpauthUri,
+          });
+        }
+
+        if (request.method === 'POST' && path === '/api/admin/2fa/enable') {
+          const body = await readJsonBody(request);
+          const code = String(body?.code || '').trim();
+          const fresh = await env.DB.prepare('SELECT totp_secret FROM users WHERE id = ?').bind(admin.user.id).first();
+          const valid = await verifyTotpCode(fresh?.totp_secret, code);
+          if (!valid) {
+            return jsonResponse(request, 400, { error: 'Invalid 6-digit code. Check your authenticator app and try again.' });
+          }
+          const nowIso = new Date().toISOString();
+          await env.DB.prepare('UPDATE users SET totp_enabled = 1, updated_at = ? WHERE id = ?')
+            .bind(nowIso, admin.user.id)
+            .run();
+          await env.DB.prepare('UPDATE sessions SET admin_2fa_verified_at = ? WHERE token_hash = ?')
+            .bind(nowIso, admin.tokenHash)
+            .run();
+          return jsonResponse(request, 200, { ok: true, totp_enabled: true });
+        }
+
+        if (request.method === 'POST' && path === '/api/admin/2fa/disable') {
+          const body = await readJsonBody(request);
+          const code = String(body?.code || '').trim();
+          const valid = await verifyTotpCode(admin.user.totp_secret, code);
+          if (!valid) {
+            return jsonResponse(request, 400, { error: 'Enter your current 6-digit authenticator code to disable 2FA.' });
+          }
+          const nowIso = new Date().toISOString();
+          await env.DB.prepare('UPDATE users SET totp_enabled = 0, totp_secret = NULL, updated_at = ? WHERE id = ?')
+            .bind(nowIso, admin.user.id)
+            .run();
+          await env.DB.prepare('UPDATE sessions SET admin_2fa_verified_at = NULL WHERE token_hash = ?')
+            .bind(admin.tokenHash)
+            .run();
+          return jsonResponse(request, 200, { ok: true, totp_enabled: false });
+        }
+
+        if (request.method === 'GET' && path === '/api/admin/overview') {
+          const nowIso = new Date().toISOString();
+          const [usersRes, tendersRes, regionsRes, commRes, partnersRes] = await Promise.all([
+            env.DB.prepare('SELECT plan_status, COUNT(*) AS cnt FROM users GROUP BY plan_status').all(),
+            env.DB.prepare(
+              'SELECT COUNT(*) AS total, SUM(CASE WHEN analysis_json IS NOT NULL THEN 1 ELSE 0 END) AS enriched FROM live_tenders'
+            ).first(),
+            env.DB.prepare(
+              'SELECT region, COUNT(*) AS total, SUM(CASE WHEN analysis_json IS NOT NULL THEN 1 ELSE 0 END) AS enriched FROM live_tenders GROUP BY region ORDER BY total DESC'
+            ).all(),
+            env.DB.prepare('SELECT * FROM partner_commissions').all(),
+            env.DB.prepare('SELECT * FROM partners').all(),
+          ]);
+
+          const planCounts = {};
+          for (const r of usersRes.results || []) {
+            planCounts[r.plan_status || 'unknown'] = Number(r.cnt || 0);
+          }
+          const proCount = planCounts.pro || 0;
+          const trialingCount = (planCounts.trialing || 0) + (planCounts.trial || 0);
+          const totalUsers = Object.values(planCounts).reduce((a, b) => a + b, 0);
+
+          const commRows = commRes.results || [];
+          let pendingHoldCents = 0;
+          let eligibleCents = 0;
+          let paidCents = 0;
+          for (const c of commRows) {
+            const amt = Number(c.commission_cents || 0);
+            if (c.status === 'paid') paidCents += amt;
+            else if (c.status === 'pending_hold') {
+              if (String(c.eligible_at || '') <= nowIso) eligibleCents += amt;
+              else pendingHoldCents += amt;
+            }
+          }
+          const partnerMap = new Map((partnersRes.results || []).map((p) => [p.code, p]));
+          const payoutSummary = summarizeMonthlyPayouts(commRows, partnerMap, nowIso, 5000);
+
+          return jsonResponse(request, 200, {
+            ok: true,
+            as_of: nowIso,
+            subscribers: {
+              total: totalUsers,
+              pro: proCount,
+              trialing: trialingCount,
+              cancelled: planCounts.cancelled || 0,
+              mrr_cents: proCount * 7900,
+            },
+            tenders: {
+              total: Number(tendersRes?.total || 0),
+              enriched: Number(tendersRes?.enriched || 0),
+              remaining: Math.max(0, Number(tendersRes?.total || 0) - Number(tendersRes?.enriched || 0)),
+              by_region: (regionsRes.results || []).map((r) => ({
+                region: r.region,
+                total: Number(r.total || 0),
+                enriched: Number(r.enriched || 0),
+              })),
+            },
+            commissions: {
+              pending_hold_cents: pendingHoldCents,
+              eligible_cents: eligibleCents,
+              paid_cents: paidCents,
+              payable_partners_count: payoutSummary.payable_partners.length,
+              total_payable_cents: payoutSummary.total_payable_cents,
+              rollover_partners_count: payoutSummary.rollover_partners.length,
+            },
+          });
+        }
+
+        if (request.method === 'GET' && path === '/api/admin/partners') {
+          const nowIso = new Date().toISOString();
+          const [partnerRes, signupRes, commRes, appRes] = await Promise.all([
+            env.DB.prepare('SELECT * FROM partners ORDER BY created_at DESC').all(),
+            env.DB.prepare(
+              'SELECT referred_by, COUNT(*) AS signups FROM users WHERE referred_by IS NOT NULL GROUP BY referred_by'
+            ).all(),
+            env.DB.prepare('SELECT partner_code, status, commission_cents, eligible_at FROM partner_commissions').all(),
+            env.DB.prepare(
+              "SELECT id, name, email, company, topic, message, created_at FROM contact_messages WHERE topic LIKE 'Partner Application%' ORDER BY created_at DESC LIMIT 50"
+            ).all(),
+          ]);
+
+          const signupMap = new Map((signupRes.results || []).map((r) => [r.referred_by, Number(r.signups || 0)]));
+          const statsMap = new Map();
+          for (const c of commRes.results || []) {
+            const cur = statsMap.get(c.partner_code) || {
+              pending_hold_cents: 0,
+              eligible_cents: 0,
+              paid_cents: 0,
+              voided_cents: 0,
+            };
+            const amt = Number(c.commission_cents || 0);
+            if (c.status === 'paid') cur.paid_cents += amt;
+            else if (c.status === 'voided') cur.voided_cents += amt;
+            else if (c.status === 'pending_hold') {
+              if (String(c.eligible_at || '') <= nowIso) cur.eligible_cents += amt;
+              else cur.pending_hold_cents += amt;
+            }
+            statsMap.set(c.partner_code, cur);
+          }
+
+          const approvedEmails = new Set((partnerRes.results || []).map((p) => String(p.email || '').toLowerCase()));
+          const applications = (appRes.results || []).filter(
+            (a) => !approvedEmails.has(String(a.email || '').toLowerCase())
+          );
+
+          return jsonResponse(request, 200, {
+            ok: true,
+            as_of: nowIso,
+            partners: (partnerRes.results || []).map((p) => ({
+              ...p,
+              referred_signups: signupMap.get(p.code) || 0,
+              ...(statsMap.get(p.code) || {
+                pending_hold_cents: 0,
+                eligible_cents: 0,
+                paid_cents: 0,
+                voided_cents: 0,
+              }),
+              referral_url: `${appOrigin}/?ref=${p.code}`,
+              readiness_url: `${appOrigin}/tools/readiness-check/?ref=${p.code}`,
+            })),
+            applications,
+          });
+        }
+
+        if (request.method === 'POST' && path === '/api/admin/partners') {
+          const body = await readJsonBody(request);
+          const code = String(body?.code || '').trim().toLowerCase();
+          const name = String(body?.name || '').trim().slice(0, 120);
+          const email = String(body?.email || '').trim().toLowerCase().slice(0, 160);
+          const payoutMethod = String(body?.payout_method || 'wise').trim().toLowerCase();
+          const payoutDetails = String(body?.payout_details || '').trim().slice(0, 240);
+          const commissionPct = Math.max(1, Math.min(80, Math.round(Number(body?.commission_pct ?? 30))));
+          const status = String(body?.status || 'active').trim().toLowerCase();
+          const notes = String(body?.notes || '').trim().slice(0, 500);
+
+          if (!/^[a-z0-9_-]{2,48}$/.test(code)) {
+            return jsonResponse(request, 400, { error: 'Referral code must be 2-48 lowercase letters, numbers, hyphens, or underscores.' });
+          }
+          if (!name || !email.includes('@')) {
+            return jsonResponse(request, 400, { error: 'Valid partner name and email are required.' });
+          }
+          if (!['wise', 'paypal'].includes(payoutMethod)) {
+            return jsonResponse(request, 400, { error: 'Payout method must be wise or paypal.' });
+          }
+          if (!['active', 'paused'].includes(status)) {
+            return jsonResponse(request, 400, { error: 'Status must be active or paused.' });
+          }
+
+          const domain = String(body?.domain || '').trim().toLowerCase() || extractBusinessDomain(email);
+          const nowIso = new Date().toISOString();
+          await env.DB.prepare(
+            `INSERT INTO partners (code, name, email, domain, payout_method, payout_details, commission_pct, status, notes, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(code) DO UPDATE SET
+               name = excluded.name,
+               email = excluded.email,
+               domain = excluded.domain,
+               payout_method = excluded.payout_method,
+               payout_details = excluded.payout_details,
+               commission_pct = excluded.commission_pct,
+               status = excluded.status,
+               notes = excluded.notes,
+               updated_at = excluded.updated_at`
+          )
+            .bind(code, name, email, domain, payoutMethod, payoutDetails, commissionPct, status, notes, nowIso, nowIso)
+            .run();
+
+          return jsonResponse(request, 200, {
+            ok: true,
+            partner: {
+              code,
+              name,
+              email,
+              domain,
+              payout_method: payoutMethod,
+              payout_details: payoutDetails,
+              commission_pct: commissionPct,
+              status,
+              referral_url: `${appOrigin}/?ref=${code}`,
+            },
+          });
+        }
+
+        if (request.method === 'GET' && path === '/api/admin/payouts') {
+          const nowIso = new Date().toISOString();
+          const [partnersRes, pendingRes] = await Promise.all([
+            env.DB.prepare('SELECT * FROM partners').all(),
+            env.DB.prepare(
+              "SELECT * FROM partner_commissions WHERE status = 'pending_hold' AND eligible_at <= ? ORDER BY paid_at ASC"
+            )
+              .bind(nowIso)
+              .all(),
+          ]);
+          const partnerMap = new Map((partnersRes.results || []).map((p) => [p.code, p]));
+          return jsonResponse(request, 200, {
+            ok: true,
+            ...summarizeMonthlyPayouts(pendingRes.results || [], partnerMap, nowIso, 5000),
+          });
+        }
+
+        if (request.method === 'POST' && path === '/api/admin/payouts/mark-paid') {
+          const body = await readJsonBody(request);
+          const partnerCode = String(body?.partner_code || '').trim().toLowerCase();
+          const payoutBatchId = String(body?.payout_batch_id || `batch-${new Date().toISOString().slice(0, 7)}`).trim().slice(0, 80);
+          const payoutReference = String(body?.payout_reference || '').trim().slice(0, 160);
+          const commissionIds = Array.isArray(body?.commission_ids)
+            ? body.commission_ids.map((x) => String(x || '').trim()).filter(Boolean)
+            : [];
+
+          if (!payoutReference) {
+            return jsonResponse(request, 400, { error: 'Wise or PayPal transaction reference is required.' });
+          }
+          if (!partnerCode && commissionIds.length === 0) {
+            return jsonResponse(request, 400, { error: 'Partner code or commission IDs required.' });
+          }
+
+          const nowIso = new Date().toISOString();
+          let updated = 0;
+          if (commissionIds.length > 0) {
+            for (const cid of commissionIds) {
+              const res = await env.DB.prepare(
+                `UPDATE partner_commissions
+                 SET status = 'paid', payout_batch_id = ?, payout_reference = ?, payout_sent_at = ?, updated_at = ?
+                 WHERE id = ? AND status = 'pending_hold'`
+              )
+                .bind(payoutBatchId, payoutReference, nowIso, nowIso, cid)
+                .run();
+              updated += res?.meta?.changes ?? 0;
+            }
+          } else {
+            const res = await env.DB.prepare(
+              `UPDATE partner_commissions
+               SET status = 'paid', payout_batch_id = ?, payout_reference = ?, payout_sent_at = ?, updated_at = ?
+               WHERE partner_code = ? AND status = 'pending_hold' AND eligible_at <= ?`
+            )
+              .bind(payoutBatchId, payoutReference, nowIso, nowIso, partnerCode, nowIso)
+              .run();
+            updated = res?.meta?.changes ?? 0;
+          }
+
+          return jsonResponse(request, 200, {
+            ok: true,
+            payout_batch_id: payoutBatchId,
+            payout_reference: payoutReference,
+            marked_paid_count: updated,
+            marked_at: nowIso,
+          });
+        }
+
+        if (request.method === 'GET' && path === '/api/admin/audit') {
+          const nowIso = new Date().toISOString();
+          const [commRes, usersRes] = await Promise.all([
+            env.DB.prepare('SELECT * FROM partner_commissions ORDER BY created_at DESC LIMIT 200').all(),
+            env.DB.prepare(
+              'SELECT id, email, company_name, plan_status, referred_by, created_at FROM users ORDER BY created_at DESC LIMIT 100'
+            ).all(),
+          ]);
+          return jsonResponse(request, 200, {
+            ok: true,
+            as_of: nowIso,
+            commissions: commRes.results || [],
+            subscribers: usersRes.results || [],
+          });
+        }
+
+        return jsonResponse(request, 404, { error: 'Not found' });
       }
 
       return jsonResponse(request, 404, { error: 'Not found' });
