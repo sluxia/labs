@@ -1,130 +1,287 @@
-# Open IT Tenders — Operations & Architecture Decision Manual
+# Open IT Tenders: Operations and Architecture Manual
 
-> **Living Reference:** How every operational system on `openittenders.com` works, how to run or audit it, and **why** each architectural decision was made. Update this file whenever an operational rule, billing flow, or automation changes.
-
----
-
-## 1. Platform Overview & Operating Principles
-
-- **Product:** Open IT Tenders (`https://openittenders.com`) — curated public-sector IT, software, cloud, cybersecurity, data, and AI tender intelligence for agencies across rich English-speaking markets.
-- **Autonomy & Governance:** AI agents handle ingestion, enrichment, QA, SEO publishing, and social content production end-to-end. The founder holds two hard gates:
-  1. **`PAYMENT`** — every outbound spend or partner commission payout requires explicit founder approval.
-  2. **`RECRUITMENT`** — hiring human contractors or adding specialized agent roles.
-- **OpSec Rule (Strict Public/Backend Separation):** Never expose tech stack, hosting, repo names, internal schemas, connector IDs, environment variable names, or backend mechanics in any public page or customer-facing copy.
-- **Zero Hardcoded Models:** All LLM model IDs must come strictly from environment variables (`GEMINI_MODEL`, `GROQ_MODEL`) so model deprecations never require code edits.
+> **Living Reference:** How each subsystem on `https://openittenders.com` runs, how to operate or audit it, and why each architectural decision exists. Update this manual whenever an operational workflow, database migration, billing rule, or schedule is updated.
 
 ---
 
-## 2. Market Scope Lock (Phase 1 vs. Phase 2)
+## 1. Platform Overview and Governance
 
-- **Phase 1 Markets (Active):** UK (Find a Tender + Contracts Finder + devolved portals), Ireland (eTenders / TED IE), Australia (AusTender + state portals), Canada (CanadaBuys + provincial portals), and English-language EU/TED notices (`language == "en"`).
-- **Why Phase 1 is locked:** Cross-border non-English EU award rates are ~3.8%, and US federal (`SAM.gov`) is already crowded at low price points. Focusing on rich English-speaking procurement markets maximizes agency willingness to pay before expanding.
-- **Phase 2 Unlock Gate:** Non-English EU Location + Language clusters (DACH, Benelux, Nordics) stay paused until Phase 1 clears **`30 agency signups / 2 paid trials`** and founder explicitly unlocks Phase 2.
-
----
-
-## 3. Multi-Portal Ingestion & Deduplication
-
-- **Schedule:** Daily at `06:00 UTC` via Cloudflare Worker Cron Dispatcher (`open-it-tenders-api`, `*/15 * * * *`) triggering `.github/workflows/tender-sniper-daily.yml`.
-- **Why Cloudflare Cron Multiplexer:** Consolidates all scheduled triggers into a single reliable `*/15 * * * *` Cloudflare Worker cron so GitHub Actions `:00`/`:30` schedule drops never stall daily ingestion, enrichment, or social reels.
-- **Multi-Portal Resilience:** Every covered market has isolated per-domain connectors (`sniper/portals/<market>/<domain>.py`) sharing `sniper/http_client.py` (full browser headers, gzip, retry/backoff, optional `TENDER_SNIPER_PROXIES`), deterministic cross-portal deduplication (`sniper/dedup.py`), and portal health logging (`sniper/health.py`). If 1–3 portals fail transiently, the remaining healthy portals keep every market live.
-- **Sync to Cloudflare D1:** Active tenders sync to `live_tenders` in D1 (`open-it-tenders-db`).
+- **Product:** Open IT Tenders (`https://openittenders.com`) provides curated public-sector IT, software, cloud, cybersecurity, data, and AI tender intelligence for agencies across five English-speaking procurement markets.
+- **Autonomy and Founder Gates:** Automated pipelines handle portal ingestion, deduplication, enrichment, quality verification, SEO publishing, partner lead verification, and social video production. The founder holds two hard approval gates:
+  1. **`PAYMENT`:** Autonomous spend cap is `$0.00`. Outbound spend (domains, paid infrastructure, ad budgets, contractor payouts, and monthly partner commission batches) requires explicit founder sign-off and a 14-day kill rule.
+  2. **`RECRUITMENT`:** Hiring human contractors or introducing new specialized agent roles requires founder approval.
+- **Public/Backend OpSec Separation:** Public pages, static bundles (`dist/`), RSS feeds, and outbound copy never mention tech stack names, hosting providers, repository paths, internal schemas, connector keys, environment variable names, or scoring mechanics. Public copy describes customer outcomes only (curated tenders, structured bid briefs, qualification checklists, preference-matched alerts, and private workspace access).
+- **Preference-Driven Briefs:** The product surfaces objective scope, budget, deadline, buyer context, and qualification requirements against each agency's saved preferences so buyers make their own bid decisions.
+- **Zero Hardcoded LLM Models:** Source code never hardcodes LLM model identifiers or fallback model strings. Every LLM call reads model IDs strictly from environment variables (`GEMINI_MODEL`, `GROQ_MODEL`).
+- **Phase 1 Market Scope Lock:**
+  - **Active Phase 1 Markets:** United Kingdom (Find a Tender, Contracts Finder, and devolved portals), Ireland (eTenders and TED IE), Australia (AusTender and state portals), Canada (CanadaBuys and provincial portals), and English-language European Union notices (`language == "en"`).
+  - **Paused Until Phase 2:** US federal (`SAM.gov`) and non-English cross-border EU translation stay out of scope until Phase 1 clears **`30 agency signups / 2 paid trials`** and receives founder sign-off.
 
 ---
 
-## 4. Deep Tender Enrichment (CSV Key/Model Rotation + Circuit Breaker)
+## 2. System Topology and Multiplexed Cron Schedule
 
-- **Workflow:** `.github/workflows/tender-sniper-enrich-backfill.yml` (runs every 30 minutes at `:07` and `:37`; auto-disables when `remaining == 0`).
-- **How it works (`sniper/deep_enricher.py` + `sniper/backfill_enrich.py`):**
-  1. Fetches un-enriched tenders from D1 (`GET /api/internal/unenriched-tenders`).
-  2. Harvests full official notice context (UK FTS OCDS JSON or full notice HTML), deterministically extracting direct documents, buyer references, contact emails, award weights, and Q&A deadlines.
-  3. Runs env-driven LLM analysis using **comma-separated key & model rotation**:
-     - `GEMINI_API_KEY` (comma-separated keys from separate Google Cloud projects) + `GEMINI_MODEL` (comma-separated models, ordered sharpest to highest daily quota).
-     - `GROQ_API_KEY` (comma-separated keys from separate Groq organizations) + `GROQ_MODEL` (comma-separated models).
-     - Slot order iterates **models outer, keys inner** per provider (Gemini first, then Groq), so the sharpest model runs across all keys before stepping down.
-  4. **Per-Slot Circuit Breaker:** The moment any `(provider, key, model)` slot returns `HTTP 429` (quota exhausted), `404` (retired model), or `401`/`403` (bad key), that slot is cooled off for the rest of the batch and skipped immediately.
-  5. **Early Batch Stop:** Once every slot in the pool is cooled off, `AllProvidersExhaustedError` stops the loop immediately (zero wasted retries) and still syncs every tender enriched earlier in the batch to D1.
-  6. **Auto-Veto:** Non-IT notices (machinery, construction, medical hardware, etc.) are flagged `is_true_it_deliverable: false` and automatically removed from `live_tenders`.
-- **Why this design:** Both Google AI Studio and Groq enforce Free Plan quotas **independently per model** (and per Google Cloud project / Groq organization, not per key within the same project/org). Rotating multiple verified free models + keys maximizes $0 daily throughput without hammering `429` endpoints.
+### Core Infrastructure Components
 
----
+| Component | Identifier / Path | Role |
+|---|---|---|
+| **Static Web Frontend** | Cloudflare Pages (`open-it-tenders`) · `ventures/tender-sniper/web/` | Astro static site serving `https://openittenders.com/*` (574 static pages, zero client-side bundle bloat, edge security headers via `public/_headers`). |
+| **Same-Origin API & Cron Worker** | Cloudflare Worker (`open-it-tenders-api`) · `ventures/tender-sniper/worker/` | Serves `https://openittenders.com/api/*` and `www.openittenders.com/api/*`, binds to D1 (`env.DB`), handles auth, Stripe webhooks, workspace APIs, `/ops-desk/` admin endpoints, and the `*/15 * * * *` Cron multiplexer. |
+| **Primary Operational Database** | Cloudflare D1 (`open-it-tenders-db`, ID `aa332334-25d4-4764-9361-0c657abd4430`, `WEUR`) | Stores 17 operational tables across subscribers, preferences, sessions, live tenders, deep enrichments, social tracking, partner attribution, commission payouts, and verified partner leads. |
+| **Batch Compute Runners** | GitHub Actions (`.github/workflows/*.yml`) | Runs Python ingestion, deep enrichment, weekly digest generation, partner directory scraping, and FFmpeg/Playwright 9:16 video rendering triggered via GitHub `workflow_dispatch` from the Cloudflare Worker Cron. |
 
-## 5. Auth, Subscriptions & Stripe Billing
+### Single-Slot Cron Multiplexer (`*/15 * * * *` in `worker/src/index.js`)
 
-- **Same-Origin Architecture:** All API routes run on `https://openittenders.com/api/*` via Cloudflare Worker (`open-it-tenders-api`), avoiding cross-origin cookie/CORS issues.
-- **Auth:** Password-first sign-in (PBKDF2-SHA256, 100k iterations) + magic-link fallback + Cloudflare Turnstile bot protection + `HttpOnly` `oit_session` cookie (30-day TTL).
-- **Billing:** `$79/month` Pro Plan with a **3-day free trial** via Stripe Checkout + self-serve Stripe Customer Portal (`POST /api/billing/portal`).
-- **Required Stripe Webhook Events (`/api/stripe/webhook`):**
-  - `checkout.session.completed` — activates `trialing` / `pro` status and sends Maria's welcome email.
-  - `invoice.paid` — upgrades to `pro` on real cash (`amount_paid > 0`), logs `payment_events`, and writes a `pending_hold` row to `partner_commissions` (30-day hold) if referred by an active partner.
-  - `charge.refunded` & `charge.dispute.created` — automatically voids any `pending_hold` partner commission for that charge/invoice.
-  - `customer.subscription.deleted` — sets `plan_status = 'cancelled'`.
-- **Pre-Launch Gate:** Flip Stripe from Test Mode to Live Mode (`STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID_PRO`, `STRIPE_WEBHOOK_SECRET`) before Product Hunt launch (**Thursday, December 17, 2026**).
+GitHub Actions native `schedule:` triggers drop runs during `:00` and `:30` runner contention, while Cloudflare accounts limit total Worker cron slots. A single `*/15 * * * *` Cloudflare Worker Cron (`scheduled()`) drives all seven recurring operational jobs reliably:
+
+| Job | UTC Schedule | Execution Target | What It Does |
+|---|---|---|---|
+| **1. Stale Partner Lead Pruner** | Daily at `05:30 UTC` | Native D1 SQL inside Worker (0 runner minutes) | Deletes `partner_leads` rows where `status = 'email_2_sent'`, `emails_sent >= 2`, and `last_emailed_at <= now - 14 days`. |
+| **2. Daily Portal Ingestion & Digests** | Daily at `06:00 UTC` | Dispatches `tender-sniper-daily.yml` | Crawls 26 procurement portals across 5 markets, deduplicates and refines notices, runs initial deep enrichment, syncs D1 `live_tenders`, sends Maria's daily email digests and subscriber webhooks, builds and deploys Cloudflare Pages, and pings IndexNow. |
+| **3. Gradual Deep Enrichment Backfill** | Every 30 min (`:00` and `:30` UTC) | Dispatches `tender-sniper-enrich-backfill.yml` (`batch_size=25`) | Checks D1 `COUNT(*)` where `analysis_json IS NULL OR analysis_json = ''` first; dispatches a 25-tender enrichment batch only when `remaining > 0`, and skips dispatch automatically when `remaining == 0`. |
+| **4. Single-Tender Social Reel** | Every 2 hours (even hours at `:15` UTC) | Dispatches `social-media-agent.yml` | Picks an unposted deeply enriched tender (7 to 60 days remaining, 70% priced / 30% unpriced weighting), renders a 9:16 narrated MP4 reel + platform-native captions, runs `@mgr-reviewer` QA, and posts approved assets to `#social-ready`. |
+| **5. Top 3 / Top 5 Roundup Reel** | Every 4 hours (`00, 04, 08, 12, 16, 20` at `:45` UTC) | Dispatches `social-roundup-agent.yml` (`theme=auto`, `count=3` or `5`) | Rotates across 36 roundup themes with a 14-day per-tender cooldown (`roundup_featured_at`), alternates Top 3 and Top 5 countdown reels, passes `@mgr-reviewer` QA, and posts to `#social-ready`. |
+| **6. Weekly Digest & Dev.to Syndication** | Mondays at `07:45 UTC` | Dispatches `social-weekly-newsletter.yml` (`count=10`) | Publishes `/digest/YYYY-MM-DD/` on `openittenders.com`, syndicates canonical article via the official Dev.to API (`DEVTO_API_KEY`), posts LinkedIn newsletter copy to Slack, and redeploys Cloudflare Pages. |
+| **7. Partner Gatekeeper Lead Finder** | Tuesdays & Fridays at `09:15 UTC` | Dispatches `partner-lead-finder.yml` (`market=all`, `batch_links=25`) | Runs the 3-gate round-robin directory scraper (`sniper/partner_lead_finder.py`), syncs net-new MX-verified and AI-audited SME gatekeeper leads into D1 `partner_leads`, and commits updated cursor offsets to `lead_source_state.json`. |
 
 ---
 
-## 6. Partner Program: Attribution, Anti-Spoofing & Monthly Payouts
+## 3. Multi-Portal Ingestion, Refinement, and Build-Time Live D1 Sync
 
-- **Offer:** **30% recurring revenue share** (`$23.70/month` on `$79/month` Pro Plan) for as long as the referred agency stays subscribed.
-- **Target Partners:** Freelance public-sector IT bid writers, Cyber Essentials / ISO 27001 / SOC 2 / IRAP assessors, framework advisors, and fractional CTOs (`ventures/tender-sniper/output/partner-leads/adjacent-gatekeepers-leads.csv` — 504 live-verified leads, 344 named individuals).
-- **How Attribution & Anti-Spoofing Work:**
-  1. **Approved Registry (`partners` table in D1):** Partners are onboarded via `POST /api/internal/partners` with a unique `code`, `name`, `email`, corporate `domain`, `payout_method` (`wise` or `paypal`), `payout_details`, `commission_pct` (`30`), and `status` (`active` / `paused`).
-  2. **First-Touch 30-Day Lock (`Layout.astro` + `MatchPreferencesForm.astro`):** Visitor arrives with `?ref=<code>` (or `?via=<code>`). `localStorage.oit_ref` locks the **first** valid unexpired (< 30 days) code and will not overwrite it on subsequent clicks.
-  3. **Server-Side Allowlist & Anti-Self-Referral (`worker/src/index.js`):** On `/api/subscribe`, the Worker verifies `code` is `active` in `partners` and checks `!isSelfReferral(signupEmail, partner)` (blocks exact email match and matching corporate domains; allows distinct consumer emails like `gmail.com`). Random/unregistered `?ref=` codes are **silently ignored**. Once `users.referred_by` is stored in D1, it is never overwritten.
-  4. **Commission Ledger (`partner_commissions` table in D1):**
-     - Created **only on Stripe `invoice.paid`** with `amount_paid > 0` (never on free trials), deduplicated by unique `stripe_invoice_id`.
-     - Enters **`pending_hold`** with `eligible_at = paid_at + 30 days` (protects against refund/chargeback abuse).
-     - Automatically flipped to **`voided`** if Stripe fires `charge.refunded` or `charge.dispute.created`.
-- **Monthly Founder-Approved Payout Process (1st of Every Month):**
-  - **Why manual batch via Wise / PayPal instead of Stripe Connect:** Standard Stripe cannot pay external affiliates without Stripe Connect KYC onboarding and per-account fees. Founder-approved monthly batches via **Wise** (best FX for UK/IE/AU/CA + CSV batch upload) or **PayPal** keep overhead at `$0` and strictly enforce the Founder `PAYMENT` gate.
-  - **Minimum Payout Threshold:** **`$50`** (`5000` cents). Eligible balances under `$50` automatically roll over to the next month.
-  - **Monthly Runbook (3 steps):**
-    1. Open your private Founder Operations Desk (`/ops-desk/`) -> **Monthly Payouts** tab (or call `GET /api/internal/partners/payout-preview`) to review `payable_partners` (`>= $50`) and `rollover_partners` (`< $50`).
-    2. Click **Export Wise Batch CSV** (or send PayPal transfers) and execute the approved batch.
-    3. Click **Mark as Paid** per partner and paste the Wise/PayPal transaction reference to lock `status = 'paid'` in D1.
+### Per-Domain Portal Isolation and Deduplication
+- **Connector Layout:** Every procurement source lives in its own domain-scoped module under `ventures/tender-sniper/sniper/portals/<market>/<domain>.py` (`uk/`, `ie/`, `au/`, `ca/`, `eu/`), with shared platform parsers in `sniper/platforms/` only when portal software is identical. Disabling a broken portal requires editing one line or one file without disturbing the rest of the market.
+- **HTTP Resilience (`sniper/http_client.py`):** All external portal requests send full browser headers (`User-Agent`, `Accept`, `Accept-Language`, `Cache-Control`, `Sec-Fetch-*`), handle gzip decompression, back off politely on `HTTP 429` and `503`, and route through optional rotating proxies when `TENDER_SNIPER_PROXIES` is set.
+- **Cross-Portal Deduplication & Health (`sniper/dedup.py`, `sniper/health.py`):** Notices pass through 3-tier deterministic deduplication (exact UID/external reference, canonical portal URL, and normalized buyer + title + deadline signature) while `health.py` records per-portal yields and degraded endpoints.
+- **Precision Refiner (`sniper/llm_refiner.py`):** Applies deterministic non-IT word-boundary exclusions, strips `Country-City:` TED prefixes and ALL-CAPS formatting, caches decisions by SHA-256 `content_hash`, and removes non-IT false positives before D1 sync.
+
+### Permanent Build-Time Live D1 Snapshot Sync (`prebuild`)
+- **Why It Exists:** Cloudflare Pages connects to the `sluxia/labs` GitHub repository and triggers automatic builds whenever commits land on `main` (such as Worker updates, documentation commits, or cursor updates). Without a build-time sync, any commit outside the `06:00 UTC` daily run would build against whatever static `output/data/v1/active.json` snapshot was last committed to git.
+- **How It Works (`GET /api/public/active-snapshot` + `web/scripts/sync-live-snapshot.mjs`):**
+  1. `ventures/tender-sniper/web/package.json` defines `"prebuild": "node scripts/sync-live-snapshot.mjs"`, which executes automatically before every `npm run build` (locally, in GitHub Actions, and inside Cloudflare Pages auto-builds).
+  2. **6-Hour Freshness Guard:** If local `output/data/v1/manifest.json` was generated `< 6 hours` ago (for example, immediately after `cli.py run` inside `tender-sniper-daily.yml`) and `active.json` already contains numeric `days_remaining` values, `prebuild` keeps the local snapshot without making a redundant HTTP request (unless `FORCE_LIVE_SYNC=1` is set).
+  3. **Public-Safe Snapshot Endpoint (`GET /api/public/active-snapshot`):** Reads `live_tenders` from D1, strips all subscriber-only `analysis_json` intelligence, dynamically computes UTC `days_remaining` from `deadline_at`, excludes expired rows (`days_remaining < 0`) and foreign-titled EU rows, computes/preserves `fit_score` and `verdict`, sorts by `fit_score DESC`, and writes fresh `active.json` and `manifest.json` before Astro compiles static HTML.
+  4. **Override Flags:** Set `FORCE_LIVE_SYNC=1` to force a fresh D1 pull regardless of local file age, or `SKIP_LIVE_SYNC=1` for offline unit builds.
 
 ---
 
-## 6b. Founder Operations Desk (`/ops-desk/`) & Optional TOTP 2FA
+## 4. Deep Tender Enrichment and CSV Multi-Credential/Model Rotation
 
-- **Purpose:** Private visual admin dashboard with 6 horizontal tabs (**Overview**, **Partners**, **Leads**, **Monthly Payouts**, **Subscribers**, **Audit Log**), 15-row pagination on every table, minimal 1-line private footer, standardized buttons, and custom SVG dropdown chevrons.
-- **24-Hour Live Activity Pulse (`Overview`):** Displays live D1 counts for new tenders added (24h), deep enrichments completed (24h), social reels run/approved (24h), and partner leads pipeline.
-- **Partner Leads Pipeline (`partner_leads` — Migration `009_partner_leads.sql`):** Tracks verified UK/AU/CA/IE gatekeeper leads (`new` -> `email_1_sent` -> `email_2_sent` -> `replied` -> `converted`) with a **2-email max outreach cap**.
-  - **Daily Auto-Pruner (`05:30 UTC` inside Worker `scheduled()`):** Automatically deletes leads with `emails_sent >= 2` and `last_emailed_at <= now - 14 days` natively in D1 (zero runner minutes).
-  - **Twice-Weekly Lead Finder (Tue & Fri `09:15 UTC` via `.github/workflows/partner-lead-finder.yml`):** Discovers live UK/AU/CA/IE named gatekeeper leads, verifies live websites and emails, and syncs deduplicated rows directly into D1 `partner_leads` (`/ops-desk/` -> **Leads** tab).
-- **Security (4 Layers):**
-  1. **Empty static shell:** Zero user, partner, or revenue data is baked into HTML/JS; everything loads dynamically from `/api/admin/*`.
-  2. **Encrypted `ADMIN_EMAILS` Worker secret:** Every `/api/admin/*` route requires a valid `HttpOnly` `oit_session` cookie **and** `user.email ∈ ADMIN_EMAILS`. Non-admins get `HTTP 403` and see a generic `"Page not found"` screen.
-  3. **In-App TOTP 2FA Toggle (`008_admin_2fa.sql`):** Toggle **2FA: On / Off** directly inside `/ops-desk/` using any RFC 6238 authenticator app (Google Authenticator, 1Password, Authy). When enabled, new sessions must enter a 6-digit code (`/api/admin/2fa/verify`) before any `/api/admin/*` data endpoint responds.
-  4. **Zero Indexing / Zero Discovery:** Excluded from `robots.txt`, `sitemap*.xml`, `llms.txt`, header, and footer; locked down with `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet`, `Cache-Control: private, no-store`, and `<meta name="robots" content="noindex, nofollow" />`.
-
----
-
-## 7. Social Video Factory & Platform-Native Distribution
-
-- **Workflows:**
-  - `.github/workflows/social-media-agent.yml` (single-tender 9:16 reels every 2 hours)
-  - `.github/workflows/social-roundup-agent.yml` (Top 3 / Top 5 countdown reels)
-- **Copy Generation (`social/script_and_captions.py` + `social/run_roundup.py`):**
-  - Uses the shared rotating CSV `GEMINI_*` / `GROQ_*` pool with deterministic fallback.
-  - **Platform-native URL policy:**
-    - **`x`** (`<= 280` chars, multi-line) and **`linkedin`** (B2B brief, multi-line) include the **exact direct tender URL** (`https://openittenders.com/tender/<slug>/`), deterministically verified so LLMs cannot omit or mangle the slug.
-    - **`instagram`**, **`facebook`**, **`youtube_title`** (`<= 100` chars), **`youtube`** (`#Shorts` + channel bio CTA), and unified **`caption`** are strictly **zero-URL** and multi-lined (avoids unverified YouTube link restrictions and Instagram non-clickable links).
-- **Automated QA (`social/mgr_review.py`):**
-  - Hard deterministic checks (1080×1920, audio stream, duration bounds, non-blank frame 0.00s, OpSec guard, URL rules, multi-line rules) + AI rubric review via the same CSV rotator.
-  - On `APPROVED`, uploads the MP4 + **raw parseable JSON** (`slug`, `kind`, `caption`, `youtube_title`, `youtube_caption`, `instagram`, `facebook`, `linkedin`, `x`) directly to `#social-ready`.
+- **Modules:** `sniper/deep_enricher.py` and `sniper/backfill_enrich.py` (invoked during `06:00 UTC` daily ingestion and every 30 minutes via `tender-sniper-enrich-backfill.yml`).
+- **Context Harvesting:** Fetches un-enriched rows via `GET /api/internal/unenriched-tenders`, downloads full official notice HTML or UK Find a Tender OCDS JSON, and deterministically extracts direct tender pack links, buyer reference IDs, procurement contact emails, Q&A cutoff timestamps, and award weighting splits.
+- **Comma-Separated Credential and Model Pool (`build_provider_slots`):**
+  - Reads `GEMINI_API_KEY` and `GEMINI_MODEL` (comma-separated lists) plus `GROQ_API_KEY` and `GROQ_MODEL` (comma-separated lists).
+  - Both Google AI Studio (per Google Cloud project and per model) and Groq (per organization and per model) enforce Free Plan rate limits independently per model.
+  - Iterates **models in the outer loop and keys in the inner loop** per provider (Gemini pool first, Groq pool second), exhausting the highest-accuracy model across all available project keys before stepping down to higher-quota fallback models.
+- **Per-Slot Circuit Breaker and Early Batch Stop:**
+  - Any `(provider, api_key, model)` slot returning `HTTP 400`, `401`, `403`, `404`, or `429` is flagged cooled off for the remainder of the run and bypassed on subsequent tenders.
+  - If every configured slot cools off during a batch, `AllProvidersExhaustedError` halts the loop immediately without wasting retries and still upserts every tender enriched earlier in the batch to D1.
+- **Non-IT Veto & Non-Destructive Upsert:**
+  - Notices classified `is_true_it_deliverable: false` are sent in `veto_slugs` to `POST /api/internal/sync-tenders` and deleted from `live_tenders`.
+  - `POST /api/internal/sync-tenders` uses `COALESCE(excluded.analysis_json, live_tenders.analysis_json)` and `COALESCE(excluded.analyzed_at, live_tenders.analyzed_at)` and leaves `social_status` / `roundup_featured_at` untouched, so daily `06:00 UTC` portal refreshes never overwrite existing enrichments or social history.
 
 ---
 
-## 8. SEO, Content Cadence & Deployment
+## 5. Cloudflare D1 Database Schema Map (17 Tables)
 
-- **Canonical Domain:** `https://openittenders.com/` (old `sluxia.github.io/labs/` unpublished `HTTP 404`).
-- **Editorial SEO Cadence:** Publish **1–2 authored 1,200+ word guides/hubs per week** (audited via `scripts/audit_seo_guides.py` for word count, `my-voice`/banned words, zero OpSec leaks, valid JSON-LD, and neutral-daylight 16:9 editorial hero imagery).
-- **Syndication & Indexing:**
-  - 18 live RSS feeds (`/rss.xml`, `/rss/[slice].xml`, `/digest/rss.xml`) + `/feeds/` directory.
-  - Weekly `/digest/YYYY-MM-DD/` auto-published to Dev.to via official Dev.to API (`DEVTO_API_KEY`) with `canonical_url` pointing back to `openittenders.com`.
-  - Google Search Console, Bing Webmaster Tools, and IndexNow (`HTTP 200` pings after deploys).
-- **Local Preview & Deploy Rule:**
-  - Always build and preview web changes locally on `http://127.0.0.1:4323/` first; never commit, push, merge, or deploy without explicit founder approval.
-  - After merging web changes to `main`, run `CLOUDFLARE_ACCOUNT_ID=c2554c5cffe9cb7d1a979cc33bf9f391 npx wrangler pages deploy ventures/tender-sniper/web/dist --project-name open-it-tenders --branch main --commit-dirty=true` so Cloudflare Pages serves the fresh local build.
-  - For Worker changes, run D1 migrations (`wrangler d1 execute open-it-tenders-db --remote --file=...`) before deploying `open-it-tenders-api` (`wrangler deploy`).
+All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `ventures/tender-sniper/worker/migrations/002_*.sql` through `009_*.sql`:
+
+| Domain | Table | Source Migration | Identifier & Purpose |
+|---|---|---|---|
+| **Auth & Core Users** | `users` | `schema.sql` + `002`, `007`, `008` | `id` (UUID). Stores `email`, `password_hash` (PBKDF2-SHA256), `company_name`, `plan_status` (`trial`, `trialing`, `pro`, `cancelled`), `stripe_customer_id`, `stripe_subscription_id`, `referred_by` (locked first-touch partner code), `unsubscribe_token`, and admin `totp_secret` / `totp_enabled`. |
+| **Auth & Core Users** | `preferences` | `schema.sql` + `002` | `user_id`. Stores `target_markets_json`, `categories_json`, `min_value_eur`, `min_lead_days`, `must_have_keywords`, `exclude_keywords`, `digest_frequency` (`daily` / `paused`), and `last_email_sent_at` watermark. |
+| **Auth & Core Users** | `sessions` | `schema.sql` + `008` | `token_hash` (SHA-256 of `oit_session` cookie). 30-day TTL + `admin_2fa_verified_at` timestamp for `/ops-desk/` TOTP verification. |
+| **Auth & Core Users** | `magic_links` | `schema.sql` | `token_hash`. Single-use password recovery / sign-in tokens with expiry and `used_at` guard (auto-pruned when expired). |
+| **Delivery & Billing** | `delivery_log` | `schema.sql` | `id`. Audit log of daily matched digest emails sent via Resend (`tender_uids_json`, `resend_message_id`, `status`). |
+| **Delivery & Billing** | `payment_events` | `schema.sql` | `id`. Immutable log of Stripe webhook lifecycle events (`checkout.session.completed`, `invoice.paid`, `customer.subscription.deleted`, amounts, currency). |
+| **Delivery & Billing** | `contact_messages` | `schema.sql` | `id`. Stores `/contact/` and `/partners/` Turnstile-protected submissions (pending partner applications surface automatically in `/ops-desk/` -> **Partners**). |
+| **Workspace & Qualification** | `business_profiles` | `002_phase2_journey.sql` | `user_id`. Stores agency `team_size`, `annual_revenue_band`, `entity_countries_json`, and `open_to_consortium` for readiness alignment (`GO` vs `NO_GO_BLOCKER`). |
+| **Workspace & Qualification** | `capability_catalog` | `002_phase2_journey.sql` + `seed_catalog.sql` | `id`. 122+ verified certifications, security clearances, and procurement frameworks (`Cyber Essentials`, `ISO 27001`, `G-Cloud`, `DOS`, `IRAP`, `SOC 2`, etc.) plus crowdsourced custom credentials. |
+| **Workspace & Qualification** | `user_credentials` | `002_phase2_journey.sql` | `(user_id, catalog_id)`. Join table mapping each subscriber to their held certifications and frameworks. |
+| **Workspace & Qualification** | `subscriber_webhooks` | `002_phase2_journey.sql` | `id` (`user_id` unique). Outbound HTTPS webhook URL, `hmac_secret` (`X-OIT-Signature` HMAC-SHA256), `last_webhook_sent_at` watermark, and `failure_count` (SSRF-guarded). |
+| **Workspace & Qualification** | `api_keys` | `002_phase2_journey.sql` | `id`. Pro-only personal workspace tokens (`oit_live_...`), storing only `key_prefix` and SHA-256 `key_hash` with `revoked_at` rotation. |
+| **Workspace & Qualification** | `saved_tenders` | `005_saved_tenders.sql` | `(user_id, slug)`. Cross-device saved tender shortlist and per-tender notes in `/workspace/`. |
+| **Tender Vault** | `live_tenders` | `003` + `004` + `006` | `slug`. Active normalized tenders (`payload_json`, `score`/`fit_score`, `budget_eur`, `deadline_at`), subscriber-only deep intelligence (`analysis_json`, `analyzed_at`), single-reel status (`social_status`, `social_updated_at`), and roundup cooldown (`roundup_featured_at`). |
+| **Partners & Leads** | `partners` | `007_partners_and_commissions.sql` | `code`. Approved affiliate registry (`name`, `email`, corporate `domain`, `payout_method` [`wise`/`paypal`], `payout_details`, `commission_pct` [`30`], `status` [`active`/`paused`]). |
+| **Partners & Leads** | `partner_commissions` | `007_partners_and_commissions.sql` | `id` (`stripe_invoice_id` unique). Ledger of 30% recurring commissions (`pending_hold` with 30-day `eligible_at`, `paid` with `payout_batch_id` & `payout_reference`, or `voided` on refund/dispute). |
+| **Partners & Leads** | `partner_leads` | `009_partner_leads.sql` | `id` (`email` unique). MX-verified SME gatekeeper outreach pipeline (`contact_name`, `role`, `business_name`, `website`, `country`, `category`, `personalization_note`, `source_url`, `status`, `emails_sent`, `last_emailed_at`, `replied_at`). |
+
+---
+
+## 6. Secrets and Environment Variables Inventory
+
+Never commit secret values to git or print secret names in public web pages.
+
+### 6A. Cloudflare Worker (`open-it-tenders-api`)
+
+| Name | Kind | Purpose |
+|---|---|---|
+| `DB` | D1 Binding (`wrangler.toml`) | Binds `open-it-tenders-db` (`aa332334-25d4-4764-9361-0c657abd4430`). |
+| `APP_ORIGIN` | Plaintext Var (`wrangler.toml`) | Canonical origin (`https://openittenders.com`). |
+| `FROM_EMAIL` | Plaintext Var (`wrangler.toml`) | `Maria at Open IT Tenders <maria@mail.openittenders.com>`. |
+| `REPLY_TO_EMAIL` | Plaintext Var (`wrangler.toml`) | `maria@openittenders.com`. |
+| `SUPPORT_EMAIL` | Plaintext Var (`wrangler.toml`) | `support@openittenders.com`. |
+| `ADMIN_EMAILS` | Encrypted Secret | Comma-separated founder email allowlist gating `/api/admin/*` and `/ops-desk/`. |
+| `INTERNAL_DIGEST_SECRET` | Encrypted Secret | Shared constant-time bearer/header secret authenticating `/api/internal/*` calls from GitHub Actions. |
+| `RESEND_API_KEY` | Encrypted Secret | Sends Maria's daily matched digests, password recovery links, welcome emails, and contact notifications via verified `mail.openittenders.com`. |
+| `STRIPE_SECRET_KEY` | Encrypted Secret | Creates 3-day free trial `$79/mo` Checkout sessions and Stripe Customer Portal links (currently Test Mode until pre-launch flip). |
+| `STRIPE_PRICE_ID_PRO` | Encrypted Secret | Stripe recurring price ID for the `$79/month` Pro Plan. |
+| `STRIPE_WEBHOOK_SECRET` | Encrypted Secret | Verifies `Stripe-Signature` HMAC-SHA256 on `POST /api/webhooks/stripe`. |
+| `TURNSTILE_SECRET_KEY` | Encrypted Secret | Server-side verification for Cloudflare Turnstile widgets on `/signin/`, `/#access`, `/contact/`, and `/partners/`. |
+| `GITHUB_DISPATCH_TOKEN` | Encrypted Secret | Fine-grained GitHub token allowing Worker `scheduled()` to trigger `workflow_dispatch` runs on `sluxia/labs`. |
+| `GITHUB_REPO` | Optional Var | Defaults to `sluxia/labs`. |
+
+### 6B. GitHub Actions (`sluxia/labs` Repository Variables & Secrets)
+
+| Name | Kind | Used By | Purpose |
+|---|---|---|---|
+| `GEMINI_MODEL` | Repo Variable | Enrichment, Social, Lead Auditor | Comma-separated Gemini model list ordered sharpest to highest Free Plan quota (zero hardcoded defaults). |
+| `GROQ_MODEL` | Repo Variable | Enrichment, Social, Lead Auditor | Comma-separated Groq model list ordered sharpest to highest Free Plan quota (zero hardcoded defaults). |
+| `GEMINI_API_KEY` | Repo Secret | Enrichment, Social, Lead Auditor | Comma-separated Google AI Studio keys across distinct Google Cloud projects. |
+| `GROQ_API_KEY` | Repo Secret | Enrichment, Social, Lead Auditor | Comma-separated Groq API keys across distinct Groq organizations. |
+| `INTERNAL_DIGEST_SECRET` | Repo Secret | All internal sync workflows | Authenticates requests to `https://openittenders.com/api/internal/*`. |
+| `CLOUDFLARE_API_TOKEN` | Repo Secret | Daily & Weekly workflows | Deploys static builds to Cloudflare Pages (`open-it-tenders`). |
+| `CLOUDFLARE_ACCOUNT_ID` | Repo Secret | Daily & Weekly workflows | Cloudflare account identifier (`c2554c5cffe9cb7d1a979cc33bf9f391`). |
+| `RESEND_API_KEY` | Repo Secret | Daily workflow | Enables transactional/digest email dispatch checks. |
+| `PEXELS_API_KEY` | Repo Secret | Social workflows | Fetches background B-roll clips for 9:16 vertical reels. |
+| `DEVTO_API_KEY` | Repo Secret | Weekly newsletter workflow | Auto-publishes Monday `/digest/YYYY-MM-DD/` articles to Dev.to with `canonical_url` pointing back to `openittenders.com`. |
+| `TENDER_SNIPER_PROXIES` | Repo Secret (Optional) | Daily & Lead Finder workflows | Optional comma-separated rotating proxy URLs for `sniper/http_client.py` (falls back to direct browser-header requests when unset). |
+| `SLACK_BOT_TOKEN` & `SLACK_CH_*` | Repo Secrets | Social, Ops & PR notifications | Posts MP4 + raw JSON payloads to `#social-ready` (`SLACK_CH_SOCIAL`) and status alerts to `#ops`, `#reviews`, `#tasks`, and `#founder-gates`. |
+
+---
+
+## 7. Authentication, Subscriber Delivery, and Stripe Billing
+
+- **Same-Origin API (`https://openittenders.com/api/*`):** Eliminates cross-domain cookies, preflight latency, and browser redirect warnings.
+- **Authentication:** Password-first registration and sign-in (`PBKDF2-SHA256`, 100,000 iterations, random 16-byte salt) with single-use magic-link password recovery (2-minute cooldown, 3/hour rate cap), Cloudflare Turnstile verification, and 30-day `HttpOnly; Secure; SameSite=Lax` `oit_session` cookies.
+- **Daily Watermark Delivery (`sniper/dispatch_daily.py` -> `POST /api/internal/send-digests`):**
+  - Matches active `trialing` and `pro` users against tenders added or updated after each user's `preferences.last_email_sent_at` and `subscriber_webhooks.last_webhook_sent_at` watermarks so subscribers never receive duplicate alerts.
+  - Sends branded HTML briefings from `Maria at Open IT Tenders <maria@mail.openittenders.com>` and signs outbound HTTPS webhook deliveries with `X-OIT-Signature` (`HMAC-SHA256`), blocking private/loopback IPs against SSRF.
+- **Stripe Subscription Lifecycle (`POST /api/webhooks/stripe`):**
+  - `checkout.session.completed`: Links `stripe_customer_id` and `stripe_subscription_id`, sets `plan_status = 'trialing'` (or `'pro'`), logs `payment_events`, and sends Maria's welcome email with initial matched tenders.
+  - `invoice.paid`: When `amount_paid > 0`, upgrades `plan_status = 'pro'`, logs `payment_events`, and records a 30% `pending_hold` commission in `partner_commissions` (`eligible_at = paid_at + 30 days`) if `users.referred_by` maps to an active partner.
+  - `charge.refunded` and `charge.dispute.created`: Automatically updates any `pending_hold` commission matching that `stripe_charge_id` or `stripe_invoice_id` to `voided`.
+  - `customer.subscription.deleted`: Sets `plan_status = 'cancelled'`.
+
+---
+
+## 8. Partner Program, 3-Gate Lead Pipeline, and Monthly Payouts
+
+### Attribution, Anti-Spoofing, and Payout Rules
+- **Commission Structure:** **30% recurring revenue share** (`$23.70/month` per `$79/month` Pro subscriber) for the lifetime of the subscription.
+- **First-Touch 30-Day Browser Lock:** Visitors arriving with `?ref=<code>` or `?via=<code>` store `{ code, ts }` in `localStorage.oit_ref` (`Layout.astro`). Existing unexpired (< 30 days) codes are never overwritten by later clicks.
+- **Server-Side Allowlist & Self-Referral Block:** During signup, the Worker checks that `code` exists with `status = 'active'` in `partners` and runs `!isSelfReferral(signupEmail, partner)` (blocks exact email matches and matching corporate domains while permitting distinct consumer providers such as `gmail.com`). Unregistered codes are ignored silently, and `users.referred_by` is immutable once set.
+- **Founder-Approved Monthly Payouts:** Paid manually on the **1st of each month** via **Wise** (batch CSV upload) or **PayPal** after a **30-day refund hold** (`eligible_at <= now`), subject to a **`$50` (`5000` cents) minimum payout threshold** (smaller eligible balances automatically roll over).
+
+### 3-Gate Partner Gatekeeper Lead Finder (`sniper/partner_lead_finder.py`)
+Runs every Tuesday and Friday at `09:15 UTC` via `.github/workflows/partner-lead-finder.yml` with **zero AI used for web discovery**:
+1. **Stateful Git-Backed Round-Robin Cursor (`output/partner-leads/lead_source_state.json`):**
+   - Tracks 8 verified static-HTML industry directories across English-speaking Europe, the UK, Australia, and Canada (`eu_ecso_members`, `eu_be_cyber_coalition`, `au_crest_approved`, `ca_security_consultants`, `uk_nwcsc_members`, `ca_ncc_members`, `eu_digital_sme`, `uk_ukc3_clusters`).
+   - Selects the least-recently-run `active` directory (`last_run_at` ascending). If a directory times out or returns 0 parseable external links, the scraper skips automatically to the next active directory in the queue.
+   - Calls `GET /api/internal/leads/domains` before crawling so domains and emails already present in D1 `partner_leads` or `partners` cost zero external HTTP requests.
+   - Crawls one polite slice (`batch_links = 25` starting at `cursor_offset`) across `/`, `/about`, `/team`, and `/contact`, advances `cursor_offset`, and flips `status` to `"exhausted"` once `cursor_offset >= total_links` or `consecutive_zero_new >= 2`.
+2. **Gate 1 (Deterministic ICP and Asset Hygiene):**
+   - Rejects `.gov`, `.edu`, `.ac.uk`, `.mil`, social platforms, CDNs, job boards, Big-4/global system integrators (`deloitte.com`, `accenture.com`, `ibm.com`, `capgemini.com`, etc.), universities/foundations/councils (`NON_PARTNER_TITLE_RE`), asset filenames (`.png`, `.svg`, `.js`, `.pdf`), and non-outreach mailboxes (`noreply@`, `privacy@`, `dpo@`, `support@`, `billing@`, `careers@`, `security@`).
+3. **Gate 2 (DNS `MX` Mail-Server Verification via `has_valid_mx_record`):**
+   - Queries Cloudflare DNS-over-HTTPS (`https://cloudflare-dns.com/dns-query?name=<domain>&type=MX`) for every candidate email and drops any domain without active `MX` records (including null-MX `0 .`), preventing hard bounces before D1 insertion.
+4. **Gate 3 (20-Lead Batch AI ICP & Irregularity Auditor via `ai_audit_leads_batch`):**
+   - Sends already-scraped, MX-verified candidates in compact batches of `<= 20` leads to the rotating CSV `GEMINI_*` -> `GROQ_*` pool to reject non-ICP organizations (oversized enterprises, public agencies, non-profits, consumer shops, or malformed records) and clean `contact_name`, `business_name`, `role`, and a 1-sentence `personalization_note` grounded strictly in the scraped page excerpt.
+   - Syncs approved rows into D1 via `POST /api/internal/leads/sync` (`INSERT OR IGNORE` on unique `email`).
+
+---
+
+## 9. Founder Operations Desk (`/ops-desk/`) and Optional TOTP 2FA
+
+- **URL:** `https://openittenders.com/ops-desk/` (`ventures/tender-sniper/web/src/pages/ops-desk.astro`).
+- **6 Operational Tabs (15-Row Pagination + Click-to-Toggle `(?)` Helper Tooltips):**
+  1. **Overview:** Live MRR, active Pro vs. trialing subscribers, tender enrichment progress by region, partner commission buckets, and **24-Hour Live Activity Pulse** (new tenders 24h, deep enrichments 24h, social reels run/approved 24h, partner leads pipeline).
+  2. **Partners:** Pending `/partners/` applications with 1-click **Approve**, `+ Add Partner` modal (`640px`), active/paused toggle, and referral link copy (`/?ref=<code>` and `/tools/readiness-check/?ref=<code>`).
+  3. **Leads:** Searchable, filterable view of all MX-verified `partner_leads` (`new`, `email_1_sent`, `email_2_sent`, `replied`, `converted`), inline status updates enforcing the 2-email cap, and 1-click **Prune Stale (14d+)** button.
+  4. **Monthly Payouts:** Splits eligible commissions (`eligible_at <= current_utc`) into `Payable (>= $50)` and `Rolling Over (< $50)`, exports a ready-to-upload **Wise Batch CSV**, and records transaction references via **Mark as Paid**.
+  5. **Subscribers:** Searchable subscriber table showing plan status, company, referral attribution (`referred_by`), and signup date.
+  6. **Audit Log:** Recent commission ledger entries (`pending_hold`, `paid`, `voided`) and recent signups.
+- **4-Layer Stealth and Access Security:**
+  1. **Zero Data in Static HTML:** The static page serves an empty shell; all metrics load exclusively from `/api/admin/*`.
+  2. **Encrypted `ADMIN_EMAILS` Gate:** Every `/api/admin/*` route verifies a valid `HttpOnly` `oit_session` cookie whose user email matches `env.ADMIN_EMAILS`. Unauthenticated or non-admin visitors receive `HTTP 403` and see a generic `"Page not found"` view.
+  3. **In-App RFC 6238 TOTP 2FA Toggle (`2FA: On / Off`):** Admins can enable or disable 6-digit authenticator 2FA (Google Authenticator, 1Password, Authy) directly from the top bar (`/api/admin/2fa/setup`, `/enable`, `/disable`, `/verify`). When `totp_enabled == 1`, every new browser session must verify a live 6-digit TOTP code (`±1` 30-second window) before any `/api/admin/*` data endpoint responds.
+  4. **Zero Indexing:** Blocked in `robots.txt`, omitted from all XML/HTML sitemaps, `llms.txt`, navigation, and footers, and served with `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet`, `Cache-Control: private, no-store`, and `<meta name="robots" content="noindex, nofollow" />`.
+
+---
+
+## 10. Social Video Factory and SEO Content Standards
+
+- **9:16 Vertical Video Factory (`ventures/tender-sniper/social/`):**
+  - Single-tender reels (`social-media-agent.yml`, every 2h) and themed Top 3 / Top 5 roundup reels (`social-roundup-agent.yml`, every 4h across 36 themes with 14-day tender cooldown).
+  - Voiceover scripts always pronounce **`Open I T Tenders dot com`**, spell out numbers/currencies/dates in words, strip raw procurement reference codes, hold 5 seconds on the opening title, and close on the trial CTA button.
+  - **Platform-Native Caption Rules (`script_and_captions.py`, `run_roundup.py`):**
+    - **`x`** (`<= 280` chars, multi-line) and **`linkedin`** (multi-line B2B brief) include and deterministically enforce the exact direct tender URL (`https://openittenders.com/tender/<slug>/`).
+    - **`instagram`**, **`facebook`**, **`youtube_title`** (`<= 100` chars), **`youtube`** (`#Shorts` + bio CTA), and unified **`caption`** contain **zero URLs** and multi-line formatting.
+  - **Deterministic + AI QA Gate (`social/mgr_review.py`):** Verifies `1080x1920` resolution, audio stream presence, duration bounds, non-blank `0.00s` frame, zero OpSec leaks, and per-platform URL/newline compliance, with 1 automatic self-healing retry before posting the MP4 + raw parseable JSON (`slug`, `kind`, `caption`, `youtube_title`, `youtube_caption`, `instagram`, `facebook`, `linkedin`, `x`) to `#social-ready`.
+- **Editorial SEO & Syndication Standards:**
+  - Authored guides and buyer/capability hubs must exceed **1,200 words**, include a neutral-daylight 16:9 editorial hero image, embed live matching tenders, define 5 custom FAQs (`Article` + `FAQPage` + `CollectionPage` + `BreadcrumbList` JSON-LD), and pass `python3 ventures/tender-sniper/scripts/audit_seo_guides.py` (`my-voice`, `banned.yaml`, and OpSec audit).
+  - Publish **1 to 2 authored guides per week** on a gradual cadence (no bulk dumps), complemented by 18 RSS feeds (`/feeds/`) and Monday Dev.to canonical syndication.
+
+---
+
+## 11. Founder Operational Runbooks
+
+### Runbook A: 1st-of-Month Partner Payouts (Wise / PayPal)
+1. Sign in at `https://openittenders.com/signin/` with your founder email and open `https://openittenders.com/ops-desk/` (enter your 6-digit authenticator code if 2FA is ON).
+2. Open the **Monthly Payouts** tab and review **Payable (`>= $50`, 30-day hold cleared)** vs. **Rolling Over (`< $50`)**.
+3. Click **Export Wise Batch CSV** to download Wise-formatted payouts (and send any PayPal payouts manually).
+4. Upload the CSV in Wise Business, approve the transfer batch, then click **Mark as Paid** next to each paid partner in `/ops-desk/` and paste the Wise/PayPal transaction ID to lock `status = 'paid'` in D1.
+
+### Runbook B: Flipping Stripe from Test Mode to Live Mode
+1. In Stripe Dashboard (Live Mode), create or verify the **`$79/month` Pro Plan** recurring price (with 3-day trial enabled in Checkout creation) and copy the `price_...` ID.
+2. In Stripe Dashboard -> **Developers -> Webhooks**, add live endpoint **`https://openittenders.com/api/webhooks/stripe`** subscribed to these **5 events**:
+   - `checkout.session.completed`
+   - `invoice.paid`
+   - `charge.refunded`
+   - `charge.dispute.created`
+   - `customer.subscription.deleted`
+3. Update the three encrypted Worker secrets on `open-it-tenders-api`:
+   ```bash
+   CLOUDFLARE_ACCOUNT_ID=c2554c5cffe9cb7d1a979cc33bf9f391 npx wrangler secret put STRIPE_SECRET_KEY --config ventures/tender-sniper/worker/wrangler.toml
+   CLOUDFLARE_ACCOUNT_ID=c2554c5cffe9cb7d1a979cc33bf9f391 npx wrangler secret put STRIPE_PRICE_ID_PRO --config ventures/tender-sniper/worker/wrangler.toml
+   CLOUDFLARE_ACCOUNT_ID=c2554c5cffe9cb7d1a979cc33bf9f391 npx wrangler secret put STRIPE_WEBHOOK_SECRET --config ventures/tender-sniper/worker/wrangler.toml
+   ```
+4. Submit one live trial checkout on `https://openittenders.com/#access`, confirm `/ops-desk/` -> **Subscribers** shows `trialing` and Stripe Webhook delivery returns `HTTP 200`, then cancel the verification trial in Stripe Customer Portal.
+
+### Runbook C: Rotating Free Gemini / Groq Credentials and Models
+- **Adding or replacing models (no code edit needed):**
+  ```bash
+  gh variable set GEMINI_MODEL --repo sluxia/labs --body "model-primary,model-secondary,model-high-quota"
+  gh variable set GROQ_MODEL --repo sluxia/labs --body "model-primary,model-secondary"
+  ```
+- **Rotating comma-separated API keys (use separate Google Cloud projects / Groq orgs for independent Free Plan quotas):**
+  ```bash
+  gh secret set GEMINI_API_KEY --repo sluxia/labs --body "key_proj_1,key_proj_2,key_proj_3"
+  gh secret set GROQ_API_KEY --repo sluxia/labs --body "key_org_1,key_org_2"
+  ```
+
+### Runbook D: Adding New Partner Directories to the Lead Finder
+1. Verify the candidate URL renders static external member links (`HTTP 200` via `sniper/http_client.py`, not an empty client-rendered SPA shell) and targets boutique SME bid writers, Cyber Essentials / ISO 27001 / IRAP / SOC 2 assessors, or fractional CTOs in UK, IE, AU, CA, or English-speaking EU.
+2. Append an entry to `sources` in `ventures/tender-sniper/output/partner-leads/lead_source_state.json` with `"status": "active"`, `"cursor_offset": 0`, `"consecutive_zero_new": 0`, and `"last_run_at": ""`.
+3. Run `pytest ventures/tender-sniper/tests/test_partner_lead_finder.py` and merge via PR; the Tue/Fri `09:15 UTC` job will pick it up automatically in round-robin order.
+
+### Runbook E: Local Preview, D1 Migrations, and Deployment
+- **Google Drive Sync Note:** If working on a macOS Google Drive File Provider mount where `.git/objects/pack` or `node_modules` dehydrate, run git, test, build, and deploy commands inside a clean local-disk clone (for example under `/private/var/folders/.../opencode/labs-deploy`).
+- **1. Local Web Build & Preview (Mandatory Before Any Push):**
+  ```bash
+  npm --prefix ventures/tender-sniper/web run build
+  npm --prefix ventures/tender-sniper/web run preview -- --host 127.0.0.1 --port 4323
+  ```
+  *(Note: `prebuild` automatically pulls today's live D1 public snapshot via `/api/public/active-snapshot` whenever local `manifest.json` is older than 6 hours.)*
+- **2. Run Tests Before Merging:**
+  ```bash
+  node --test ventures/tender-sniper/worker/tests/worker.test.mjs
+  PYTHONPATH=ventures/tender-sniper pytest ventures/tender-sniper/tests/
+  ```
+- **3. Apply D1 Migrations & Deploy Worker (When `worker/` Is Updated):**
+  ```bash
+  CLOUDFLARE_ACCOUNT_ID=c2554c5cffe9cb7d1a979cc33bf9f391 npx wrangler d1 execute open-it-tenders-db --remote --file=ventures/tender-sniper/worker/migrations/<NNN_name>.sql
+  CLOUDFLARE_ACCOUNT_ID=c2554c5cffe9cb7d1a979cc33bf9f391 npx wrangler deploy --config ventures/tender-sniper/worker/wrangler.toml
+  ```
+- **4. Deploy Static Web Build to Cloudflare Pages (After PR Merge & Approval):**
+  ```bash
+  CLOUDFLARE_ACCOUNT_ID=c2554c5cffe9cb7d1a979cc33bf9f391 npx wrangler pages deploy ventures/tender-sniper/web/dist --project-name open-it-tenders --branch main --commit-dirty=true
+  ```

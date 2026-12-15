@@ -66,6 +66,15 @@ Persistent project memory for all agents working in `sluxia/labs`. Append new da
 - **Founder rule:** Never send bare custom bot User-Agents (like `SluxiaTenderSniper/0.1`) to external portals — AusTender and CanadaBuys both returned `HTTP 403` solely because of the bot User-Agent, while returning `HTTP 200` immediately with standard browser headers.
 - **Rule going forward:** Every external HTTP request must send a complete, realistic browser header profile (`User-Agent`, `Accept`, `Accept-Language`, `Cache-Control`, `Sec-Fetch-*` where appropriate) plus polite pacing and retry/backoff on `429`/`503`. Build clean optional rotating-proxy support (via env/secret pool, e.g. `TENDER_SNIPER_PROXIES`, defaulting to direct when unset) so if a GitHub Actions IP is ever throttled or blocked, proxy rotation activates with zero code changes (any paid proxy service still requires a Founder `PAYMENT` gate).
 
+### 2026-12-15 — Permanent Build-Time Live D1 Snapshot Sync (`prebuild`) for Cloudflare Pages
+- **What went wrong:** Pushing non-data commits to `main` triggered Cloudflare Pages' automatic GitHub build against git's committed `output/data/v1/active.json` (`2026-12-13`), reverting the live site's tender count and date; and the initial `/api/public/active-snapshot` response omitted `days_remaining` and saved `score = 0` instead of `fit_score`.
+- **Rule going forward:** Keep `prebuild` (`web/scripts/sync-live-snapshot.mjs` -> `GET /api/public/active-snapshot`) wired into `web/package.json` with a `< 6h` local freshness guard, dynamic UTC `days_remaining`, expired (`days_remaining < 0`) and foreign-titled EU filtering, and `fit_score` preservation so every local, CI, and Cloudflare Pages build compiles fresh live D1 tenders with zero subscriber `analysis_json` leakage.
+
+### 2026-12-15 — 3-Gate Partner Lead Discovery (Zero AI Discovery + Mandatory DNS `MX` Verification)
+- **Founder rule:** Never use LLMs to search or invent partner leads, never allow bounceable emails into D1 `partner_leads`, enforce a strict 2-email outreach cap with automatic 14-day stale-lead deletion, and rotate gently across official directories without hammering a single site.
+- **Rule going forward:** `sniper/partner_lead_finder.py` runs strictly via git-backed round-robin cursor state (`output/partner-leads/lead_source_state.json`), pre-skipping domains already in D1 (`GET /api/internal/leads/domains`) and passing every candidate through three gates before D1 insert: (1) deterministic ICP/mega-corp/university/asset filtering, (2) Cloudflare DoH DNS `MX` mail-server verification, and (3) a `<= 20`-lead batch AI ICP & irregularity audit using the comma-separated `GEMINI_*` / `GROQ_*` CSV slot rotator (`400`/`401`/`403`/`404`/`429` circuit breaker, zero hardcoded model names).
+
+
 
 
 

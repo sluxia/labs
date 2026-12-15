@@ -2,9 +2,9 @@
 
 **Last updated:** 2026-12-15  
 **Production Domain:** `https://openittenders.com`  
-**Cloudflare Account:** `Obinnanwachuya@gmail.com` (`c2554c5cffe9cb7d1a979cc33bf9f391`) · Pages Project: `open-it-tenders` · Worker: `open-it-tenders-api`  
-**Operating Manual:** See [`OPERATIONS.md`](./OPERATIONS.md) for how every system works and why each decision was made.  
-**Current Live Snapshot:** `589` active IT tenders in D1 (`158+` deeply enriched and draining automatically) across 5 Phase 1 English markets (`433` static pages built)
+**Cloudflare Account ID:** `c2554c5cffe9cb7d1a979cc33bf9f391` · Pages Project: `open-it-tenders` · Worker: `open-it-tenders-api` · D1: `open-it-tenders-db`  
+**Operating Manual:** See [`OPERATIONS.md`](./OPERATIONS.md) for how every system runs, full cron/D1/secrets tables, and founder runbooks.  
+**Current Live Snapshot:** `440` public active English IT tenders on `openittenders.com` (`523` rows in D1 `live_tenders`, `342+` deeply enriched and draining every 30m) · `505 / 505` DNS `MX`-verified partner leads in D1 · `574` static pages built
 
 ---
 
@@ -29,6 +29,9 @@
 | ✅ Done | **Editorial UI Polish & Brief Formatting (PR #123–#125)** | Split editorial hero + 2×2 Live Market Pulse card, unified 1-row filter bar (`Search + Markets + Categories + Criteria`), 2-column tender detail page with sticky summary card (`1.75rem` serif budget hero), full-card clickable `.ledger-row` (`z-index: 2`), content-width footer dividers, generous vertical padding on brief body dividers, clean `Award scoring split` fallback (`Weight in tender pack`), human-readable UTC `Key dates`, and humanized OCDS document titles. |
 | ✅ Done | **Multi-Key/Model CSV Enricher & Platform-Native Social Factory (PR #126–#127)** | Added comma-separated `GEMINI_API_KEY`/`GEMINI_MODEL` and `GROQ_API_KEY`/`GROQ_MODEL` slot rotation + per-slot `429`/`404`/`401`/`403` circuit breaker + early batch stop (`10/10` live test passed, zero failures). Upgraded `script_and_captions.py`, `run_roundup.py`, and `mgr_review.py` to use the same CSV rotator and output platform-native captions (direct tender URLs on **X** & **LinkedIn**, strictly zero URLs on **Instagram**, **Facebook**, **YouTube Shorts**, and unified `caption`, raw parseable JSON to `#social-ready`). |
 | ✅ Done | **Partner Registry, Anti-Spoofing & Monthly Payout Ledger (`007_partners_and_commissions.sql`)** | Added D1 `partners` allowlist, `users.referred_by` first-touch lock (30-day browser window + server-side allowlist + corporate-domain/email anti-self-referral guard), Stripe webhook auto-ledger (`invoice.paid` -> 30-day `pending_hold`; `charge.refunded`/`charge.dispute.created` -> auto-`voided`), and `/api/internal/partners*` admin routes for monthly founder-approved Wise/PayPal payouts (`$50` min threshold, rollover under `$50`). Documented all operational decisions in [`OPERATIONS.md`](./OPERATIONS.md). |
+| ✅ Done | **Founder Operations Desk `/ops-desk/` & Optional TOTP 2FA (PR #129–#132)** | Applied D1 migrations `008_admin_2fa.sql` and `009_partner_leads.sql`; built private unindexed 6-tab `/ops-desk/` (**Overview** 24h live pulse, **Partners**, **Leads**, **Monthly Payouts** with Wise Batch CSV export + Mark Paid, **Subscribers**, **Audit Log**), gated by encrypted `ADMIN_EMAILS` + in-app RFC 6238 TOTP `2FA: On / Off` toggle, 15-row pagination, click-to-toggle `(?)` tooltips, minimal footer, global custom SVG `<select>` chevrons, and standardized button padding. |
+| ✅ Done | **3-Gate Round-Robin Partner Lead Finder & DNS `MX` Verification (PR #133–#140)** | Built `sniper/partner_lead_finder.py`, `.github/workflows/partner-lead-finder.yml` (Tue/Fri `09:15 UTC`), daily `05:30 UTC` native D1 14-day stale-lead auto-pruner, and git-backed cursor state (`lead_source_state.json`) across 8 verified static EU/UK/AU/CA directories (`~737` links) with Gate 1 deterministic ICP/asset hygiene, Gate 2 Cloudflare DoH DNS `MX` verification, and Gate 3 20-lead batch AI ICP auditor (`505 / 505` MX-verified leads live in D1). |
+| ✅ Done | **Permanent Build-Time Live D1 Snapshot Sync `prebuild` (PR #141–#143)** | Added `GET /api/public/active-snapshot` (public-safe D1 projection with dynamic UTC `days_remaining`, `fit_score` ranking, and expired/non-English EU filtering) + `web/scripts/sync-live-snapshot.mjs` (`prebuild` with `< 6h` local freshness guard) so Cloudflare Pages GitHub auto-builds can never revert `openittenders.com` to stale committed JSON snapshots. |
 
 ---
 
@@ -42,6 +45,9 @@
 4. **Strict OpSec Separation:** Zero disclosure of tech stack, hosting, internal schemas, or protocols in any public web page or outbound copy.
 5. **Phase 1 Market Lock:** Rich English markets only (`UK`, `IE`, `AU`, `CA`, `EU_EN`) until reaching the validation milestone (`30 agency signups / 2 paid trials`).
 6. **Authenticated Subscriber MCP Roadmap:** Expose an authenticated MCP server for paying subscribers once core delivery + hardening is complete (kept strictly behind paid auth and off public marketing copy).
+7. **Single Multiplexed Cloudflare Worker Cron (`*/15 * * * *`):** Drives all 7 scheduled jobs (daily `05:30` native D1 stale-lead pruning, `06:00` portal sync & digests, 30m enrichment backfill, 2h single reels, 4h roundup reels, Mon `07:45` weekly `/digest/` + Dev.to API, Tue/Fri `09:15` partner lead finder) from 1 Worker cron slot.
+8. **3-Gate Partner Lead Pipeline & Manual Monthly Payouts:** Zero AI for lead discovery; every lead passes deterministic ICP filtering + Cloudflare DoH DNS `MX` verification + 20-lead batch AI ICP audit before entering D1 (`2`-email cap, 14-day stale pruning). Partner commissions (`30%` recurring) clear a 30-day refund hold and `$50` threshold before founder-approved 1st-of-month Wise/PayPal batch payouts.
+9. **Build-Time Live D1 Snapshot Sync (`prebuild`):** Every `astro build` automatically syncs live public-safe tenders from `/api/public/active-snapshot` unless local `manifest.json` is `< 6 hours` old.
 
 ---
 
