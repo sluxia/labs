@@ -338,30 +338,51 @@ def _clean_summary(text: str, max_chars: int = 220) -> str:
     return f"{cut}..."
 
 
+URL_FORBIDDEN_RE = re.compile(
+    r"(https?://\S+|www\.\S+|\b[a-z0-9-]+\.(?:com|org|net|io|co\.uk|gov\.uk)/\S*)",
+    re.I,
+)
+
+
+def strip_urls(text: str) -> str:
+    """Remove raw URLs from social captions while preserving clean line breaks."""
+    cleaned = URL_FORBIDDEN_RE.sub("", text or "")
+    lines = [re.sub(r"[ \t]{2,}", " ", ln).strip() for ln in cleaned.splitlines()]
+    out = "\n".join(lines)
+    return re.sub(r"\n{3,}", "\n\n", out).strip()
+
+
 def validate_social_copy(bundle: dict[str, Any]) -> dict[str, Any]:
-    """Validate OpSec compliance and platform length constraints."""
+    """Validate OpSec compliance, multi-line zero-URL captions, and YouTube Shorts copy."""
     script = str(bundle.get("voiceover_script") or "").strip()
     captions = dict(bundle.get("captions") or {})
-    for field_name, val in [("voiceover_script", script), *[(f"captions.{k}", str(v)) for k, v in captions.items()]]:
+    unified = strip_urls(str(bundle.get("caption") or captions.get("x") or "").strip())
+    for field_name, val in [
+        ("voiceover_script", script),
+        ("caption", unified),
+        *[(f"captions.{k}", str(v)) for k, v in captions.items()],
+    ]:
         match = OPSEC_FORBIDDEN_RE.search(val)
         if match:
             raise ValueError(f"OpSec violation in {field_name}: forbidden term '{match.group(0)}'")
 
-    x_cap = str(captions.get("x") or "").strip()
-    if len(x_cap) > 280:
-        # Trim cleanly at word boundary while preserving URL if present
-        captions["x"] = _clean_summary(x_cap, 277)
+    cleaned_caps = {
+        "linkedin": strip_urls(str(captions.get("linkedin") or "")),
+        "instagram": strip_urls(str(captions.get("instagram") or "")),
+        "facebook": strip_urls(str(captions.get("facebook") or "")),
+        "x": strip_urls(str(captions.get("x") or "")),
+        "youtube_title": strip_urls(str(captions.get("youtube_title") or ""))[:100].strip(),
+        "youtube": strip_urls(str(captions.get("youtube") or "")),
+    }
+
+    if len(cleaned_caps["x"]) > 280:
+        cleaned_caps["x"] = _clean_summary(cleaned_caps["x"], 277)
 
     return {
         "voiceover_script": normalize_voiceover_for_speech(script),
         "theme": str(bundle.get("theme") or "dark"),
-        "caption": str(bundle.get("caption") or captions.get("x") or "").strip(),
-        "captions": {
-            "linkedin": str(captions.get("linkedin") or "").strip(),
-            "instagram": str(captions.get("instagram") or "").strip(),
-            "facebook": str(captions.get("facebook") or "").strip(),
-            "x": str(captions.get("x") or "").strip(),
-        },
+        "caption": unified,
+        "captions": cleaned_caps,
     }
 
 
@@ -393,7 +414,7 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
     parts.append(variant["closer"])
     voiceover = normalize_voiceover_for_speech(" ".join(parts))
 
-    # Build captions strictly from known fields (never print "Undisclosed budget" or "Open deadline")
+    # Build multi-line, zero-URL captions strictly from known fields
     headline_prefix = f"{budget_str} {region}" if budget_str else region
     meta_lines = [f"Buyer: {buyer}"]
     if budget_str:
@@ -402,49 +423,57 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
         meta_lines.append(f"Deadline: {deadline_str}")
 
     li_sections = [
-        f"{headline_prefix} Public-Sector IT Opportunity: {title}",
+        f"{headline_prefix} Public-Sector IT Opportunity: {spoken_title}",
         "\n".join(meta_lines),
     ]
     if caption_summary:
         li_sections.append(caption_summary)
-    li_sections.append(f"View the full brief & start a 3-day free trial for daily matched tenders: {url}")
+    li_sections.append("Read the full structured bid brief and start your 3-day free trial via the link in bio.")
     li_sections.append("#PublicSectorIT #GovTech #ITTenders #SoftwareAgencies")
     linkedin = "\n\n".join(li_sections)
 
-    ig_head = f"{headline_prefix} IT tender just dropped: {title}"
-    if deadline_str:
-        ig_head += f" (due {deadline_str})."
-    else:
-        ig_head += "."
-    ig_body = f"Buyer: {buyer}. {caption_summary}".strip()
-    instagram = (
-        f"{ig_head}\n\n"
-        f"{ig_body}\n\n"
-        f"Get daily matched tender alerts — start your 3-day free trial at openittenders.com (link in bio).\n\n"
-        f"#OpenITTenders #GovTech #PublicSectorIT #SoftwareAgency #TechTenders"
-    )
+    ig_head = f"{headline_prefix} IT tender open now: {spoken_title}"
+    ig_meta = f"Buyer: {buyer}" + (f" · Due {deadline_str}" if deadline_str else "")
+    ig_sections = [ig_head, ig_meta]
+    if caption_summary:
+        ig_sections.append(caption_summary)
+    ig_sections.append("Start your 3-day free trial for daily matched tender alerts via the link in bio.")
+    ig_sections.append("#OpenITTenders #GovTech #PublicSectorIT #SoftwareAgency #TechTenders")
+    instagram = "\n\n".join(ig_sections)
 
-    fb_meta = f"Buyer: {buyer}" + (f" | Deadline: {deadline_str}" if deadline_str else "")
-    fb_sections = [f"{headline_prefix} IT Tender: {title}\n{fb_meta}"]
+    fb_sections = [f"{headline_prefix} IT Tender: {spoken_title}", ig_meta]
     if caption_summary:
         fb_sections.append(caption_summary)
-    fb_sections.append(f"Read the structured brief and sign up for daily matched alerts (3-day free trial): {url}")
+    fb_sections.append("Read the structured brief and start your 3-day free trial via the link in bio.")
     facebook = "\n\n".join(fb_sections)
 
-    x_due = f" (due {deadline_str})" if deadline_str else ""
-    x_base = f"{headline_prefix} IT tender: {title[:80]} — {buyer[:40]}{x_due}. Get daily matched alerts: {url}"
-    x = x_base if len(x_base) <= 280 else f"{x_base[:245].rsplit(' ', 1)[0]} {url}"[:280]
-
-    # Single unified publish-ready caption (<= 260 chars, works across LinkedIn, IG, FB, X, TikTok, Shorts & Buffer/Make)
+    # Multi-line zero-URL unified caption (<= 260 chars, works across IG, TikTok, FB, X, LinkedIn, Buffer/Make)
     uni_tags = "#GovTech #ITTenders #PublicSectorIT"
-    uni_title = spoken_title if len(spoken_title) <= 68 else spoken_title[:68].rsplit(" ", 1)[0].rstrip(",;:-")
-    uni_buyer = buyer if len(buyer) <= 42 else buyer[:42].rsplit(" ", 1)[0].rstrip(",;:-")
-    uni_core = f"{headline_prefix} IT Tender: {uni_title} ({uni_buyer}{', due ' + deadline_str if deadline_str else ''})."
-    unified = f"{uni_core} 3-day free trial: {url} {uni_tags}"
+    uni_title = spoken_title if len(spoken_title) <= 64 else spoken_title[:64].rsplit(" ", 1)[0].rstrip(",;:-")
+    uni_buyer = buyer if len(buyer) <= 40 else buyer[:40].rsplit(" ", 1)[0].rstrip(",;:-")
+    uni_line1 = f"{headline_prefix} IT Tender: {uni_title}"
+    uni_line2 = f"Buyer: {uni_buyer}" + (f" · Due {deadline_str}" if deadline_str else "")
+    uni_cta = "Full bid brief and 3-day free trial in bio."
+    unified = f"{uni_line1}\n\n{uni_line2}\n{uni_cta}\n\n{uni_tags}"
     if len(unified) > 260:
-        avail = max(40, 260 - len(f" 3-day free trial: {url} {uni_tags}"))
-        uni_core = uni_core[:avail].rsplit(" ", 1)[0].rstrip(",;:-(") + "."
-        unified = f"{uni_core} 3-day free trial: {url} {uni_tags}"
+        avail = max(30, 260 - len(f"{headline_prefix} IT Tender: \n\n{uni_line2}\n{uni_cta}\n\n{uni_tags}"))
+        uni_title = spoken_title[:avail].rsplit(" ", 1)[0].rstrip(",;:-(")
+        uni_line1 = f"{headline_prefix} IT Tender: {uni_title}"
+        unified = f"{uni_line1}\n\n{uni_line2}\n{uni_cta}\n\n{uni_tags}"
+
+    x = unified
+
+    yt_title_raw = f"{headline_prefix} IT Tender: {spoken_title}"
+    youtube_title = yt_title_raw if len(yt_title_raw) <= 98 else yt_title_raw[:95].rsplit(" ", 1)[0].rstrip(",;:-")
+    yt_sections = [
+        youtube_title,
+        "\n".join(meta_lines),
+    ]
+    if caption_summary:
+        yt_sections.append(caption_summary)
+    yt_sections.append("Check the link in our channel bio for the full structured bid brief and a 3-day free trial.")
+    yt_sections.append("#Shorts #GovTech #ITTenders #PublicSectorIT #SoftwareAgency")
+    youtube = "\n\n".join(yt_sections)
 
     return validate_social_copy(
         {
@@ -456,6 +485,8 @@ def _deterministic_fallback(tender: dict[str, Any], now: datetime | None = None)
                 "instagram": instagram,
                 "facebook": facebook,
                 "x": x,
+                "youtube_title": youtube_title,
+                "youtube": youtube,
             },
         }
     )
@@ -490,14 +521,16 @@ def _call_llm_for_social(tender: dict[str, Any]) -> dict[str, Any] | None:
         "You are the social media copywriter for Open IT Tenders (openittenders.com).\n"
         "Campaign goal: grab attention in the first 3 seconds and drive software/cloud/AI agencies to sign up for the 3-day free trial.\n"
         "Write a 30-40 second spoken voiceover script (65-90 words, conversational, no emojis, no markdown, strong 3-second hook + signup CTA) "
-        "and 4 platform captions (linkedin, instagram, facebook, x) for this tender.\n"
+        "and multi-line platform captions (linkedin, instagram, facebook, x, youtube_title, youtube) plus a unified multi-line caption for this tender.\n"
         "STRICT RULES:\n"
         "- In voiceover_script: write ALL numbers, dates, and currencies as full spoken English words (e.g. 'one million pounds', 'three-day trial', 'January twenty-second'). NEVER use digits, currency codes (GBP/EUR/CAD/AUD), underscores, or procurement reference codes in voiceover_script.\n"
         "- NEVER mention tech stack, backend, APIs, scrapers, databases, AI agents, or internal tools.\n"
         "- NEVER give prescriptive Go/No-Go advice; present objective facts so agencies decide.\n"
-        "- X caption MUST be <= 280 characters and include the URL.\n"
-        "- LinkedIn & Facebook captions must include the URL and a clear signup CTA.\n"
-        "Return ONLY valid JSON: {\"voiceover_script\": \"...\", \"captions\": {\"linkedin\": \"...\", \"instagram\": \"...\", \"facebook\": \"...\", \"x\": \"...\"}}.\n\n"
+        "- NEVER include any URLs (no http://, https://, www., or domain links) in ANY caption. Direct viewers to the link in bio instead.\n"
+        "- EVERY caption (caption, linkedin, instagram, facebook, x, youtube) MUST be multi-lined with clean line breaks (\\n\\n).\n"
+        "- Unified caption and X caption MUST be <= 260 characters.\n"
+        "- youtube_title MUST be <= 98 characters; youtube caption MUST be multi-lined with #Shorts and zero URLs.\n"
+        "Return ONLY valid JSON: {\"voiceover_script\": \"...\", \"caption\": \"...\", \"captions\": {\"linkedin\": \"...\", \"instagram\": \"...\", \"facebook\": \"...\", \"x\": \"...\", \"youtube_title\": \"...\", \"youtube\": \"...\"}}.\n\n"
         f"Tender facts:\n{json.dumps(facts)}"
     )
 

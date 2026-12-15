@@ -29,11 +29,20 @@ class SocialAgentTests(unittest.TestCase):
         }
         res = generate_social_copy(tender)
         self.assertTrue(len(res["voiceover_script"]) >= 50)
-        for platform in ("linkedin", "instagram", "facebook", "x"):
+        for platform in ("linkedin", "instagram", "facebook", "x", "youtube"):
             self.assertIn(platform, res["captions"])
             self.assertTrue(res["captions"][platform])
+            self.assertIn("\n", res["captions"][platform])
+            self.assertNotIn("http://", res["captions"][platform].lower())
+            self.assertNotIn("https://", res["captions"][platform].lower())
+        self.assertIn("\n", res["caption"])
+        self.assertNotIn("http://", res["caption"].lower())
+        self.assertNotIn("https://", res["caption"].lower())
+        self.assertLessEqual(len(res["caption"]), 260)
         self.assertLessEqual(len(res["captions"]["x"]), 280)
-        self.assertIn("https://openittenders.com/tender/uk-nhs-cloud-modernization/", res["captions"]["linkedin"])
+        self.assertTrue(res["captions"]["youtube_title"])
+        self.assertLessEqual(len(res["captions"]["youtube_title"]), 100)
+        self.assertIn("#Shorts", res["captions"]["youtube"])
 
     def test_voiceover_normalizes_numbers_currencies_dates_and_underscores(self):
         tender = {
