@@ -6,7 +6,7 @@ VENTURE_ROOT = Path(__file__).resolve().parents[1]
 if str(VENTURE_ROOT) not in sys.path:
     sys.path.insert(0, str(VENTURE_ROOT))
 
-from social.mgr_review import evaluate_bundle, run_hard_qa_checks  # noqa: E402
+from social.mgr_review import build_publish_json, evaluate_bundle, run_hard_qa_checks  # noqa: E402
 
 
 class MgrReviewerTests(unittest.TestCase):
@@ -60,6 +60,21 @@ class MgrReviewerTests(unittest.TestCase):
         self.assertTrue(any("Undisclosed" in f for f in failures))
         self.assertTrue(any("..." in f for f in failures))
         self.assertTrue(any("Open I T Tenders dot com" in f for f in failures))
+
+
+    def test_build_publish_json_is_valid_and_complete(self):
+        import json as _json
+
+        raw = build_publish_json(self._valid_bundle())
+        self.assertTrue(raw.startswith("{") and raw.endswith("}"))
+        parsed = _json.loads(raw)
+        for key in ("slug", "kind", "caption", "youtube_title", "youtube_caption", "instagram", "facebook", "linkedin", "x"):
+            self.assertIn(key, parsed)
+            self.assertTrue(parsed[key])
+        self.assertIn("\n", parsed["caption"])
+        self.assertIn("\n", parsed["youtube_caption"])
+        self.assertNotIn("http://", raw.lower())
+        self.assertNotIn("https://", raw.lower())
 
 
 if __name__ == "__main__":
