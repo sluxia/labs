@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   MAX_ACTIVE_API_KEYS,
   buildMcpClientConfigs,
+  buildOutboundWebhookPayload,
   buildProConnectorInfo,
   classifyContractVehicle,
   computeBriefCanaryRef,
@@ -359,5 +360,42 @@ test('Multi-client MCP configuration schemas match OpenCode, Claude, Cursor, Cod
   assert.equal(sanitizeApiKeyLabel('  MacBook\nOpenCode   '), 'MacBook OpenCode');
   assert.equal(sanitizeApiKeyLabel('x'.repeat(80)).length, 48);
 });
+
+test('Outbound webhook payload matches daily dispatcher schema with zero internal uid leak', () => {
+  const payload = buildOutboundWebhookPayload({
+    event: 'tender.test',
+    sentAt: '2026-12-16T06:00:00Z',
+    company: 'Sluxia Labs',
+    tenders: [
+      {
+        uid: 'uk_fts:OCDS-12345',
+        slug: 'uk-nhs-cloud-platform-12345',
+        title: 'Cloud & AI Platform Modernization Services',
+        buyer: { name: 'NHS England' },
+        region: 'UK',
+        country_name: 'United Kingdom',
+        budget: { currency: 'GBP', amount: 250000, amount_eur: 295000 },
+        deadline_at: '2027-01-20T17:00:00Z',
+        taxonomy: { categories: ['cloud-infra', 'ai-ml'] },
+        _meta: { portal: 'uk_fts' },
+      },
+    ],
+    appOrigin: 'https://openittenders.com',
+  });
+  assert.equal(payload.event, 'tender.test');
+  assert.equal(payload.company, 'Sluxia Labs');
+  assert.equal(payload.count, 1);
+  const item = payload.tenders[0];
+  assert.deepEqual(payload.latest_tender, item);
+  assert.equal('uid' in item, false);
+  assert.equal('_meta' in item, false);
+  assert.equal(item.budget_text, 'GBP 250,000 (~EUR 295,000)');
+  assert.equal(item.budget_eur, 295000);
+  assert.equal(item.deadline_at, '2027-01-20');
+  assert.deepEqual(item.categories, ['Cloud & Infrastructure', 'AI & Machine Learning']);
+  assert.equal(item.categories_text, 'Cloud & Infrastructure, AI & Machine Learning');
+  assert.equal(item.url, 'https://openittenders.com/tender/uk-nhs-cloud-platform-12345/');
+});
+
 
 
