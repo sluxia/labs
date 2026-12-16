@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  MAX_ACTIVE_API_KEYS,
   buildMcpClientConfigs,
   buildProConnectorInfo,
   classifyContractVehicle,
@@ -23,6 +24,7 @@ import {
   matchTendersForPrefs,
   pickRandomSocialCandidate,
   renderDigestHtml,
+  sanitizeApiKeyLabel,
   sanitizeMcpFullBrief,
   sanitizeMcpTenderSummary,
   shouldTriggerVelocityRevoke,
@@ -352,6 +354,10 @@ test('Multi-client MCP configuration schemas match OpenCode, Claude, Cursor, Cod
 
   const placeholder = buildMcpClientConfigs('https://openittenders.com/api/mcp');
   assert.match(placeholder.opencode.config, /<YOUR_WORKSPACE_TOKEN>/);
+  assert.equal(MAX_ACTIVE_API_KEYS, 5);
+  assert.equal(sanitizeApiKeyLabel(''), 'Workspace Token');
+  assert.equal(sanitizeApiKeyLabel('  MacBook\nOpenCode   '), 'MacBook OpenCode');
+  assert.equal(sanitizeApiKeyLabel('x'.repeat(80)).length, 48);
 });
 
 

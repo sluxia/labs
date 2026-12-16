@@ -134,6 +134,140 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .ws-token-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      padding: 14px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .ws-stat-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+    .ws-stat-val {
+      margin-top: 4px;
+      font-family: var(--font-serif);
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+    .ws-stat-sub {
+      margin-top: 2px;
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+    }
+    .ws-tokens-table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .ws-tokens-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+    .ws-tokens-table th,
+    .ws-tokens-table :global(td) {
+      text-align: left;
+      vertical-align: middle;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ws-tokens-table :global(tr:last-child td) {
+      border-bottom: 0;
+    }
+    .ws-tokens-table th {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+    .ws-tokens-mobile {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ws-tokens-mobile :global(.ws-token-card) {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mcp-accordion {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+    .mcp-accordion-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+    }
+    .mcp-accordion-summary::-webkit-details-marker {
+      display: none;
+    }
+    .mcp-accordion-chevron {
+      display: block;
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      color: var(--ink-muted);
+      transform-origin: 50% 50%;
+      transition: transform 160ms ease;
+    }
+    .mcp-accordion[open] .mcp-accordion-chevron {
+      transform: rotate(180deg);
+    }
+    .mcp-accordion-body {
+      border-top: 1px solid var(--border);
+      padding: 12px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mcp-accordion-pre {
+      margin: 0 -16px;
+      height: 244px;
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      font-size: var(--text-xs);
+      line-height: 1.55;
+      overflow: auto;
+      color: var(--ink);
+    }
+    @media (max-width: 767px) {
+      .ws-token-stats {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .ws-tokens-table-wrap {
+        display: none;
+      }
+      .ws-tokens-mobile {
+        display: flex;
+      }
+    }
     .picker-wrap {
       position: relative;
       display: flex;
@@ -457,33 +591,108 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           </div>
         </div>
 
-        <div style="display: flex; flex-direction: column; gap: 14px;">
+        <div style="display: flex; flex-direction: column; gap: 16px;">
           <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px;">
-            <h2 style="margin: 0; font-size: 1.2rem;">AI Workspace &amp; MCP Token (Pro Plan)</h2>
+            <h2 style="margin: 0; font-size: 1.2rem;">AI Workspace &amp; MCP Tokens</h2>
             <a href={withBase('/mcp/')} style="font-size: var(--text-xs);">AI &amp; MCP setup guide &rarr;</a>
           </div>
           <p style="margin: 0; font-size: var(--text-sm); color: var(--ink-muted);">
-            Connect OpenCode, Claude Code, Claude Desktop, Cursor, Codex, or VS Code directly to your matched tender feed, saved shortlist, and structured bid briefs. Activates automatically on the Pro Plan.
+            Create named bearer tokens for OpenCode, Claude Code, Claude Desktop, Cursor, Codex, or VS Code to read your matched shortlist and structured bid briefs.
           </p>
-          <div id="wsKeyBox" style="font-size: var(--text-sm); color: var(--ink-muted);"></div>
-          <div id="wsConnectorQuota" style="display: none; font-size: var(--text-xs); color: var(--ink-muted);"></div>
-          <div id="wsMcpStage" style="display: none; flex-direction: column; gap: 8px;">
-            <div id="wsMcpTabs" class="mcp-client-tabs" role="tablist" aria-label="AI client configuration format">
-              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="opencode" aria-selected="true">OpenCode</button>
-              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="claude_code" aria-selected="false">Claude Code</button>
-              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="claude_desktop" aria-selected="false">Claude Desktop</button>
-              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="cursor" aria-selected="false">Cursor</button>
-              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="codex" aria-selected="false">Codex</button>
-              <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="vscode" aria-selected="false">VS Code</button>
-            </div>
-            <div id="wsConnectorFile" class="mcp-meta-line"></div>
-            <pre id="wsConnectorConfig" style="margin: 0; height: 252px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: var(--text-xs); overflow: auto; color: var(--ink);"></pre>
-            <div id="wsConnectorHint" class="mcp-meta-line"></div>
+
+          <div id="wsTokensLocked" style="display: none; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: var(--text-sm); color: var(--ink-muted);">
+            Workspace tokens are locked during the 3-day free trial and activate automatically when your Pro Plan ($79/mo) subscription starts.
           </div>
-          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
-            <button id="wsRotateKeyBtn" type="button" class="icon-btn">Generate / rotate token</button>
-            <button id="wsCopyConfigBtn" type="button" class="icon-btn" style="display: none;">Copy connection config</button>
-            <span id="wsKeyMsg" style="font-size: var(--text-sm);"></span>
+
+          <div id="wsTokensProWrap" style="display: none; flex-direction: column; gap: 16px;">
+            <div class="ws-token-stats">
+              <div>
+                <div class="ws-stat-label">Active tokens</div>
+                <div id="wsStatActiveKeys" class="ws-stat-val">0 / 5</div>
+                <div class="ws-stat-sub">Maximum 5 per workspace</div>
+              </div>
+              <div>
+                <div class="ws-stat-label">Daily briefs</div>
+                <div id="wsStatDailyBriefs" class="ws-stat-val">0 / 15</div>
+                <div class="ws-stat-sub">Unique briefs today · re-reads free</div>
+              </div>
+              <div>
+                <div class="ws-stat-label">Monthly briefs</div>
+                <div id="wsStatMonthlyBriefs" class="ws-stat-val">0 / 60</div>
+                <div class="ws-stat-sub">Unique briefs this calendar month</div>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+              <input
+                id="wsNewKeyLabel"
+                type="text"
+                maxlength="48"
+                class="pref-input"
+                style="flex: 1 1 240px;"
+                placeholder="Token name (e.g. MacBook OpenCode, Cursor, Claude Code)"
+              />
+              <button id="wsCreateKeyBtn" type="button" class="btn-primary">Create token</button>
+            </div>
+
+            <div id="wsKeyMsg" style="display: none; font-size: var(--text-sm);"></div>
+
+            <div
+              id="wsNewKeyReveal"
+              style="display: none; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--signal); border-radius: 8px; background: var(--surface);"
+            >
+              <div style="font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--signal);">
+                Copy your new token (shown once)
+              </div>
+              <code id="wsNewKeyValue" style="font-size: var(--text-xs); word-break: break-all; color: var(--ink);"></code>
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+                <button id="wsCopyRawKeyBtn" type="button" class="icon-btn">Copy token</button>
+                <button id="wsDismissKeyBtn" type="button" class="icon-btn">Done</button>
+              </div>
+            </div>
+
+            <div class="ws-tokens-table-wrap">
+              <table class="ws-tokens-table" aria-label="Active workspace tokens">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Token</th>
+                    <th>Created</th>
+                    <th>Last used</th>
+                    <th style="text-align: right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="wsKeysTbody"></tbody>
+              </table>
+            </div>
+
+            <div id="wsKeysMobileList" class="ws-tokens-mobile"></div>
+
+            <details id="wsMcpAccordion" class="mcp-accordion">
+              <summary class="mcp-accordion-summary">
+                <span>Client connection configs (OpenCode, Claude, Cursor, Codex, VS Code)</span>
+                <svg class="mcp-accordion-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"></path>
+                </svg>
+              </summary>
+              <div class="mcp-accordion-body">
+                <div id="wsMcpTabs" class="mcp-client-tabs" role="tablist" aria-label="AI client configuration format">
+                  <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="opencode" aria-selected="true">OpenCode</button>
+                  <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="claude_code" aria-selected="false">Claude Code</button>
+                  <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="claude_desktop" aria-selected="false">Claude Desktop</button>
+                  <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="cursor" aria-selected="false">Cursor</button>
+                  <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="codex" aria-selected="false">Codex</button>
+                  <button type="button" class="mcp-client-tab" role="tab" data-mcp-client="vscode" aria-selected="false">VS Code</button>
+                </div>
+                <div id="wsConnectorFile" class="mcp-meta-line"></div>
+                <pre id="wsConnectorConfig" class="mcp-accordion-pre"></pre>
+                <div id="wsConnectorHint" class="mcp-meta-line"></div>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+                  <button id="wsCopyConfigBtn" type="button" class="icon-btn">Copy connection config</button>
+                  <span id="wsCopyConfigMsg" style="font-size: var(--text-xs); color: var(--status-go);"></span>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
       </div>
@@ -755,42 +964,29 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
           }
         }
 
-        const keyBox = document.getElementById('wsKeyBox');
-        const quotaBox = document.getElementById('wsConnectorQuota');
-        const mcpStage = document.getElementById('wsMcpStage');
-        const copyCfgBtn = document.getElementById('wsCopyConfigBtn');
-        if (keyBox) {
-          if (currentUser.plan_status !== 'pro') {
-            activeConnectorEndpoint = '';
-            activeServerConfigs = null;
-            keyBox.textContent = 'Locked during trial. Activates automatically when your Pro subscription starts.';
-            if (quotaBox) quotaBox.style.display = 'none';
-            if (mcpStage) mcpStage.style.display = 'none';
-            if (copyCfgBtn) copyCfgBtn.style.display = 'none';
-          } else if (data.api_key) {
-            if (!activeRawToken) {
-              keyBox.textContent = `Active token prefix: ${data.api_key.key_prefix}... (created ${data.api_key.created_at.slice(0, 10)})`;
-            }
-            const ci = data.connector_info || {};
-            activeConnectorEndpoint = ci.endpoint || `${window.location.origin}/api/mcp`;
-            activeServerConfigs = activeRawToken ? null : (ci.configs || null);
-            if (quotaBox && typeof ci.daily_limit === 'number') {
-              quotaBox.textContent = `Deep brief allowance: ${ci.daily_used} / ${ci.daily_limit} unique briefs used today · ${ci.monthly_used} / ${ci.monthly_limit} this month (re-reading opened briefs is unlimited).`;
-              quotaBox.style.display = '';
-            }
-            renderMcpConfigStage();
-            if (mcpStage) mcpStage.style.display = 'flex';
-            if (copyCfgBtn) copyCfgBtn.style.display = '';
-          } else {
-            keyBox.textContent = 'No token generated yet. Select below to create your Pro token.';
-            if (mcpStage) mcpStage.style.display = 'none';
-            if (copyCfgBtn) copyCfgBtn.style.display = 'none';
-            if (data.connector_info && quotaBox) {
-              const ci = data.connector_info;
-              quotaBox.textContent = `Deep brief allowance: ${ci.daily_used} / ${ci.daily_limit} unique briefs/day · ${ci.monthly_used} / ${ci.monthly_limit} unique briefs/month.`;
-              quotaBox.style.display = '';
-            }
-          }
+        const lockedBox = document.getElementById('wsTokensLocked');
+        const proWrap = document.getElementById('wsTokensProWrap');
+        if (currentUser.plan_status !== 'pro') {
+          activeConnectorEndpoint = '';
+          activeServerConfigs = null;
+          if (lockedBox) lockedBox.style.display = '';
+          if (proWrap) proWrap.style.display = 'none';
+        } else {
+          if (lockedBox) lockedBox.style.display = 'none';
+          if (proWrap) proWrap.style.display = 'flex';
+          const ci = data.connector_info || {};
+          activeConnectorEndpoint = ci.endpoint || `${window.location.origin}/api/mcp`;
+          activeServerConfigs = activeRawToken ? null : (ci.configs || null);
+          const keysList = Array.isArray(data.api_keys)
+            ? data.api_keys
+            : data.api_key
+            ? [data.api_key]
+            : [];
+          const maxKeys = Number(data.max_active_keys || 5);
+          lastQuotaState = ci;
+          lastMaxKeys = maxKeys;
+          renderApiKeysState(keysList, maxKeys, ci);
+          renderMcpConfigStage();
         }
 
         document.getElementById('wsLoading').style.display = 'none';
@@ -801,6 +997,165 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       let activeRawToken = '';
       let activeConnectorEndpoint = '';
       let activeServerConfigs = null;
+      let lastQuotaState = {};
+      let lastMaxKeys = 5;
+
+      function formatKeyDate(isoStr, emptyText = '-') {
+        if (!isoStr) return emptyText;
+        return String(isoStr).slice(0, 10);
+      }
+
+      function setKeyFeedback(text, isError = false) {
+        const msg = document.getElementById('wsKeyMsg');
+        if (!msg) return;
+        if (!text) {
+          msg.style.display = 'none';
+          msg.textContent = '';
+          return;
+        }
+        msg.style.display = '';
+        msg.style.color = isError ? 'var(--status-exclude)' : 'var(--status-go)';
+        msg.textContent = text;
+      }
+
+      async function revokeApiKeyById(keyId, btnEl) {
+        if (!keyId) return;
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.textContent = 'Revoking...';
+        }
+        try {
+          const res = await fetch(`${API_BASE}/api/api-keys/${encodeURIComponent(keyId)}`, {
+            method: 'DELETE',
+            credentials: 'include',
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.ok) {
+            localStorage.removeItem('oit_ws_me_v1');
+            renderApiKeysState(data.api_keys || [], Number(data.max_active_keys || lastMaxKeys), lastQuotaState);
+            setKeyFeedback('Token revoked.');
+          } else {
+            setKeyFeedback(data?.error || 'Could not revoke token.', true);
+            if (btnEl) {
+              btnEl.disabled = false;
+              btnEl.textContent = 'Revoke';
+            }
+          }
+        } catch {
+          setKeyFeedback('Could not revoke token.', true);
+          if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = 'Revoke';
+          }
+        }
+      }
+
+      function renderApiKeysState(keys, maxKeys = 5, quota = {}) {
+        const statActive = document.getElementById('wsStatActiveKeys');
+        const statDaily = document.getElementById('wsStatDailyBriefs');
+        const statMonthly = document.getElementById('wsStatMonthlyBriefs');
+        const createBtn = document.getElementById('wsCreateKeyBtn');
+        const tbody = document.getElementById('wsKeysTbody');
+        const mobileList = document.getElementById('wsKeysMobileList');
+
+        const list = Array.isArray(keys) ? keys : [];
+        if (statActive) statActive.textContent = `${list.length} / ${maxKeys}`;
+        if (statDaily) statDaily.textContent = `${quota.daily_used ?? 0} / ${quota.daily_limit ?? 15}`;
+        if (statMonthly) statMonthly.textContent = `${quota.monthly_used ?? 0} / ${quota.monthly_limit ?? 60}`;
+        if (createBtn) createBtn.disabled = list.length >= maxKeys;
+
+        if (tbody) {
+          tbody.innerHTML = '';
+          if (!list.length) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 5;
+            td.style.color = 'var(--ink-muted)';
+            td.textContent = 'No active tokens. Enter a name above and select Create token.';
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+          } else {
+            list.forEach((k) => {
+              const tr = document.createElement('tr');
+
+              const tdName = document.createElement('td');
+              tdName.style.fontWeight = '600';
+              tdName.textContent = k.label || 'Workspace Token';
+
+              const tdPrefix = document.createElement('td');
+              const code = document.createElement('code');
+              code.style.fontSize = 'var(--text-xs)';
+              code.textContent = `${k.key_prefix || 'oit_live_'}••••`;
+              tdPrefix.appendChild(code);
+
+              const tdCreated = document.createElement('td');
+              tdCreated.style.color = 'var(--ink-muted)';
+              tdCreated.textContent = formatKeyDate(k.created_at);
+
+              const tdUsed = document.createElement('td');
+              tdUsed.style.color = 'var(--ink-muted)';
+              tdUsed.textContent = k.last_used_at ? formatKeyDate(k.last_used_at) : 'Never';
+
+              const tdAction = document.createElement('td');
+              tdAction.style.textAlign = 'right';
+              if (k.id) {
+                const revBtn = document.createElement('button');
+                revBtn.type = 'button';
+                revBtn.className = 'icon-btn';
+                revBtn.textContent = 'Revoke';
+                revBtn.addEventListener('click', () => revokeApiKeyById(k.id, revBtn));
+                tdAction.appendChild(revBtn);
+              }
+
+              tr.append(tdName, tdPrefix, tdCreated, tdUsed, tdAction);
+              tbody.appendChild(tr);
+            });
+          }
+        }
+
+        if (mobileList) {
+          mobileList.innerHTML = '';
+          if (!list.length) {
+            const emptyCard = document.createElement('div');
+            emptyCard.className = 'ws-token-card';
+            emptyCard.style.color = 'var(--ink-muted)';
+            emptyCard.style.fontSize = 'var(--text-sm)';
+            emptyCard.textContent = 'No active tokens. Enter a name above and select Create token.';
+            mobileList.appendChild(emptyCard);
+          } else {
+            list.forEach((k) => {
+              const card = document.createElement('div');
+              card.className = 'ws-token-card';
+
+              const top = document.createElement('div');
+              top.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;';
+              const title = document.createElement('strong');
+              title.style.fontSize = 'var(--text-sm)';
+              title.textContent = k.label || 'Workspace Token';
+              top.appendChild(title);
+              if (k.id) {
+                const revBtn = document.createElement('button');
+                revBtn.type = 'button';
+                revBtn.className = 'icon-btn';
+                revBtn.textContent = 'Revoke';
+                revBtn.addEventListener('click', () => revokeApiKeyById(k.id, revBtn));
+                top.appendChild(revBtn);
+              }
+
+              const codeLine = document.createElement('code');
+              codeLine.style.fontSize = 'var(--text-xs)';
+              codeLine.textContent = `${k.key_prefix || 'oit_live_'}••••`;
+
+              const meta = document.createElement('div');
+              meta.style.cssText = 'font-size:var(--text-xs);color:var(--ink-muted);';
+              meta.textContent = `Created ${formatKeyDate(k.created_at)} · Last used ${k.last_used_at ? formatKeyDate(k.last_used_at) : 'Never'}`;
+
+              card.append(top, codeLine, meta);
+              mobileList.appendChild(card);
+            });
+          }
+        }
+      }
 
       function buildLocalMcpConfigs(endpoint, rawToken = '') {
         const cleanEndpoint = String(endpoint || 'https://openittenders.com/api/mcp');
@@ -1379,51 +1734,69 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         }
       });
 
-      document.getElementById('wsRotateKeyBtn')?.addEventListener('click', async () => {
-        const msg = document.getElementById('wsKeyMsg');
-        const box = document.getElementById('wsKeyBox');
-        const mcpStage = document.getElementById('wsMcpStage');
-        const copyCfgBtn = document.getElementById('wsCopyConfigBtn');
-        const quotaBox = document.getElementById('wsConnectorQuota');
-        const res = await fetch(`${API_BASE}/api/api-keys/rotate`, { method: 'POST', credentials: 'include' });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data?.api_key && box) {
-          activeRawToken = data.api_key;
-          box.innerHTML = '';
-          const strong = document.createElement('strong');
-          strong.textContent = 'Copy your new token (shown once on this screen):';
-          const br = document.createElement('br');
-          const code = document.createElement('code');
-          code.style.wordBreak = 'break-all';
-          code.textContent = data.api_key;
-          box.append(strong, br, code);
-          const ci = data.connector_info || {};
-          activeConnectorEndpoint = ci.endpoint || `${window.location.origin}/api/mcp`;
-          activeServerConfigs = ci.configs || null;
-          renderMcpConfigStage();
-          if (mcpStage) mcpStage.style.display = 'flex';
-          if (copyCfgBtn) copyCfgBtn.style.display = '';
-          if (typeof ci.daily_limit === 'number' && quotaBox) {
-            quotaBox.textContent = `Deep brief allowance: ${ci.daily_used} / ${ci.daily_limit} unique briefs used today · ${ci.monthly_used} / ${ci.monthly_limit} this month.`;
-            quotaBox.style.display = '';
+      document.getElementById('wsCreateKeyBtn')?.addEventListener('click', async () => {
+        const labelInput = document.getElementById('wsNewKeyLabel');
+        const createBtn = document.getElementById('wsCreateKeyBtn');
+        const revealBox = document.getElementById('wsNewKeyReveal');
+        const revealVal = document.getElementById('wsNewKeyValue');
+        const rawLabel = (labelInput?.value || '').trim();
+        if (createBtn) createBtn.disabled = true;
+        setKeyFeedback('');
+        try {
+          const res = await fetch(`${API_BASE}/api/api-keys`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ label: rawLabel || 'Workspace Token' }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data?.api_key) {
+            activeRawToken = data.api_key;
+            if (labelInput) labelInput.value = '';
+            if (revealVal) revealVal.textContent = data.api_key;
+            if (revealBox) revealBox.style.display = 'flex';
+            const ci = data.connector_info || {};
+            activeConnectorEndpoint = ci.endpoint || `${window.location.origin}/api/mcp`;
+            activeServerConfigs = ci.configs || null;
+            lastQuotaState = ci;
+            lastMaxKeys = Number(data.max_active_keys || 5);
+            renderApiKeysState(data.api_keys || [], lastMaxKeys, ci);
+            renderMcpConfigStage();
+            localStorage.removeItem('oit_ws_me_v1');
+            setKeyFeedback('Token created.');
+          } else {
+            setKeyFeedback(data?.error || 'Could not create token.', true);
+            if (createBtn) createBtn.disabled = false;
           }
-          localStorage.removeItem('oit_ws_me_v1');
-          if (msg) { msg.style.color = 'var(--status-go)'; msg.textContent = 'Token rotated. Select your AI client above and copy the configuration.'; }
-        } else if (msg) {
-          msg.style.color = 'var(--status-exclude)';
-          msg.textContent = data?.error || 'Upgrade to Pro to activate.';
+        } catch {
+          setKeyFeedback('Could not create token.', true);
+          if (createBtn) createBtn.disabled = false;
         }
+      });
+
+      document.getElementById('wsCopyRawKeyBtn')?.addEventListener('click', async () => {
+        const revealVal = document.getElementById('wsNewKeyValue');
+        if (!revealVal?.textContent) return;
+        try {
+          await navigator.clipboard.writeText(revealVal.textContent);
+          setKeyFeedback('Token copied to clipboard.');
+        } catch {}
+      });
+
+      document.getElementById('wsDismissKeyBtn')?.addEventListener('click', () => {
+        const revealBox = document.getElementById('wsNewKeyReveal');
+        if (revealBox) revealBox.style.display = 'none';
       });
 
       document.getElementById('wsCopyConfigBtn')?.addEventListener('click', async () => {
         const cfgPre = document.getElementById('wsConnectorConfig');
-        const msg = document.getElementById('wsKeyMsg');
+        const copyMsg = document.getElementById('wsCopyConfigMsg');
         if (!cfgPre?.textContent) return;
         try {
           await navigator.clipboard.writeText(cfgPre.textContent);
           const activeBtn = document.querySelector('[data-mcp-client][aria-selected="true"]');
           const label = activeBtn?.textContent || 'Client';
-          if (msg) { msg.style.color = 'var(--status-go)'; msg.textContent = `${label} configuration copied.`; }
+          if (copyMsg) copyMsg.textContent = `${label} configuration copied.`;
         } catch {}
       });
 
