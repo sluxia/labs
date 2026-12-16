@@ -531,6 +531,28 @@ import { withBase } from '../lib/tenders.js';
           </div>
         </div>
       </div>
+
+      <div class="ops-section-head" style="margin-top: 24px;">
+        <h2>Channel &amp; UTM Usage (Emails, Webhooks, MCP &amp; Acquisition)</h2>
+        <span id="overviewUtmTotals" style="font-size: var(--text-xs); color: var(--ink-muted);">0 clicks (7d) · 0 clicks (30d)</span>
+      </div>
+      <div class="ops-table-wrap">
+        <table class="ops-table">
+          <thead>
+            <tr>
+              <th>Source / Medium</th>
+              <th>Campaign</th>
+              <th>7d Clicks</th>
+              <th>30d Clicks</th>
+              <th>Attributed Signups</th>
+            </tr>
+          </thead>
+          <tbody id="overviewUtmBody">
+            <tr><td colspan="5" style="color: var(--ink-muted); text-align: center; padding: 20px;">No UTM clicks recorded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="overviewUtmMobile" class="ops-mobile-list"></div>
     </div>
 
     <!-- TAB 2: PARTNERS -->
@@ -1108,6 +1130,53 @@ import { withBase } from '../lib/tenders.js';
 
         document.getElementById('overviewPayableAmt').textContent = fmtUsd(comm.total_payable_cents || 0);
         document.getElementById('overviewPayableSub').textContent = `${comm.payable_partners_count || 0} partners ready (>= $50) · ${comm.rollover_partners_count || 0} rolling over`;
+
+        const utm = data.utm_usage || { total_clicks_7d: 0, total_clicks_30d: 0, rows: [] };
+        const utmTotalsEl = document.getElementById('overviewUtmTotals');
+        const utmBodyEl = document.getElementById('overviewUtmBody');
+        const utmMobileEl = document.getElementById('overviewUtmMobile');
+        if (utmTotalsEl) {
+          utmTotalsEl.textContent = `${utm.total_clicks_7d || 0} clicks (7d) · ${utm.total_clicks_30d || 0} clicks (30d)`;
+        }
+        const utmRows = Array.isArray(utm.rows) ? utm.rows : [];
+        if (utmBodyEl) {
+          if (!utmRows.length) {
+            utmBodyEl.innerHTML =
+              '<tr><td colspan="5" style="color:var(--ink-muted);text-align:center;padding:20px;">No UTM clicks recorded yet. Clicks from briefing emails, webhooks, MCP, RSS, and outreach appear here automatically.</td></tr>';
+          } else {
+            utmBodyEl.innerHTML = utmRows
+              .map(
+                (r) => `<tr>
+                  <td><strong>${esc(r.utm_source)}</strong>${r.utm_medium ? ` <span style="color:var(--ink-muted);">/ ${esc(r.utm_medium)}</span>` : ''}</td>
+                  <td><code>${esc(r.utm_campaign || '-')}</code></td>
+                  <td><strong>${r.clicks_7d || 0}</strong></td>
+                  <td>${r.clicks_30d || 0}</td>
+                  <td>${r.signups || 0}</td>
+                </tr>`
+              )
+              .join('');
+          }
+        }
+        if (utmMobileEl) {
+          if (!utmRows.length) {
+            utmMobileEl.innerHTML =
+              '<div class="ops-mobile-card" style="color:var(--ink-muted);">No UTM clicks recorded yet.</div>';
+          } else {
+            utmMobileEl.innerHTML = utmRows
+              .map(
+                (r) => `<div class="ops-mobile-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong>${esc(r.utm_source)}${r.utm_medium ? ` / ${esc(r.utm_medium)}` : ''}</strong>
+                    <code>${esc(r.utm_campaign || '-')}</code>
+                  </div>
+                  <div style="font-size:var(--text-xs);color:var(--ink-muted);">
+                    7d clicks: <strong style="color:var(--ink);">${r.clicks_7d || 0}</strong> · 30d clicks: <strong style="color:var(--ink);">${r.clicks_30d || 0}</strong> · Signups: <strong style="color:var(--ink);">${r.signups || 0}</strong>
+                  </div>
+                </div>`
+              )
+              .join('');
+          }
+        }
       };
 
       const renderPartners = () => {

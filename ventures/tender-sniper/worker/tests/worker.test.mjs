@@ -6,6 +6,7 @@ import {
   buildOutboundWebhookPayload,
   buildProConnectorInfo,
   classifyContractVehicle,
+  classifyUtmTargetGroup,
   computeBriefCanaryRef,
   computeCommissionCents,
   constantTimeEqual,
@@ -18,6 +19,8 @@ import {
   hashPassword,
   hmacSha256Hex,
   isAdminEmail,
+  isBotPreviewUserAgent,
+  isLifecycleUtmSource,
   isOptOutReplyText,
   isSafeWebhookUrl,
   isSelfReferral,
@@ -28,6 +31,7 @@ import {
   sanitizeApiKeyLabel,
   sanitizeMcpFullBrief,
   sanitizeMcpTenderSummary,
+  sanitizeUtmToken,
   shouldTriggerVelocityRevoke,
   signOutreachUnsubToken,
   summarizeMonthlyPayouts,
@@ -135,6 +139,19 @@ test('renderDigestHtml uses root domain openittenders.com links (no api subdomai
     'https://openittenders.com'
   );
   assert.ok(html.includes('https://openittenders.com/api/unsubscribe?token=tok123'));
+  assert.ok(html.includes('https://openittenders.com/logo-email.png'));
+  assert.ok(html.includes('max-width:820px'));
+  assert.ok(!/\bteam\b/i.test(html));
+  assert.ok(
+    html.includes(
+      'https://openittenders.com/tender/uk-cloud-1/?utm_source=briefing_email&utm_medium=email&utm_campaign=daily_digest&utm_content=tender_brief'
+    )
+  );
+  assert.ok(
+    html.includes(
+      'https://openittenders.com/workspace/?utm_source=briefing_email&utm_medium=email&utm_campaign=daily_digest&utm_content=workspace_cta'
+    )
+  );
   assert.ok(!html.includes('api.openittenders.com'));
 });
 
@@ -394,7 +411,24 @@ test('Outbound webhook payload matches daily dispatcher schema with zero interna
   assert.equal(item.deadline_at, '2027-01-20');
   assert.deepEqual(item.categories, ['Cloud & Infrastructure', 'AI & Machine Learning']);
   assert.equal(item.categories_text, 'Cloud & Infrastructure, AI & Machine Learning');
-  assert.equal(item.url, 'https://openittenders.com/tender/uk-nhs-cloud-platform-12345/');
+  assert.equal(
+    item.url,
+    'https://openittenders.com/tender/uk-nhs-cloud-platform-12345/?utm_source=subscriber_webhook&utm_medium=webhook&utm_campaign=webhook_test'
+  );
+
+  const summary = sanitizeMcpTenderSummary({ slug: 'uk-nhs-cloud-platform-12345', title: 'Cloud' }, {});
+  assert.equal(
+    summary.brief_url,
+    'https://openittenders.com/tender/uk-nhs-cloud-platform-12345/?utm_source=mcp_workspace&utm_medium=mcp&utm_campaign=pro_connector'
+  );
+  assert.equal(sanitizeUtmToken('  ProductHunt / Launch! '), 'producthunt_launch');
+  assert.equal(isLifecycleUtmSource('subscriber_webhook'), true);
+  assert.equal(isLifecycleUtmSource('briefing_email'), true);
+  assert.equal(isLifecycleUtmSource('producthunt'), false);
+  assert.equal(classifyUtmTargetGroup('/tender/uk-cloud-1/'), 'tender_brief');
+  assert.equal(classifyUtmTargetGroup('/workspace/'), 'workspace');
+  assert.equal(isBotPreviewUserAgent('Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)'), true);
+  assert.equal(isBotPreviewUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'), false);
 });
 
 
