@@ -31,8 +31,12 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
     }
     .ws-head h1 {
       margin: 0;
+      min-width: 0;
+      overflow-wrap: break-word;
     }
     .ws-plan-badge {
+      flex: 0 0 auto;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -358,7 +362,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
 
   <section style="margin-bottom: 40px;">
     <div class="ws-head">
-      <h1>Workspace</h1>
+      <h1 id="wsHeading">Workspace</h1>
       <div id="wsPlanBadge" class="ws-plan-badge" style="display: none;"></div>
     </div>
 
@@ -712,7 +716,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
             <dt>Subscription Status</dt>
             <dd id="accPlan">-</dd>
           </div>
-          <div>
+          <div id="accTrialRow">
             <dt>Trial End Date</dt>
             <dd id="accTrialEnd">-</dd>
           </div>
@@ -913,27 +917,55 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
         currentUser = data.user;
         savedSlugs = new Set(Array.isArray(data.saved_slugs) ? data.saved_slugs : []);
         syncSavedTabLabel();
-        const statusLabel =
-          currentUser.plan_status === 'pro'
-            ? 'Pro Plan ($79/mo)'
-            : currentUser.plan_status === 'trialing' || currentUser.plan_status === 'trial'
-            ? '3-Day Free Trial'
-            : currentUser.plan_status;
+        const isPro = currentUser.plan_status === 'pro';
+        const statusLabel = isPro
+          ? 'Pro Plan ($79/mo)'
+          : currentUser.plan_status === 'trialing' || currentUser.plan_status === 'trial'
+          ? '3-Day Free Trial'
+          : currentUser.plan_status;
+
+        const headingEl = document.getElementById('wsHeading');
+        if (headingEl) {
+          const cleanCompany = String(currentUser.company_name || '').trim();
+          headingEl.textContent = cleanCompany ? `${cleanCompany} Workspace` : 'Workspace';
+        }
 
         const badge = document.getElementById('wsPlanBadge');
         if (badge) {
           badge.style.display = '';
-          badge.textContent = `${currentUser.company_name || currentUser.email} · ${statusLabel}`;
+          badge.textContent = statusLabel;
         }
 
         document.getElementById('accCompany').textContent = currentUser.company_name || '-';
         document.getElementById('accEmail').textContent = currentUser.email || '-';
         document.getElementById('accPlan').textContent = statusLabel;
+        const trialRow = document.getElementById('accTrialRow');
+        if (trialRow) {
+          trialRow.style.display = isPro ? 'none' : '';
+        }
         document.getElementById('accTrialEnd').textContent = currentUser.trial_ends_at
           ? currentUser.trial_ends_at.slice(0, 10)
           : 'N/A';
         const billBtn = document.getElementById('wsBillingBtn');
-        if (billBtn) billBtn.textContent = currentUser.has_billing ? 'Manage billing' : 'Activate Pro ($79/mo)';
+        if (billBtn) {
+          if (isPro) {
+            if (currentUser.has_billing) {
+              billBtn.style.display = '';
+              billBtn.className = 'icon-btn';
+              billBtn.textContent = 'Manage billing';
+            } else {
+              billBtn.style.display = 'none';
+            }
+          } else if (currentUser.has_billing) {
+            billBtn.style.display = '';
+            billBtn.className = 'icon-btn';
+            billBtn.textContent = 'Manage billing';
+          } else {
+            billBtn.style.display = '';
+            billBtn.className = 'btn-primary';
+            billBtn.textContent = 'Activate Pro ($79/mo)';
+          }
+        }
 
         const p = data.preferences || {};
         const mkMap = new Map(MARKET_OPTIONS.map((m) => [m.id, m]));
@@ -1826,6 +1858,7 @@ const CATEGORY_OPTIONS = CATEGORY_SLUGS.map((slug) => ({
       });
 
       document.getElementById('wsBillingBtn')?.addEventListener('click', async () => {
+        if (currentUser?.plan_status === 'pro' && !currentUser?.has_billing) return;
         const endpoint = currentUser?.has_billing ? '/api/billing/portal' : '/api/billing/checkout';
         const res = await fetch(`${API_BASE}${endpoint}`, { method: 'POST', credentials: 'include' });
         const data = await res.json().catch(() => ({}));

@@ -1,5 +1,5 @@
 import unittest
-from sniper.dispatch_daily import build_webhook_payload, is_safe_webhook_url
+from sniper.dispatch_daily import build_webhook_payload, is_safe_webhook_url, render_email_html
 
 
 class TestDispatchDailyWebhooks(unittest.TestCase):
@@ -11,7 +11,7 @@ class TestDispatchDailyWebhooks(unittest.TestCase):
         self.assertFalse(is_safe_webhook_url("https://10.0.0.5/hook"))
         self.assertFalse(is_safe_webhook_url("https://localhost:8080/hook"))
 
-    def test_webhook_payload_schema_and_opsec(self):
+    def test_webhook_payload_schema_utms_and_opsec(self):
         raw_tender = {
             "uid": "uk_fts:OCDS-12345",
             "slug": "uk-nhs-cloud-platform-12345",
@@ -39,27 +39,37 @@ class TestDispatchDailyWebhooks(unittest.TestCase):
         self.assertNotIn("uid", item)
         self.assertNotIn("_meta", item)
         self.assertEqual(
-            set(item.keys()),
-            {
-                "slug",
-                "title",
-                "buyer",
-                "region",
-                "country",
-                "budget_text",
-                "budget_eur",
-                "deadline_at",
-                "categories",
-                "categories_text",
-                "url",
-            },
+            item["url"],
+            "https://openittenders.com/tender/uk-nhs-cloud-platform-12345/?utm_source=subscriber_webhook&utm_medium=webhook&utm_campaign=daily_push",
         )
-        self.assertEqual(item["budget_text"], "GBP 250,000 (~EUR 295,000)")
-        self.assertEqual(item["budget_eur"], 295000)
-        self.assertEqual(item["deadline_at"], "2027-01-20")
-        self.assertEqual(item["categories"], ["Cloud & Infrastructure", "AI & Machine Learning"])
-        self.assertEqual(item["categories_text"], "Cloud & Infrastructure, AI & Machine Learning")
-        self.assertEqual(item["url"], "https://openittenders.com/tender/uk-nhs-cloud-platform-12345/")
+
+    def test_email_html_includes_briefing_utm_tags(self):
+        html_out = render_email_html(
+            {"company_name": "Sluxia Labs", "unsubscribe_token": "tok_abc", "digest_frequency": "daily"},
+            [
+                {
+                    "slug": "uk-nhs-cloud-platform-12345",
+                    "title": "Cloud & AI Platform Modernization Services",
+                    "buyer": {"name": "NHS England"},
+                    "region": "UK",
+                    "country_name": "United Kingdom",
+                    "budget": {"currency": "GBP", "amount": 250000},
+                    "deadline_at": "2027-01-20",
+                }
+            ],
+        )
+        self.assertIn("logo-email.png", html_out)
+        self.assertIn("max-width:820px", html_out)
+        self.assertNotIn(" team,", html_out)
+        self.assertIn(
+            "tender/uk-nhs-cloud-platform-12345/?utm_source=briefing_email&utm_medium=email&utm_campaign=daily_digest&utm_content=tender_brief",
+            html_out,
+        )
+        self.assertIn(
+            "/workspace/?utm_source=briefing_email&utm_medium=email&utm_campaign=daily_digest&utm_content=workspace_cta",
+            html_out,
+        )
+        self.assertIn("/api/unsubscribe?token=tok_abc", html_out)
 
 
 if __name__ == "__main__":

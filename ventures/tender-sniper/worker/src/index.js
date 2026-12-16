@@ -307,6 +307,48 @@ export function sanitizeApiKeyLabel(raw) {
   return cleaned || 'Workspace Token';
 }
 
+const LIFECYCLE_UTM_SOURCES = new Set([
+  'subscriber_webhook',
+  'briefing_email',
+  'transactional_email',
+  'mcp_workspace',
+]);
+
+export function sanitizeUtmToken(raw, maxLen = 48) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, maxLen);
+}
+
+export function isLifecycleUtmSource(rawSource) {
+  const s = sanitizeUtmToken(rawSource, 48);
+  return LIFECYCLE_UTM_SOURCES.has(s);
+}
+
+export function classifyUtmTargetGroup(rawPath) {
+  const p = String(rawPath || '/').trim().toLowerCase();
+  if (p.startsWith('/tender/')) return 'tender_brief';
+  if (p.startsWith('/workspace')) return 'workspace';
+  if (p.startsWith('/signin')) return 'signin';
+  if (p.startsWith('/partners')) return 'partners';
+  if (p.startsWith('/tools/readiness-check')) return 'readiness_tool';
+  if (p.startsWith('/mcp')) return 'mcp_page';
+  if (p === '/' || p.startsWith('/region/') || p.startsWith('/category/') || p.startsWith('/tenders/') || p.startsWith('/buyers/')) {
+    return 'directory';
+  }
+  if (p.startsWith('/guides') || p.startsWith('/digest')) return 'editorial';
+  return 'other';
+}
+
+export function isBotPreviewUserAgent(ua) {
+  return /\b(bot|crawler|spider|slurp|facebookexternalhit|slackbot|twitterbot|linkedinbot|discordbot|whatsapp|telegrambot|headlesschrome|preview)\b/i.test(
+    String(ua || '')
+  );
+}
+
 export async function computeBriefCanaryRef(userId, slug, secret) {
   const key = String(secret || 'oit-canary-v1');
   const hex = await hmacSha256Hex(key, `brief-canary:${String(userId || '').trim()}:${String(slug || '').trim()}`);
@@ -358,7 +400,7 @@ export function sanitizeMcpTenderSummary(tender, readiness, appOrigin = 'https:/
     readiness_verdict: readiness?.verdict || 'REVIEW',
     readiness_label: readiness?.verdict_label || (readiness?.verdict === 'GO' ? 'Aligned with your profile' : readiness?.verdict === 'NO_GO_BLOCKER' ? 'Potential blocker flagged' : 'Worth review'),
     contract_vehicle: readiness?.vehicle || 'Direct Open Tender (RFP / RFT)',
-    brief_url: `${origin}/tender/${encodeURIComponent(String(tender?.slug || ''))}/`,
+    brief_url: `${origin}/tender/${encodeURIComponent(String(tender?.slug || ''))}/?utm_source=mcp_workspace&utm_medium=mcp&utm_campaign=pro_connector`,
     official_notice_url: String(tender?.portal_url || ''),
   };
 }
@@ -758,7 +800,7 @@ function formatHumanCategory(slug) {
   return CATEGORY_HUMAN_LABELS[s] || s;
 }
 
-export function formatWebhookTenderItem(tender, appOrigin = 'https://openittenders.com') {
+export function formatWebhookTenderItem(tender, appOrigin = 'https://openittenders.com', utmCampaign = 'daily_push') {
   const origin = String(appOrigin || 'https://openittenders.com').replace(/\/$/, '');
   const b = tender?.budget || null;
   const amountNum = b && b.amount != null ? Number(b.amount) : null;
@@ -785,6 +827,8 @@ export function formatWebhookTenderItem(tender, appOrigin = 'https://openittende
   const slug = String(tender?.slug || '').trim();
   const dlRaw = String(tender?.deadline_at || '').trim();
   const deadlineAt = /^\d{4}-\d{2}-\d{2}/.test(dlRaw) ? dlRaw.slice(0, 10) : '';
+  const camp = sanitizeUtmToken(utmCampaign, 48) || 'daily_push';
+  const utmQs = `?utm_source=subscriber_webhook&utm_medium=webhook&utm_campaign=${encodeURIComponent(camp)}`;
   return {
     slug,
     title: String(tender?.title || ''),
@@ -796,12 +840,22 @@ export function formatWebhookTenderItem(tender, appOrigin = 'https://openittende
     deadline_at: deadlineAt,
     categories,
     categories_text: categories.join(', '),
-    url: slug ? `${origin}/tender/${encodeURIComponent(slug)}/` : `${origin}/`,
+    url: slug ? `${origin}/tender/${encodeURIComponent(slug)}/${utmQs}` : `${origin}/${utmQs}`,
   };
 }
 
-export function buildOutboundWebhookPayload({ event, sentAt, company, tenders, appOrigin = 'https://openittenders.com' }) {
-  const items = (Array.isArray(tenders) ? tenders : []).slice(0, 25).map((t) => formatWebhookTenderItem(t, appOrigin));
+export function buildOutboundWebhookPayload({
+  event,
+  sentAt,
+  company,
+  tenders,
+  appOrigin = 'https://openittenders.com',
+  utmCampaign = '',
+}) {
+  const effectiveCampaign = utmCampaign || (event === 'tender.test' ? 'webhook_test' : 'daily_push');
+  const items = (Array.isArray(tenders) ? tenders : [])
+    .slice(0, 25)
+    .map((t) => formatWebhookTenderItem(t, appOrigin, effectiveCampaign));
   return {
     event: String(event || 'tenders.new'),
     sent_at: String(sentAt || new Date().toISOString()),
@@ -1122,78 +1176,159 @@ export function matchTendersForPrefs(tenders, prefs, sinceIso = null) {
   return matched.sort((a, b) => (b.fit_score || 0) - (a.fit_score || 0));
 }
 
-export function renderDigestHtml(user, matchedTenders, appOrigin, readinessMap = {}) {
+function cleanEmailExcerpt(rawText, limit = 185) {
+  const s = String(rawText || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  if (s.length <= limit) return s;
+  const cut = s.slice(0, limit).replace(/\s+\S*$/, '').replace(/[.,;:-]+$/, '');
+  return `${cut}...`;
+}
+
+export function renderDigestHtml(user, matchedTenders, appOrigin, readinessMap = {}, frequency = 'daily') {
   const unsubUrl = `${appOrigin}/api/unsubscribe?token=${encodeURIComponent(user.unsubscribe_token)}`;
+  const isWeekly = frequency === 'weekly';
+  const digestCamp = isWeekly ? 'weekly_digest' : 'daily_digest';
+  const briefUtm = `?utm_source=briefing_email&utm_medium=email&utm_campaign=${digestCamp}&utm_content=tender_brief`;
+  const wsUrl = `${appOrigin}/workspace/?utm_source=briefing_email&utm_medium=email&utm_campaign=${digestCamp}&utm_content=workspace_cta`;
+  const prefsUrl = `${appOrigin}/workspace/?utm_source=briefing_email&utm_medium=email&utm_campaign=${digestCamp}&utm_content=edit_preferences`;
+  const homeUrl = `${appOrigin}/?utm_source=briefing_email&utm_medium=email&utm_campaign=${digestCamp}&utm_content=header_logo`;
+  const cadenceLabel = isWeekly ? 'Weekly Matched Briefing' : 'Daily Matched Briefing';
+
   const rows = matchedTenders
     .slice(0, 12)
     .map((t) => {
       const b = t.budget || {};
-      const budgetText =
+      const cur = escapeHtml(b.currency || 'EUR');
+      const budgetMain =
         b.amount != null
-          ? `${escapeHtml(b.currency || '')} ${Number(b.amount).toLocaleString('en-US', { maximumFractionDigits: 0 })}`
-          : 'Undisclosed';
-      const deadline = t.deadline_at ? escapeHtml(String(t.deadline_at).slice(0, 10)) : 'See notice';
-      const href = `${appOrigin}/tender/${encodeURIComponent(t.slug)}/`;
+          ? `${cur} ${Number(b.amount).toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+          : 'Budget not disclosed';
+      const budgetSub =
+        b.amount != null && b.currency && b.currency !== 'EUR' && b.amount_eur != null
+          ? `~EUR ${Math.round(Number(b.amount_eur)).toLocaleString('en-US')}`
+          : '';
+      const dlRaw = String(t.deadline_at || '').trim();
+      const daysLeft = computeUtcDaysRemaining(dlRaw);
+      const dlText = /^\d{4}-\d{2}-\d{2}/.test(dlRaw)
+        ? `Due ${escapeHtml(dlRaw.slice(0, 10))}${daysLeft != null && daysLeft >= 0 ? ` (${daysLeft}d left)` : ''}`
+        : 'See notice';
+
+      const href = `${appOrigin}/tender/${encodeURIComponent(t.slug)}/${briefUtm}`;
       const buyer = escapeHtml(t.buyer?.name || 'Public Authority');
       const title = escapeHtml(t.title || 'Untitled IT Tender');
-      const market = escapeHtml(`${t.region || ''} · ${t.country_name || ''}`.replace(/^ · | · $/g, ''));
-      const rd = readinessMap[t.uid];
-      const badge = rd
-        ? rd.verdict === 'GO'
-          ? '<span style="color:#15803d;font-weight:700;">GO</span>'
-          : rd.verdict === 'REVIEW'
-          ? '<span style="color:#b45309;font-weight:700;">REVIEW</span>'
-          : '<span style="color:#b91c1c;font-weight:700;">BLOCKER</span>'
-        : '';
-      const vehicleLine = rd ? `<div style="font-size:12px;color:#4B5563;margin-bottom:6px;">${badge} · ${escapeHtml(rd.vehicle)}</div>` : '';
+      const country = escapeHtml(t.country_name || t.region || 'Public Sector');
+      const rawCats = Array.isArray(t.taxonomy?.categories) ? t.taxonomy.categories.slice(0, 2) : [];
+      const catStr = escapeHtml(rawCats.map(formatHumanCategory).filter(Boolean).join(', ') || 'IT & Software');
+      const rd = readinessMap[t.uid] || readinessMap[t.slug];
+      const verdict = rd?.verdict === 'GO' ? 'GO' : rd?.verdict === 'NO_GO_BLOCKER' ? 'BLOCKER' : (t.fit_score || 0) >= 75 ? 'GO' : 'REVIEW';
+      const verdictColor = verdict === 'GO' ? '#15803D' : verdict === 'BLOCKER' ? '#B91C1C' : '#B45309';
+      const excerpt = escapeHtml(cleanEmailExcerpt(t.summary || ''));
+
       return `
-        <tr>
-          <td style="padding:16px 0;border-bottom:1px solid #e5e7eb;">
-            <div style="font-size:12px;font-weight:700;color:#0B4F6C;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">
-              ${market} · ${budgetText} · Due ${deadline}
-            </div>
-            <a href="${href}" style="font-family:Georgia,serif;font-size:18px;font-weight:600;color:#111827;text-decoration:none;display:block;margin-bottom:4px;">
-              ${title}
-            </a>
-            <div style="font-size:13px;color:#4B5563;margin-bottom:4px;">${buyer}</div>
-            ${vehicleLine}
-            <a href="${href}" style="font-size:13px;font-weight:600;color:#0B4F6C;text-decoration:none;">View full tailored brief &rarr;</a>
-          </td>
-        </tr>`;
+      <tr>
+        <td class="ledger-cell-left" valign="top" style="padding:20px 20px 20px 0;border-bottom:1px solid #D6D3C9;">
+          <div style="font-size:12px;line-height:1.4;font-weight:600;color:#4B5563;margin:0 0 6px;">
+            <span style="color:${verdictColor};font-weight:700;">${verdict}</span>
+            <span style="color:#9CA3AF;">&nbsp;&middot;&nbsp;</span>
+            <span style="color:#0B4F6C;">${country}</span>
+            <span style="color:#9CA3AF;">&nbsp;&middot;&nbsp;</span>
+            <span>${catStr}</span>
+          </div>
+          <a href="${href}" style="font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1.32;font-weight:600;color:#111827;text-decoration:none;display:block;margin:0 0 5px;">
+            ${title}
+          </a>
+          <div style="font-size:13px;line-height:1.45;font-weight:600;color:#111827;margin:0 0 6px;">
+            ${buyer}
+          </div>
+          ${excerpt ? `<p style="margin:0;font-size:13.5px;line-height:1.55;color:#4B5563;">${excerpt}</p>` : ''}
+        </td>
+        <td class="ledger-cell-right" valign="top" align="right" width="210" style="width:210px;padding:20px 0;border-bottom:1px solid #D6D3C9;text-align:right;font-variant-numeric:tabular-nums;">
+          <div style="font-size:14px;line-height:1.35;font-weight:700;color:#111827;margin:0 0 2px;">
+            ${budgetMain}
+          </div>
+          ${budgetSub ? `<div style="font-size:12px;line-height:1.35;color:#6B7280;margin:0 0 6px;">${budgetSub}</div>` : ''}
+          <div style="font-size:12.5px;line-height:1.4;color:#4B5563;margin:0 0 10px;">
+            ${dlText}
+          </div>
+          <a href="${href}" style="font-size:13px;line-height:1.4;font-weight:600;color:#0B4F6C;text-decoration:none;white-space:nowrap;">
+            View tender brief &rarr;
+          </a>
+        </td>
+      </tr>`;
     })
     .join('');
 
-  const greeting = user.company_name ? `Hi ${escapeHtml(user.company_name)} team,` : 'Hi there,';
-  return `
-<div style="background:#F6F5F1;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111827;">
-  <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;overflow:hidden;">
-    <div style="background:#0B0F17;padding:22px 28px;border-bottom:4px solid #F59E0B;">
-      <div style="font-family:Georgia,serif;font-size:16px;font-weight:600;letter-spacing:0.06em;color:#F3F4F6;">OPEN IT TENDERS</div>
-      <div style="font-size:13px;color:#9CA3AF;margin-top:4px;">Daily matched software, cloud, and AI tender briefing</div>
+  const cleanCompany = String(user.company_name || '').trim();
+  const greeting = cleanCompany ? `Hi ${escapeHtml(cleanCompany)},` : 'Hi there,';
+  const totalCnt = matchedTenders.length;
+  const noun = totalCnt === 1 ? 'contract' : 'contracts';
+  const overflowNote =
+    totalCnt > 12
+      ? `<p style="margin:14px 0 0;font-size:13px;color:#4B5563;">+ <strong style="color:#111827;">${totalCnt - 12}</strong> additional matched ${totalCnt - 12 === 1 ? 'contract' : 'contracts'} waiting in your <a href="${wsUrl}" style="color:#0B4F6C;font-weight:600;text-decoration:none;">Workspace</a>.</p>`
+      : '';
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    @media only screen and (max-width: 640px) {
+      .email-shell { padding: 20px 16px !important; }
+      .header-left, .header-right { display: block !important; width: 100% !important; text-align: left !important; }
+      .header-right { padding-top: 8px !important; }
+      .ledger-cell-left, .ledger-cell-right { display: block !important; width: 100% !important; text-align: left !important; }
+      .ledger-cell-left { border-bottom: 0 !important; padding: 18px 0 8px 0 !important; }
+      .ledger-cell-right { padding: 0 0 18px 0 !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background-color:#FFFFFF;color:#111827;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <div class="email-shell" style="max-width:820px;margin:0 auto;padding:28px 24px 40px;">
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border-bottom:1px solid #D6D3C9;padding-bottom:18px;margin-bottom:22px;">
+      <tr>
+        <td class="header-left" valign="middle">
+          <a href="${homeUrl}" style="text-decoration:none;display:inline-block;">
+            <img src="${appOrigin}/logo-email.png" alt="Open IT Tenders" width="208" style="display:block;width:208px;max-width:100%;height:auto;border:0;" />
+          </a>
+        </td>
+        <td class="header-right" valign="middle" align="right" style="text-align:right;font-size:12.5px;color:#4B5563;">
+          <span>${cadenceLabel}</span>
+          <span style="color:#9CA3AF;">&nbsp;&middot;&nbsp;</span>
+          <a href="${wsUrl}" style="color:#0B4F6C;font-weight:600;text-decoration:none;">Workspace &rarr;</a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0 0 8px;font-size:15px;line-height:1.55;color:#111827;">${greeting}</p>
+    <p style="margin:0 0 22px;font-size:14.5px;line-height:1.6;color:#4B5563;">
+      <strong style="color:#111827;">${totalCnt}</strong> newly published public IT ${noun} matched your saved markets and criteria since your last briefing. Select any contract below to inspect mandatory certifications, award weightings, deliverables, and official submission portal details.
+    </p>
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border-top:2px solid #111827;border-collapse:collapse;">${rows}</table>
+    ${overflowNote}
+    <div style="margin-top:26px;padding-bottom:24px;border-bottom:1px solid #D6D3C9;">
+      <a href="${wsUrl}" style="display:inline-block;background-color:#B45309;color:#FFFFFF;font-size:14px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;margin-right:16px;">
+        Open Workspace
+      </a>
+      <a href="${prefsUrl}" style="display:inline-block;font-size:13.5px;font-weight:600;color:#0B4F6C;text-decoration:none;padding:11px 0;">
+        Adjust match preferences &rarr;
+      </a>
     </div>
-    <div style="padding:24px 28px;">
-      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">${greeting}</p>
-      <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#4B5563;">
-        We matched <strong>${matchedTenders.length}</strong> new IT ${matchedTenders.length === 1 ? 'opportunity' : 'opportunities'} published since your last briefing. Reply directly to this email anytime or update your preferences in your workspace.
-      </p>
-      <table width="100%" cellpadding="0" cellspacing="0" role="presentation">${rows}</table>
-      <div style="margin-top:24px;">
-        <a href="${appOrigin}/workspace/" style="display:inline-block;background:#B45309;color:#FFFFFF;font-size:14px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;">
-          Open your workspace
-        </a>
-      </div>
-      <p style="margin:24px 0 0;font-size:14px;color:#4B5563;">
-        Best,<br/>
-        <strong style="color:#111827;">Maria</strong><br/>
-        Open IT Tenders · maria@openittenders.com
-      </p>
-      <p style="margin:20px 0 0;padding-top:14px;border-top:1px solid #e5e7eb;font-size:12px;color:#6B7280;">
-        You are receiving this briefing because you subscribed at openittenders.com.
-        <a href="${unsubUrl}" style="color:#0B4F6C;">Unsubscribe in one click</a>.
-      </p>
-    </div>
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:20px;">
+      <tr>
+        <td valign="top" style="font-size:13.5px;line-height:1.55;color:#4B5563;">
+          Best,<br />
+          <strong style="color:#111827;">Maria</strong><br />
+          Open IT Tenders &middot; <a href="mailto:maria@openittenders.com" style="color:#0B4F6C;text-decoration:none;">maria@openittenders.com</a>
+        </td>
+        <td valign="bottom" align="right" style="text-align:right;font-size:12px;line-height:1.5;color:#6B7280;">
+          Matched alert for your Open IT Tenders subscription.<br />
+          <a href="${unsubUrl}" style="color:#0B4F6C;text-decoration:underline;">Unsubscribe in one click</a>
+        </td>
+      </tr>
+    </table>
   </div>
-</div>`;
+</body>
+</html>`;
 }
 
 async function sendResendEmail(env, { to, subject, html, replyTo }) {
@@ -1462,7 +1597,7 @@ async function saveUserCredentials(env, userId, catalogIds = [], suggestedLabels
   }
 }
 
-async function issueMagicLink(env, userId, appOrigin) {
+async function issueMagicLink(env, userId, appOrigin, utmCampaign = '') {
   const rawToken = randomToken(32);
   const tokenHash = await sha256Hex(rawToken);
   const now = new Date();
@@ -1473,7 +1608,11 @@ async function issueMagicLink(env, userId, appOrigin) {
     .bind(tokenHash, userId, 'login', expires.toISOString(), now.toISOString())
     .run();
   // Always on root domain openittenders.com — never api.* subdomain!
-  return `${appOrigin}/signin/?token=${encodeURIComponent(rawToken)}`;
+  const camp = sanitizeUtmToken(utmCampaign, 48);
+  const utmTail = camp
+    ? `&utm_source=transactional_email&utm_medium=email&utm_campaign=${encodeURIComponent(camp)}`
+    : '';
+  return `${appOrigin}/signin/?token=${encodeURIComponent(rawToken)}${utmTail}`;
 }
 
 async function verifyStripeSignature(rawBody, sigHeader, secret) {
@@ -1683,6 +1822,35 @@ export default {
         });
       }
 
+      // 1e. First-Party Zero-Cookie Aggregate UTM Click Counter (no PII, no cookies, no IP stored)
+      if (request.method === 'POST' && path === '/api/track/utm') {
+        const ua = request.headers.get('User-Agent') || '';
+        if (isBotPreviewUserAgent(ua)) {
+          return jsonResponse(request, 200, { ok: true, skipped: 'bot' });
+        }
+        const body = await readJsonBody(request);
+        const utmSource = sanitizeUtmToken(body?.utm_source, 48);
+        if (!utmSource) {
+          return jsonResponse(request, 200, { ok: true, skipped: 'empty' });
+        }
+        const utmMedium = sanitizeUtmToken(body?.utm_medium, 48);
+        const utmCampaign = sanitizeUtmToken(body?.utm_campaign, 64);
+        const utmContent = sanitizeUtmToken(body?.utm_content, 64);
+        const targetGroup = classifyUtmTargetGroup(body?.path || '/');
+        const nowIso = new Date().toISOString();
+        const dayUtc = nowIso.slice(0, 10);
+        await env.DB.prepare(
+          `INSERT INTO utm_daily_stats (day_utc, utm_source, utm_medium, utm_campaign, utm_content, target_group, clicks, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+           ON CONFLICT(day_utc, utm_source, utm_medium, utm_campaign, utm_content, target_group)
+           DO UPDATE SET clicks = utm_daily_stats.clicks + 1, updated_at = excluded.updated_at`
+        )
+          .bind(dayUtc, utmSource, utmMedium, utmCampaign, utmContent, targetGroup, nowIso)
+          .run()
+          .catch(() => null);
+        return jsonResponse(request, 200, { ok: true });
+      }
+
       // 2. Trial / Subscription Onboarding (saves preferences + business profile + credentials -> returns Stripe 3-day trial URL if configured)
       if (request.method === 'POST' && path === '/api/trial-signup') {
         const body = await readJsonBody(request);
@@ -1733,8 +1901,13 @@ export default {
         const nowIso = now.toISOString();
         const trialEndsIso = new Date(now.getTime() + 1000 * 60 * 60 * 24 * 3).toISOString();
 
+        const rawAcqSource = sanitizeUtmToken(body.utm_source, 48);
+        const acqSource = rawAcqSource && !isLifecycleUtmSource(rawAcqSource) ? rawAcqSource : null;
+        const acqMedium = acqSource ? sanitizeUtmToken(body.utm_medium, 48) || null : null;
+        const acqCampaign = acqSource ? sanitizeUtmToken(body.utm_campaign, 64) || null : null;
+
         let existing = await env.DB.prepare(
-          'SELECT id, plan_status, stripe_customer_id, referred_by FROM users WHERE email = ?'
+          'SELECT id, plan_status, stripe_customer_id, referred_by, utm_source FROM users WHERE email = ?'
         )
           .bind(email)
           .first();
@@ -1755,13 +1928,32 @@ export default {
               .bind(company, nowIso, userId)
               .run();
           }
+          if (!existing.utm_source && acqSource) {
+            await env.DB.prepare('UPDATE users SET utm_source = ?, utm_medium = ?, utm_campaign = ? WHERE id = ?')
+              .bind(acqSource, acqMedium, acqCampaign, userId)
+              .run()
+              .catch(() => null);
+          }
         } else {
           userId = crypto.randomUUID();
           await env.DB.prepare(
-            `INSERT INTO users (id, email, company_name, auth_provider, plan_status, trial_ends_at, unsubscribe_token, referred_by, created_at, updated_at)
-             VALUES (?, ?, ?, 'email', ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO users (id, email, company_name, auth_provider, plan_status, trial_ends_at, unsubscribe_token, referred_by, utm_source, utm_medium, utm_campaign, created_at, updated_at)
+             VALUES (?, ?, ?, 'email', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
-            .bind(userId, email, company, initialPlan, trialEndsIso, randomToken(24), verifiedRef || null, nowIso, nowIso)
+            .bind(
+              userId,
+              email,
+              company,
+              initialPlan,
+              trialEndsIso,
+              randomToken(24),
+              verifiedRef || null,
+              acqSource,
+              acqMedium,
+              acqCampaign,
+              nowIso,
+              nowIso
+            )
             .run();
         }
 
@@ -1828,21 +2020,19 @@ export default {
         }
 
         // Otherwise send welcome + same-origin sign-in link from Maria immediately
-        const signInUrl = await issueMagicLink(env, userId, appOrigin);
+        const signInUrl = await issueMagicLink(env, userId, appOrigin, 'welcome_trial');
         await sendResendEmail(env, {
           to: email,
           subject: 'Your Open IT Tenders matched workspace is ready',
-          html: `<div style="background:#F6F5F1;padding:32px 16px;font-family:-apple-system,sans-serif;color:#111827;">
-            <div style="max-width:580px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;overflow:hidden;">
-              <div style="background:#0B0F17;padding:22px 28px;border-bottom:4px solid #F59E0B;">
-                <div style="font-family:Georgia,serif;font-size:16px;font-weight:600;letter-spacing:0.06em;color:#F3F4F6;">OPEN IT TENDERS</div>
+          html: `<div style="background:#FFFFFF;color:#111827;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+            <div style="max-width:680px;margin:0 auto;padding:28px 24px 36px;">
+              <div style="border-bottom:1px solid #D6D3C9;padding-bottom:18px;margin-bottom:22px;">
+                <img src="${appOrigin}/logo-email.png" alt="Open IT Tenders" width="208" style="display:block;width:208px;height:auto;border:0;" />
               </div>
-              <div style="padding:24px 28px;">
-                <p style="margin:0 0 14px;font-size:15px;">Hi ${escapeHtml(company)} team,</p>
-                <p style="margin:0 0 18px;font-size:15px;color:#4B5563;">Your matched IT tender feed is active for <strong>${escapeHtml(targetMarkets.join(', '))}</strong>. Open your workspace below anytime to refine criteria, add certifications, or configure webhooks:</p>
-                <a href="${signInUrl}" style="display:inline-block;background:#B45309;color:#FFFFFF;font-size:14px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;">Open your workspace</a>
-                <p style="margin:24px 0 0;font-size:14px;color:#4B5563;">Best,<br/><strong style="color:#111827;">Maria</strong><br/>Open IT Tenders · maria@openittenders.com</p>
-              </div>
+              <p style="margin:0 0 14px;font-size:15px;">Hi ${escapeHtml(company)},</p>
+              <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#4B5563;">Your matched IT tender feed is active for <strong style="color:#111827;">${escapeHtml(targetMarkets.join(', '))}</strong>. Open your Workspace below to refine criteria, add certifications, or configure automated deliveries.</p>
+              <a href="${signInUrl}" style="display:inline-block;background:#B45309;color:#FFFFFF;font-size:14px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;">Open Workspace</a>
+              <p style="margin:26px 0 0;padding-top:18px;border-top:1px solid #D6D3C9;font-size:13.5px;line-height:1.55;color:#4B5563;">Best,<br/><strong style="color:#111827;">Maria</strong><br/>Open IT Tenders &middot; maria@openittenders.com</p>
             </div>
           </div>`,
         });
@@ -1975,14 +2165,17 @@ export default {
             .bind(user.id, oneHourAgo)
             .first();
           if ((recent?.cnt || 0) < 3 && (!recent?.latest || recent.latest < twoMinAgo)) {
-            const link = await issueMagicLink(env, user.id, appOrigin);
+            const link = await issueMagicLink(env, user.id, appOrigin, 'magic_signin');
             await sendResendEmail(env, {
               to: email,
               subject: 'Reset your access to Open IT Tenders',
-              html: `<div style="background:#F6F5F1;padding:28px 16px;font-family:-apple-system,sans-serif;color:#111827;">
-                <div style="max-width:540px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;padding:26px;">
-                  <p style="margin:0 0 14px;">Click below to sign in to your Open IT Tenders workspace (valid for 30 minutes):</p>
-                  <a href="${link}" style="display:inline-block;background:#B45309;color:#FFFFFF;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:600;">Sign in to Open IT Tenders</a>
+              html: `<div style="background:#FFFFFF;color:#111827;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+                <div style="max-width:680px;margin:0 auto;padding:28px 24px 36px;">
+                  <div style="border-bottom:1px solid #D6D3C9;padding-bottom:18px;margin-bottom:22px;">
+                    <img src="${appOrigin}/logo-email.png" alt="Open IT Tenders" width="208" style="display:block;width:208px;height:auto;border:0;" />
+                  </div>
+                  <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#374151;">Select the button below to sign in to your Open IT Tenders Workspace (link valid for 30 minutes):</p>
+                  <a href="${link}" style="display:inline-block;background:#B45309;color:#FFFFFF;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Sign in to Open IT Tenders</a>
                 </div>
               </div>`,
             });
@@ -2764,6 +2957,9 @@ export default {
       if (request.method === 'POST' && path === '/api/billing/checkout') {
         const user = await getAuthenticatedUser(request, env);
         if (!user) return jsonResponse(request, 401, { error: 'Please sign in first.' });
+        if (user.plan_status === 'pro') {
+          return jsonResponse(request, 400, { error: 'Your Pro Plan is already active.' });
+        }
         const checkout = await createStripeCheckout(env, user, appOrigin);
         if (!checkout.configured) {
           return jsonResponse(request, 503, { error: 'Billing checkout is being configured. Contact billing@openittenders.com.' });
@@ -2833,7 +3029,8 @@ export default {
                 .bind(userId)
                 .first();
               if (userRow?.email) {
-                const signInLink = await issueMagicLink(env, userId, appOrigin);
+                const signInLink = await issueMagicLink(env, userId, appOrigin, 'welcome_trial');
+                const welcomeUtm = '?utm_source=transactional_email&utm_medium=email&utm_campaign=welcome_trial';
                 const markets = (() => {
                   try { return JSON.parse(prefRow?.target_markets_json || '[]'); } catch { return []; }
                 })();
@@ -2843,10 +3040,10 @@ export default {
                 await sendResendEmail(env, {
                   to: userRow.email,
                   subject: 'Welcome to Open IT Tenders: Your 3-day free trial is active',
-                  html: `<div style="background:#F6F5F1;padding:28px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111827;">
-                    <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;padding:28px;">
-                      <div style="margin:0 0 22px;">
-                        <img src="${appOrigin}/logo-email.png" alt="Open IT Tenders" width="210" style="display:block;height:auto;border:0;" />
+                  html: `<div style="background:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827;">
+                    <div style="max-width:680px;margin:0 auto;padding:28px 24px 36px;">
+                      <div style="border-bottom:1px solid #D6D3C9;padding-bottom:18px;margin-bottom:22px;">
+                        <img src="${appOrigin}/logo-email.png" alt="Open IT Tenders" width="208" style="display:block;width:208px;height:auto;border:0;" />
                       </div>
                       <h1 style="margin:0 0 14px;font-family:Georgia,serif;font-size:24px;font-weight:500;color:#111827;">Your 3-day free trial is active</h1>
                       <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#374151;">
@@ -2865,7 +3062,7 @@ export default {
                         <a href="${signInLink}" style="display:inline-block;background:#B45309;color:#FFFFFF;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Open your Workspace</a>
                       </p>
                       <p style="margin:0;font-size:12px;color:#6B7280;line-height:1.6;">
-                        This one-time sign-in link stays valid for 30 minutes. You can sign in anytime at <a href="${appOrigin}/signin/" style="color:#0B4F6C;">${appOrigin}/signin/</a>. If you need assistance, visit <a href="${appOrigin}/contact/" style="color:#0B4F6C;">${appOrigin}/contact/</a>.<br/><br/>
+                        This one-time sign-in link stays valid for 30 minutes. You can sign in anytime at <a href="${appOrigin}/signin/${welcomeUtm}" style="color:#0B4F6C;">${appOrigin}/signin/</a>. If you need assistance, visit <a href="${appOrigin}/contact/${welcomeUtm}" style="color:#0B4F6C;">${appOrigin}/contact/</a>.<br/><br/>
                         Open IT Tenders
                       </p>
                     </div>
@@ -4160,41 +4357,114 @@ export default {
           return jsonResponse(request, 200, { ok: true, totp_enabled: false });
         }
 
+        if (request.method === 'POST' && path === '/api/admin/send-test-digest') {
+          const state = await loadUserFullState(env, admin.user.id);
+          const { results: tenderRows } = await env.DB.prepare(
+            "SELECT payload_json FROM live_tenders WHERE title IS NOT NULL AND title != '' ORDER BY score DESC, updated_at DESC LIMIT 250"
+          ).all();
+          const parsedTenders = [];
+          for (const r of tenderRows || []) {
+            try {
+              const t = JSON.parse(r.payload_json || '{}');
+              const d = computeUtcDaysRemaining(t.deadline_at);
+              if (d == null || d >= 0) parsedTenders.push(t);
+            } catch {}
+          }
+          const matched = matchTendersForPrefs(parsedTenders, state.preferences, null).slice(0, 8);
+          const readinessMap = {};
+          for (const t of matched) {
+            readinessMap[t.uid || t.slug] = evaluateTenderReadiness(
+              t,
+              state.preferences,
+              state.business_profile,
+              state.credentials
+            );
+          }
+          const html = renderDigestHtml(
+            admin.user,
+            matched,
+            appOrigin,
+            readinessMap,
+            state.preferences?.digest_frequency || 'daily'
+          );
+          const sent = await sendResendEmail(env, {
+            to: admin.user.email,
+            subject: `Today's Open IT Tenders briefing (${matched.length} new)`,
+            html,
+          });
+          if (!sent.ok) {
+            return jsonResponse(request, 502, { ok: false, error: sent.error || 'Failed to send test digest.' });
+          }
+          return jsonResponse(request, 200, {
+            ok: true,
+            to: admin.user.email,
+            matched_count: matched.length,
+            resend_id: sent.id,
+          });
+        }
+
         if (request.method === 'GET' && path === '/api/admin/overview') {
           const nowIso = new Date().toISOString();
           const since24hIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-          const [usersRes, tendersRes, regionsRes, commRes, partnersRes, activityTenders, activityLeads] = await Promise.all([
-            env.DB.prepare('SELECT plan_status, COUNT(*) AS cnt FROM users GROUP BY plan_status').all(),
-            env.DB.prepare(
-              'SELECT COUNT(*) AS total, SUM(CASE WHEN analysis_json IS NOT NULL THEN 1 ELSE 0 END) AS enriched FROM live_tenders'
-            ).first(),
-            env.DB.prepare(
-              'SELECT region, COUNT(*) AS total, SUM(CASE WHEN analysis_json IS NOT NULL THEN 1 ELSE 0 END) AS enriched FROM live_tenders GROUP BY region ORDER BY total DESC'
-            ).all(),
-            env.DB.prepare('SELECT * FROM partner_commissions').all(),
-            env.DB.prepare('SELECT * FROM partners').all(),
-            env.DB.prepare(
-              `SELECT
-                 SUM(CASE WHEN COALESCE(json_extract(payload_json, '$.first_seen_at'), updated_at) >= ? THEN 1 ELSE 0 END) AS new_tenders_24h,
-                 SUM(CASE WHEN analyzed_at >= ? THEN 1 ELSE 0 END) AS enriched_24h,
-                 SUM(CASE WHEN social_updated_at >= ? THEN 1 ELSE 0 END) AS social_runs_24h,
-                 SUM(CASE WHEN social_updated_at >= ? AND social_status IN ('approved', 'published') THEN 1 ELSE 0 END) AS social_approved_24h
-               FROM live_tenders`
-            )
-              .bind(since24hIso, since24hIso, since24hIso, since24hIso)
-              .first(),
-            env.DB.prepare(
-              `SELECT
-                 COUNT(*) AS total_leads,
-                 SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_leads_24h,
-                 SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) AS uncontacted_leads,
-                 SUM(CASE WHEN status IN ('email_1_sent', 'email_2_sent') THEN 1 ELSE 0 END) AS in_sequence_leads
-               FROM partner_leads`
-            )
-              .bind(since24hIso)
-              .first()
-              .catch(() => ({ total_leads: 0, new_leads_24h: 0, uncontacted_leads: 0, in_sequence_leads: 0 })),
-          ]);
+          const since7dDay = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          const since30dDay = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          const [usersRes, tendersRes, regionsRes, commRes, partnersRes, activityTenders, activityLeads, utmRes, utmSignupsRes] =
+            await Promise.all([
+              env.DB.prepare('SELECT plan_status, COUNT(*) AS cnt FROM users GROUP BY plan_status').all(),
+              env.DB.prepare(
+                'SELECT COUNT(*) AS total, SUM(CASE WHEN analysis_json IS NOT NULL THEN 1 ELSE 0 END) AS enriched FROM live_tenders'
+              ).first(),
+              env.DB.prepare(
+                'SELECT region, COUNT(*) AS total, SUM(CASE WHEN analysis_json IS NOT NULL THEN 1 ELSE 0 END) AS enriched FROM live_tenders GROUP BY region ORDER BY total DESC'
+              ).all(),
+              env.DB.prepare('SELECT * FROM partner_commissions').all(),
+              env.DB.prepare('SELECT * FROM partners').all(),
+              env.DB.prepare(
+                `SELECT
+                   SUM(CASE WHEN COALESCE(json_extract(payload_json, '$.first_seen_at'), updated_at) >= ? THEN 1 ELSE 0 END) AS new_tenders_24h,
+                   SUM(CASE WHEN analyzed_at >= ? THEN 1 ELSE 0 END) AS enriched_24h,
+                   SUM(CASE WHEN social_updated_at >= ? THEN 1 ELSE 0 END) AS social_runs_24h,
+                   SUM(CASE WHEN social_updated_at >= ? AND social_status IN ('approved', 'published') THEN 1 ELSE 0 END) AS social_approved_24h
+                 FROM live_tenders`
+              )
+                .bind(since24hIso, since24hIso, since24hIso, since24hIso)
+                .first(),
+              env.DB.prepare(
+                `SELECT
+                   COUNT(*) AS total_leads,
+                   SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_leads_24h,
+                   SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) AS uncontacted_leads,
+                   SUM(CASE WHEN status IN ('email_1_sent', 'email_2_sent') THEN 1 ELSE 0 END) AS in_sequence_leads
+                 FROM partner_leads`
+              )
+                .bind(since24hIso)
+                .first()
+                .catch(() => ({ total_leads: 0, new_leads_24h: 0, uncontacted_leads: 0, in_sequence_leads: 0 })),
+              env.DB.prepare(
+                `SELECT
+                   utm_source,
+                   utm_medium,
+                   utm_campaign,
+                   SUM(CASE WHEN day_utc >= ? THEN clicks ELSE 0 END) AS clicks_7d,
+                   SUM(clicks) AS clicks_30d
+                 FROM utm_daily_stats
+                 WHERE day_utc >= ?
+                 GROUP BY utm_source, utm_medium, utm_campaign
+                 ORDER BY clicks_30d DESC, clicks_7d DESC
+                 LIMIT 25`
+              )
+                .bind(since7dDay, since30dDay)
+                .all()
+                .catch(() => ({ results: [] })),
+              env.DB.prepare(
+                `SELECT utm_source, COALESCE(utm_campaign, '') AS utm_campaign, COUNT(*) AS signups
+                 FROM users
+                 WHERE utm_source IS NOT NULL AND utm_source != ''
+                 GROUP BY utm_source, COALESCE(utm_campaign, '')`
+              )
+                .all()
+                .catch(() => ({ results: [] })),
+            ]);
 
           const planCounts = {};
           for (const r of usersRes.results || []) {
@@ -4257,6 +4527,35 @@ export default {
               uncontacted_leads: Number(activityLeads?.uncontacted_leads || 0),
               in_sequence_leads: Number(activityLeads?.in_sequence_leads || 0),
             },
+            utm_usage: (() => {
+              const signupByKey = new Map();
+              const signupBySource = new Map();
+              for (const s of utmSignupsRes?.results || []) {
+                const src = String(s.utm_source || '');
+                const camp = String(s.utm_campaign || '');
+                const cnt = Number(s.signups || 0);
+                signupByKey.set(`${src}::${camp}`, cnt);
+                signupBySource.set(src, (signupBySource.get(src) || 0) + cnt);
+              }
+              const rows = (utmRes?.results || []).map((r) => {
+                const src = String(r.utm_source || '');
+                const med = String(r.utm_medium || '');
+                const camp = String(r.utm_campaign || '');
+                return {
+                  utm_source: src,
+                  utm_medium: med,
+                  utm_campaign: camp,
+                  clicks_7d: Number(r.clicks_7d || 0),
+                  clicks_30d: Number(r.clicks_30d || 0),
+                  signups: camp ? signupByKey.get(`${src}::${camp}`) || 0 : signupBySource.get(src) || 0,
+                };
+              });
+              return {
+                total_clicks_7d: rows.reduce((a, r) => a + r.clicks_7d, 0),
+                total_clicks_30d: rows.reduce((a, r) => a + r.clicks_30d, 0),
+                rows,
+              };
+            })(),
           });
         }
 

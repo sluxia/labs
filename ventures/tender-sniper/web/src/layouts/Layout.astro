@@ -143,7 +143,9 @@ const intlCategoryCombos = [
           const utmMedium = (qs.get('utm_medium') || '').trim().slice(0, 80);
           const utmCampaign = (qs.get('utm_campaign') || '').trim().slice(0, 120);
           const utmContent = (qs.get('utm_content') || '').trim().slice(0, 120);
-          if (utmSource || utmMedium || utmCampaign) {
+          const lifecycleSources = ['subscriber_webhook', 'briefing_email', 'transactional_email', 'mcp_workspace'];
+          const isLifecycleSource = lifecycleSources.includes(utmSource.toLowerCase());
+          if ((utmSource || utmMedium || utmCampaign) && !isLifecycleSource) {
             const existingUtmRaw = localStorage.getItem('oit_utm');
             let keepExistingUtm = false;
             if (existingUtmRaw) {
@@ -166,6 +168,29 @@ const intlCategoryCombos = [
                   ts: Date.now(),
                 })
               );
+            }
+          }
+          if (utmSource && window.location.hostname !== '127.0.0.1' && window.location.hostname !== 'localhost') {
+            const beaconKey = `oit_utm_hit:${utmSource}:${utmMedium}:${utmCampaign}:${utmContent}:${window.location.pathname}`;
+            if (!sessionStorage.getItem(beaconKey)) {
+              sessionStorage.setItem(beaconKey, '1');
+              const beaconPayload = JSON.stringify({
+                utm_source: utmSource,
+                utm_medium: utmMedium,
+                utm_campaign: utmCampaign,
+                utm_content: utmContent,
+                path: window.location.pathname || '/',
+              });
+              if (navigator.sendBeacon) {
+                navigator.sendBeacon('/api/track/utm', new Blob([beaconPayload], { type: 'application/json' }));
+              } else {
+                fetch('/api/track/utm', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: beaconPayload,
+                  keepalive: true,
+                }).catch(function () {});
+              }
             }
           }
         } catch {}

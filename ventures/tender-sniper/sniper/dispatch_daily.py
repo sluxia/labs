@@ -68,7 +68,7 @@ def is_safe_webhook_url(raw_url: str | None) -> bool:
     return True
 
 
-def format_webhook_tender_item(t: dict, api_base: str = API_BASE) -> dict:
+def format_webhook_tender_item(t: dict, api_base: str = API_BASE, utm_campaign: str = "daily_push") -> dict:
     origin = (api_base or "https://openittenders.com").rstrip("/")
     b = t.get("budget") or {}
     amt = b.get("amount")
@@ -87,6 +87,8 @@ def format_webhook_tender_item(t: dict, api_base: str = API_BASE) -> dict:
     slug = str(t.get("slug") or "").strip()
     dl_raw = str(t.get("deadline_at") or "").strip()
     deadline_at = dl_raw[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", dl_raw) else ""
+    camp = re.sub(r"[^a-z0-9._-]+", "_", (utm_campaign or "daily_push").strip().lower()).strip("_") or "daily_push"
+    utm_qs = f"?utm_source=subscriber_webhook&utm_medium=webhook&utm_campaign={urllib.parse.quote(camp)}"
 
     return {
         "slug": slug,
@@ -99,12 +101,20 @@ def format_webhook_tender_item(t: dict, api_base: str = API_BASE) -> dict:
         "deadline_at": deadline_at,
         "categories": categories,
         "categories_text": ", ".join(categories),
-        "url": f"{origin}/tender/{urllib.parse.quote(slug)}/" if slug else f"{origin}/",
+        "url": f"{origin}/tender/{urllib.parse.quote(slug)}/{utm_qs}" if slug else f"{origin}/{utm_qs}",
     }
 
 
-def build_webhook_payload(event: str, sent_at: str, company: str, tenders: list[dict], api_base: str = API_BASE) -> dict:
-    items = [format_webhook_tender_item(t, api_base) for t in (tenders or [])[:25]]
+def build_webhook_payload(
+    event: str,
+    sent_at: str,
+    company: str,
+    tenders: list[dict],
+    api_base: str = API_BASE,
+    utm_campaign: str = "",
+) -> dict:
+    eff_camp = utm_campaign or ("webhook_test" if event == "tender.test" else "daily_push")
+    items = [format_webhook_tender_item(t, api_base, eff_camp) for t in (tenders or [])[:25]]
     return {
         "event": event,
         "sent_at": sent_at,
@@ -178,36 +188,127 @@ def match_since(tenders: list[dict], sub: dict, since_iso: str | None) -> list[d
     return sorted(out, key=lambda x: x.get("fit_score", 0), reverse=True)
 
 
+def _clean_email_excerpt(text: str | None, limit: int = 185) -> str:
+    s = re.sub(r"\s+", " ", (text or "")).strip()
+    if not s:
+        return ""
+    if len(s) <= limit:
+        return s
+    cut = s[:limit].rsplit(" ", 1)[0].rstrip(".,;:-")
+    return f"{cut}..."
+
+
 def render_email_html(sub: dict, matched: list[dict]) -> str:
-    unsub = f"{API_BASE}/api/unsubscribe?token={sub['unsubscribe_token']}"
+    unsub = f"{API_BASE}/api/unsubscribe?token={urllib.parse.quote(str(sub.get('unsubscribe_token') or ''))}"
+    is_weekly = sub.get("digest_frequency") == "weekly"
+    camp = "weekly_digest" if is_weekly else "daily_digest"
+    brief_utm = f"?utm_source=briefing_email&utm_medium=email&utm_campaign={camp}&utm_content=tender_brief"
+    ws_url = f"{API_BASE}/workspace/?utm_source=briefing_email&utm_medium=email&utm_campaign={camp}&utm_content=workspace_cta"
+    prefs_url = f"{API_BASE}/workspace/?utm_source=briefing_email&utm_medium=email&utm_campaign={camp}&utm_content=edit_preferences"
+    home_url = f"{API_BASE}/?utm_source=briefing_email&utm_medium=email&utm_campaign={camp}&utm_content=header_logo"
+    cadence_label = "Weekly Matched Briefing" if is_weekly else "Daily Matched Briefing"
+
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    today_date = now_utc.date()
+
     rows = []
     for t in matched[:12]:
         b = t.get("budget") or {}
-        budget = f"{b.get('currency', '')} {b['amount']:,.0f}" if b.get("amount") else "Undisclosed"
-        deadline = (t.get("deadline_at") or "See notice")[:10]
-        href = f"{API_BASE}/tender/{t['slug']}/"
+        amt = b.get("amount")
+        cur = b.get("currency") or "EUR"
+        eur_raw = b.get("amount_eur")
+        budget_main = f"{cur} {round(float(amt)):,}" if amt is not None else "Budget not disclosed"
+        budget_sub = f"~EUR {round(float(eur_raw)):,}" if (amt is not None and cur != "EUR" and eur_raw is not None) else ""
+
+        dl_raw = str(t.get("deadline_at") or "").strip()
+        if re.match(r"^\d{4}-\d{2}-\d{2}", dl_raw):
+            dl_day = dl_raw[:10]
+            try:
+                days_left = (datetime.date.fromisoformat(dl_day) - today_date).days
+                dl_text = f"Due {dl_day} ({days_left}d left)" if days_left >= 0 else f"Due {dl_day}"
+            except ValueError:
+                dl_text = f"Due {dl_day}"
+        else:
+            dl_text = "See notice"
+
+        raw_cats = ((t.get("taxonomy") or {}).get("categories") or t.get("categories") or [])[:2]
+        cats = [CATEGORY_HUMAN_LABELS.get(str(c).strip().lower(), str(c).strip()) for c in raw_cats if str(c).strip()]
+        cat_str = ", ".join(cats) if cats else "IT & Software"
+        country = t.get("country_name") or t.get("region") or "Public Sector"
+        verdict = "GO" if (t.get("fit_score") or 0) >= 75 else "REVIEW"
+        verdict_color = "#15803D" if verdict == "GO" else "#B45309"
+
+        href = f"{API_BASE}/tender/{urllib.parse.quote(str(t.get('slug') or ''))}/{brief_utm}"
+        excerpt = _clean_email_excerpt(t.get("summary") or "")
+        buyer = (t.get("buyer") or {}).get("name") or "Public Authority"
+
         rows.append(
-            f"<tr><td style='padding:16px 0;border-bottom:1px solid #e5e7eb;'>"
-            f"<div style='font-size:12px;font-weight:700;color:#0B4F6C;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;'>"
-            f"{html.escape(t.get('region',''))} · {html.escape(t.get('country_name',''))} · {html.escape(budget)} · Due {html.escape(deadline)}</div>"
-            f"<a href='{href}' style='font-family:Georgia,serif;font-size:18px;font-weight:600;color:#111827;text-decoration:none;display:block;margin-bottom:4px;'>{html.escape(t.get('title',''))}</a>"
-            f"<div style='font-size:13px;color:#4B5563;margin-bottom:6px;'>{html.escape((t.get('buyer') or {}).get('name','Public Authority'))}</div>"
-            f"<a href='{href}' style='font-size:13px;font-weight:600;color:#0B4F6C;text-decoration:none;'>View tender brief &rarr;</a>"
+            f"<tr>"
+            f"<td class='ledger-cell-left' valign='top' style='padding:20px 20px 20px 0;border-bottom:1px solid #D6D3C9;'>"
+            f"<div style='font-size:12px;line-height:1.4;font-weight:600;color:#4B5563;margin:0 0 6px;'>"
+            f"<span style='color:{verdict_color};font-weight:700;'>{verdict}</span>"
+            f"<span style='color:#9CA3AF;'>&nbsp;&middot;&nbsp;</span>"
+            f"<span style='color:#0B4F6C;'>{html.escape(str(country))}</span>"
+            f"<span style='color:#9CA3AF;'>&nbsp;&middot;&nbsp;</span>"
+            f"<span>{html.escape(cat_str)}</span></div>"
+            f"<a href='{href}' style=\"font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1.32;font-weight:600;color:#111827;text-decoration:none;display:block;margin:0 0 5px;\">{html.escape(str(t.get('title') or ''))}</a>"
+            f"<div style='font-size:13px;line-height:1.45;font-weight:600;color:#111827;margin:0 0 6px;'>{html.escape(str(buyer))}</div>"
+            + (f"<p style='margin:0;font-size:13.5px;line-height:1.55;color:#4B5563;'>{html.escape(excerpt)}</p>" if excerpt else "")
+            + f"</td>"
+            f"<td class='ledger-cell-right' valign='top' align='right' width='210' style='width:210px;padding:20px 0;border-bottom:1px solid #D6D3C9;text-align:right;font-variant-numeric:tabular-nums;'>"
+            f"<div style='font-size:14px;line-height:1.35;font-weight:700;color:#111827;margin:0 0 2px;'>{html.escape(budget_main)}</div>"
+            + (f"<div style='font-size:12px;line-height:1.35;color:#6B7280;margin:0 0 6px;'>{html.escape(budget_sub)}</div>" if budget_sub else "")
+            + f"<div style='font-size:12.5px;line-height:1.4;color:#4B5563;margin:0 0 10px;'>{html.escape(dl_text)}</div>"
+            f"<a href='{href}' style='font-size:13px;line-height:1.4;font-weight:600;color:#0B4F6C;text-decoration:none;white-space:nowrap;'>View tender brief &rarr;</a>"
             f"</td></tr>"
         )
-    company = html.escape(sub.get("company_name") or "there")
+
+    company = html.escape((sub.get("company_name") or "").strip() or "there")
+    total_cnt = len(matched)
+    noun = "contract" if total_cnt == 1 else "contracts"
+    overflow_note = (
+        f"<p style='margin:14px 0 0;font-size:13px;color:#4B5563;'>+ <strong style='color:#111827;'>{total_cnt - 12}</strong> additional matched {'contract' if total_cnt - 12 == 1 else 'contracts'} waiting in your <a href='{ws_url}' style='color:#0B4F6C;font-weight:600;text-decoration:none;'>Workspace</a>.</p>"
+        if total_cnt > 12
+        else ""
+    )
+
     return (
-        f"<div style='background:#F6F5F1;padding:32px 16px;font-family:-apple-system,sans-serif;color:#111827;'>"
-        f"<div style='max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #d6d3c9;border-radius:8px;overflow:hidden;'>"
-        f"<div style='background:#0B0F17;padding:22px 28px;border-bottom:4px solid #F59E0B;'>"
-        f"<div style='font-family:Georgia,serif;font-size:16px;font-weight:600;letter-spacing:0.06em;color:#F3F4F6;'>OPEN IT TENDERS</div></div>"
-        f"<div style='padding:24px 28px;'><p style='margin:0 0 12px;'>Hi {company},</p>"
-        f"<p style='margin:0 0 18px;color:#4B5563;'>Here are <strong>{len(matched)}</strong> new IT opportunities published since your last briefing.</p>"
-        f"<table width='100%' cellpadding='0' cellspacing='0'>{''.join(rows)}</table>"
-        f"<div style='margin-top:24px;'><a href='{API_BASE}/workspace/' style='display:inline-block;background:#B45309;color:#FFFFFF;font-size:14px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;'>Open workspace</a></div>"
-        f"<p style='margin:24px 0 0;font-size:14px;color:#4B5563;'>Best,<br/><strong>Maria</strong><br/>Open IT Tenders · maria@openittenders.com</p>"
-        f"<p style='margin:20px 0 0;padding-top:14px;border-top:1px solid #e5e7eb;font-size:12px;color:#6B7280;'><a href='{unsub}' style='color:#0B4F6C;'>Unsubscribe in one click</a></p>"
-        f"</div></div></div>"
+        "<!doctype html><html lang='en'><head><meta charset='utf-8' />"
+        "<meta name='viewport' content='width=device-width, initial-scale=1.0' />"
+        "<style>"
+        "@media only screen and (max-width: 640px) {"
+        ".email-shell { padding: 20px 16px !important; }"
+        ".header-left, .header-right { display: block !important; width: 100% !important; text-align: left !important; }"
+        ".header-right { padding-top: 8px !important; }"
+        ".ledger-cell-left, .ledger-cell-right { display: block !important; width: 100% !important; text-align: left !important; }"
+        ".ledger-cell-left { border-bottom: 0 !important; padding: 18px 0 8px 0 !important; }"
+        ".ledger-cell-right { padding: 0 0 18px 0 !important; }"
+        "}"
+        "</style></head>"
+        "<body style=\"margin:0;padding:0;background-color:#FFFFFF;color:#111827;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;\">"
+        "<div class='email-shell' style='max-width:820px;margin:0 auto;padding:28px 24px 40px;'>"
+        "<table width='100%' cellpadding='0' cellspacing='0' role='presentation' style='border-bottom:1px solid #D6D3C9;padding-bottom:18px;margin-bottom:22px;'>"
+        "<tr><td class='header-left' valign='middle'>"
+        f"<a href='{home_url}' style='text-decoration:none;display:inline-block;'>"
+        f"<img src='{API_BASE}/logo-email.png' alt='Open IT Tenders' width='208' style='display:block;width:208px;max-width:100%;height:auto;border:0;' /></a>"
+        "</td><td class='header-right' valign='middle' align='right' style='text-align:right;font-size:12.5px;color:#4B5563;'>"
+        f"<span>{cadence_label}</span><span style='color:#9CA3AF;'>&nbsp;&middot;&nbsp;</span>"
+        f"<a href='{ws_url}' style='color:#0B4F6C;font-weight:600;text-decoration:none;'>Workspace &rarr;</a>"
+        "</td></tr></table>"
+        f"<p style='margin:0 0 8px;font-size:15px;line-height:1.55;color:#111827;'>Hi {company},</p>"
+        f"<p style='margin:0 0 22px;font-size:14.5px;line-height:1.6;color:#4B5563;'><strong style='color:#111827;'>{total_cnt}</strong> newly published public IT {noun} matched your saved markets and criteria since your last briefing. Select any contract below to inspect mandatory certifications, award weightings, deliverables, and official submission portal details.</p>"
+        f"<table width='100%' cellpadding='0' cellspacing='0' role='presentation' style='border-top:2px solid #111827;border-collapse:collapse;'>{''.join(rows)}</table>"
+        f"{overflow_note}"
+        "<div style='margin-top:26px;padding-bottom:24px;border-bottom:1px solid #D6D3C9;'>"
+        f"<a href='{ws_url}' style='display:inline-block;background-color:#B45309;color:#FFFFFF;font-size:14px;font-weight:600;padding:11px 20px;border-radius:6px;text-decoration:none;margin-right:16px;'>Open Workspace</a>"
+        f"<a href='{prefs_url}' style='display:inline-block;font-size:13.5px;font-weight:600;color:#0B4F6C;text-decoration:none;padding:11px 0;'>Adjust match preferences &rarr;</a>"
+        "</div>"
+        "<table width='100%' cellpadding='0' cellspacing='0' role='presentation' style='margin-top:20px;'><tr>"
+        "<td valign='top' style='font-size:13.5px;line-height:1.55;color:#4B5563;'>Best,<br /><strong style='color:#111827;'>Maria</strong><br />"
+        "Open IT Tenders &middot; <a href='mailto:maria@openittenders.com' style='color:#0B4F6C;text-decoration:none;'>maria@openittenders.com</a></td>"
+        "<td valign='bottom' align='right' style='text-align:right;font-size:12px;line-height:1.5;color:#6B7280;'>Matched alert for your Open IT Tenders subscription.<br />"
+        f"<a href='{unsub}' style='color:#0B4F6C;text-decoration:underline;'>Unsubscribe in one click</a></td>"
+        "</tr></table></div></body></html>"
     )
 
 

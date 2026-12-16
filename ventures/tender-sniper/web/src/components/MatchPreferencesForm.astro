@@ -338,12 +338,24 @@ const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
       }
 
       let referredBy = '';
+      let utmSource = '';
+      let utmMedium = '';
+      let utmCampaign = '';
       try {
         const rawRef = localStorage.getItem('oit_ref');
         if (rawRef) {
           const parsedRef = JSON.parse(rawRef);
           if (parsedRef?.code && Date.now() - Number(parsedRef.ts || 0) < 30 * 24 * 60 * 60 * 1000) {
             referredBy = String(parsedRef.code).slice(0, 48);
+          }
+        }
+        const rawUtm = localStorage.getItem('oit_utm');
+        if (rawUtm) {
+          const parsedUtm = JSON.parse(rawUtm);
+          if (parsedUtm?.source && Date.now() - Number(parsedUtm.ts || 0) < 30 * 24 * 60 * 60 * 1000) {
+            utmSource = String(parsedUtm.source || '').slice(0, 48);
+            utmMedium = String(parsedUtm.medium || '').slice(0, 48);
+            utmCampaign = String(parsedUtm.campaign || '').slice(0, 64);
           }
         }
       } catch {}
@@ -358,6 +370,9 @@ const TURNSTILE_SITE_KEY = '0x4AAAAAAGt_vZ65aOQ3YGRm';
         min_lead_time: leadTimeEl?.value || 'Any',
         keywords: (keywordsEl?.value || '').trim(),
         referred_by: referredBy,
+        utm_source: utmSource,
+        utm_medium: utmMedium,
+        utm_campaign: utmCampaign,
         source_page: window.location.pathname || '/',
         website: (hpEl?.value || '').trim(),
         turnstile_token: tsInput ? tsInput.value : '',
