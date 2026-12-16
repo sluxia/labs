@@ -25,9 +25,9 @@
 
 | Component | Identifier / Path | Role |
 |---|---|---|
-| **Static Web Frontend** | Cloudflare Pages (`open-it-tenders`) · `ventures/tender-sniper/web/` | Astro static site serving `https://openittenders.com/*` (574 static pages, zero client-side bundle bloat, edge security headers via `public/_headers`). |
-| **Same-Origin API & Cron Worker** | Cloudflare Worker (`open-it-tenders-api`) · `ventures/tender-sniper/worker/` | Serves `https://openittenders.com/api/*` and `www.openittenders.com/api/*`, binds to D1 (`env.DB`), handles auth, Stripe webhooks, workspace APIs, `/ops-desk/` admin endpoints, and the `*/15 * * * *` Cron multiplexer. |
-| **Primary Operational Database** | Cloudflare D1 (`open-it-tenders-db`, ID `aa332334-25d4-4764-9361-0c657abd4430`, `WEUR`) | Stores 17 operational tables across subscribers, preferences, sessions, live tenders, deep enrichments, social tracking, partner attribution, commission payouts, and verified partner leads. |
+| **Static Web Frontend** | Cloudflare Pages (`open-it-tenders`) · `ventures/tender-sniper/web/` | Astro static site serving `https://openittenders.com/*` (`432+` static pages including `/mcp/`, `/tools/readiness-check/`, `/partners/`, `/workspace/`, and `/ops-desk/`, zero client-side bundle bloat, edge security headers via `public/_headers`). |
+| **Same-Origin API & Cron Worker** | Cloudflare Worker (`open-it-tenders-api`) · `ventures/tender-sniper/worker/` | Serves `https://openittenders.com/api/*` and `www.openittenders.com/api/*`, binds to D1 (`env.DB`), handles auth, Stripe & Resend webhooks, Workspace & named-token APIs, `POST /api/mcp`, `POST /api/track/utm`, `/ops-desk/` admin endpoints, and the `*/15 * * * *` Cron multiplexer. |
+| **Primary Operational Database** | Cloudflare D1 (`open-it-tenders-db`, ID `aa332334-25d4-4764-9361-0c657abd4430`, `WEUR`) | Stores **22** operational tables across subscribers, preferences, sessions, live tenders, deep enrichments, social tracking, partner attribution, commission payouts, verified partner leads, bounce/unsubscribe suppressions, MCP anti-scraping ceilings, and first-party UTM click rollups. |
 | **Batch Compute Runners** | GitHub Actions (`.github/workflows/*.yml`) | Runs Python ingestion, deep enrichment, weekly digest generation, partner directory scraping, and FFmpeg/Playwright 9:16 video rendering triggered via GitHub `workflow_dispatch` from the Cloudflare Worker Cron. |
 
 ### Single-Slot Cron Multiplexer (`*/15 * * * *` in `worker/src/index.js`)
@@ -81,13 +81,13 @@ GitHub Actions native `schedule:` triggers drop runs during `:00` and `:30` runn
 
 ---
 
-## 5. Cloudflare D1 Database Schema Map (21 Tables)
+## 5. Cloudflare D1 Database Schema Map (22 Tables)
 
-All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `ventures/tender-sniper/worker/migrations/002_*.sql` through `011_*.sql`:
+All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `ventures/tender-sniper/worker/migrations/002_*.sql` through `012_*.sql`:
 
 | Domain | Table | Source Migration | Identifier & Purpose |
 |---|---|---|---|
-| **Auth & Core Users** | `users` | `schema.sql` + `002`, `007`, `008` | `id` (UUID). Stores `email`, `password_hash` (PBKDF2-SHA256), `company_name`, `plan_status` (`trial`, `trialing`, `pro`, `cancelled`), `stripe_customer_id`, `stripe_subscription_id`, `referred_by` (locked first-touch partner code), `unsubscribe_token`, and admin `totp_secret` / `totp_enabled`. |
+| **Auth & Core Users** | `users` | `schema.sql` + `002`, `007`, `008`, `012` | `id` (UUID). Stores `email`, `password_hash` (PBKDF2-SHA256), `company_name`, `plan_status` (`trial`, `trialing`, `pro`, `cancelled`), `stripe_customer_id`, `stripe_subscription_id`, `referred_by` (locked first-touch partner code), first-touch acquisition `utm_source`/`utm_medium`/`utm_campaign`, `unsubscribe_token`, and admin `totp_secret` / `totp_enabled`. |
 | **Auth & Core Users** | `preferences` | `schema.sql` + `002` | `user_id`. Stores `target_markets_json`, `categories_json`, `min_value_eur`, `min_lead_days`, `must_have_keywords`, `exclude_keywords`, `digest_frequency` (`daily` / `paused`), and `last_email_sent_at` watermark. |
 | **Auth & Core Users** | `sessions` | `schema.sql` + `008` | `token_hash` (SHA-256 of `oit_session` cookie). 30-day TTL + `admin_2fa_verified_at` timestamp for `/ops-desk/` TOTP verification. |
 | **Auth & Core Users** | `magic_links` | `schema.sql` | `token_hash`. Single-use password recovery / sign-in tokens with expiry and `used_at` guard (auto-pruned when expired). |
@@ -98,7 +98,7 @@ All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `v
 | **Workspace & Qualification** | `capability_catalog` | `002_phase2_journey.sql` + `seed_catalog.sql` | `id`. 122+ verified certifications, security clearances, and procurement frameworks (`Cyber Essentials`, `ISO 27001`, `G-Cloud`, `DOS`, `IRAP`, `SOC 2`, etc.) plus crowdsourced custom credentials. |
 | **Workspace & Qualification** | `user_credentials` | `002_phase2_journey.sql` | `(user_id, catalog_id)`. Join table mapping each subscriber to their held certifications and frameworks. |
 | **Workspace & Qualification** | `subscriber_webhooks` | `002_phase2_journey.sql` | `id` (`user_id` unique). Outbound HTTPS webhook URL, `hmac_secret` (`X-OIT-Signature` HMAC-SHA256), `last_webhook_sent_at` watermark, and `failure_count` (SSRF-guarded). |
-| **Workspace & Qualification** | `api_keys` | `002_phase2_journey.sql` | `id`. Pro-only personal workspace tokens (`oit_live_...`), storing only `key_prefix` and SHA-256 `key_hash` with `revoked_at` rotation. |
+| **Workspace & Qualification** | `api_keys` | `002_phase2_journey.sql` | `id`. Pro-only named workspace tokens (`oit_live_...`, up to `5` active tokens per workspace via `POST /api/api-keys` and individual revocation via `DELETE /api/api-keys/:id`), storing only `label`, `key_prefix`, `last_used_at`, and SHA-256 `key_hash`. |
 | **Workspace & Qualification** | `saved_tenders` | `005_saved_tenders.sql` | `(user_id, slug)`. Cross-device saved tender shortlist and per-tender notes in `/workspace/`. |
 | **Tender Vault** | `live_tenders` | `003` + `004` + `006` | `slug`. Active normalized tenders (`payload_json`, `score`/`fit_score`, `budget_eur`, `deadline_at`), subscriber-only deep intelligence (`analysis_json`, `analyzed_at`), single-reel status (`social_status`, `social_updated_at`), and roundup cooldown (`roundup_featured_at`). |
 | **Partners & Leads** | `partners` | `007_partners_and_commissions.sql` | `code`. Approved affiliate registry (`name`, `email`, corporate `domain`, `payout_method` [`wise`/`paypal`], `payout_details`, `commission_pct` [`10`], `status` [`active`/`paused`]). |
@@ -108,6 +108,7 @@ All schema definitions live in `ventures/tender-sniper/worker/schema.sql` and `v
 | **Anti-Scraping & Security** | `mcp_brief_access` | `011_mcp_anti_scraping.sql` | `(user_id, slug, day_utc)`. Tracks unique deep-brief opens per Pro subscriber (`<= 15/day`, `<= 60/month`; repeat reads of an already-opened `slug` that day cost `0`). |
 | **Anti-Scraping & Security** | `mcp_rate_buckets` | `011_mcp_anti_scraping.sql` | `(user_id, minute_bucket)`. Enforces `10` req/min burst ceiling on `POST /api/mcp` (auto-pruned daily at `05:30 UTC`). |
 | **Anti-Scraping & Security** | `security_alerts` | `011_mcp_anti_scraping.sql` | `id`. Logs automatic velocity token revocations (`15` unique briefs in `< 5 min`) and preference-walking throttles (`> 5` preference edits/day with active token) for `/ops-desk/` -> **Audit Log**. |
+| **Attribution & Usage** | `utm_daily_stats` | `012_utm_usage.sql` | `(day_utc, utm_source, utm_medium, utm_campaign, utm_content, target_group)`. Zero-cookie, zero-PII daily aggregate click rollups across emails (`briefing_email`, `transactional_email`), webhooks (`subscriber_webhook`), MCP (`mcp_workspace`), RSS (`rss`), and acquisition campaigns, surfaced in `/ops-desk/` -> **Overview**. |
 
 ---
 
@@ -157,23 +158,33 @@ Never commit secret values to git or print secret names in public web pages.
 
 - **Same-Origin API (`https://openittenders.com/api/*`):** Eliminates cross-domain cookies, preflight latency, and browser redirect warnings.
 - **Authentication:** Password-first registration and sign-in (`PBKDF2-SHA256`, 100,000 iterations, random 16-byte salt) with single-use magic-link password recovery (2-minute cooldown, 3/hour rate cap), Cloudflare Turnstile verification, and 30-day `HttpOnly; Secure; SameSite=Lax` `oit_session` cookies.
-- **Daily Watermark Delivery (`sniper/dispatch_daily.py` -> `POST /api/internal/send-digests`):**
+- **Daily Watermark Delivery, 820px Editorial Briefing Emails & Unified Webhooks (`sniper/dispatch_daily.py` + `worker/src/index.js`):**
   - Matches active `trialing` and `pro` users against tenders added or updated after each user's `preferences.last_email_sent_at` and `subscriber_webhooks.last_webhook_sent_at` watermarks so subscribers never receive duplicate alerts.
-  - Sends branded HTML briefings from `Maria at Open IT Tenders <maria@mail.openittenders.com>` and signs outbound HTTPS webhook deliveries with `X-OIT-Signature` (`HMAC-SHA256`), blocking private/loopback IPs against SSRF.
+  - Sends **`820px` white-canvas 2-column editorial ledger briefings** from `Maria at Open IT Tenders <maria@mail.openittenders.com>` with the official `logo-email.png` masthead, `GO`/`REVIEW` readiness verdict, country + human IT category labels, Georgia serif title, buyer, word-boundary scope excerpt, right-column tabular budget + EUR equivalent + deadline (`days left`), mobile stacking (`<= 640px`), and UTM tags (`?utm_source=briefing_email&utm_medium=email&utm_campaign=daily_digest&utm_content=tender_brief` / `workspace_cta`). Admins can trigger a live preview email to their own inbox without advancing `last_email_sent_at` via `POST /api/admin/send-test-digest`.
+  - Both `POST /api/webhook/test` and the `06:00 UTC` daily dispatcher send **one unified, Airtable-ready JSON schema** (`event`, `sent_at`, `company`, `count`, `latest_tender`, and `tenders[]` with `slug`, `title`, `buyer`, `region`, `country`, `budget_text`, `budget_eur`, `deadline_at`, `categories`, `categories_text`, and UTM-tagged `url` `?utm_source=subscriber_webhook&utm_medium=webhook&utm_campaign=daily_push`), stripping internal connector `uid`s, signing with optional `X-OIT-Signature` (`HMAC-SHA256`), and blocking private/loopback IPs against SSRF.
+- **Workspace Header, Stale-While-Revalidate & Pro Billing UX (`/workspace/`):**
+  - `/workspace/` paints instantly from `localStorage.oit_ws_me_v1` and always revalidates `/api/me` in the background, titling the page **`{Company Name} Workspace`** (`#wsHeading`) while keeping `#wsPlanBadge` strictly to the plan label (`Pro Plan ($79/mo)` or `3-Day Free Trial`).
+  - Active `pro` accounts hide `Trial End Date`, hide `Activate Pro ($79/mo)` when no Stripe portal ID is present (showing `Manage billing` only when `stripe_customer_id` exists), and `POST /api/billing/checkout` rejects duplicate checkouts on active `pro` accounts.
+- **First-Party Zero-Cookie UTM Usage Tracking (`POST /api/track/utm` + `012_utm_usage.sql`):**
+  - `Layout.astro` fires a session-deduped `navigator.sendBeacon('/api/track/utm', ...)` whenever `?utm_source=...` is present (filtering link-unfurling bot User-Agents such as `Slackbot`, `Twitterbot`, and `LinkedInBot`), rolling daily clicks into `utm_daily_stats` with zero cookies, zero IPs, and zero PII.
+  - Lifecycle UTM sources (`briefing_email`, `transactional_email`, `subscriber_webhook`, `mcp_workspace`) never overwrite first-touch acquisition `localStorage.oit_utm`, which flows into `POST /api/trial-signup` (`users.utm_source`, `utm_medium`, `utm_campaign`) and `/partners/` applications.
 - **Stripe Subscription Lifecycle (`POST /api/webhooks/stripe`):**
-  - `checkout.session.completed`: Links `stripe_customer_id` and `stripe_subscription_id`, sets `plan_status = 'trialing'` (or `'pro'`), logs `payment_events`, and sends Maria's welcome email with initial matched tenders.
+  - `checkout.session.completed`: Links `stripe_customer_id` and `stripe_subscription_id`, sets `plan_status = 'trialing'` (or `'pro'`), logs `payment_events`, and sends Maria's branded `logo-email.png` welcome email.
   - `invoice.paid`: When `amount_paid > 0`, upgrades `plan_status = 'pro'`, logs `payment_events`, and records a 10% `pending_hold` commission in `partner_commissions` (`eligible_at = paid_at + 30 days`) if `users.referred_by` maps to an active partner.
   - `charge.refunded` and `charge.dispute.created`: Automatically updates any `pending_hold` commission matching that `stripe_charge_id` or `stripe_invoice_id` to `voided`.
   - `customer.subscription.deleted`: Sets `plan_status = 'cancelled'` and revokes active `api_keys`.
 
-### Pro-Only Workspace Connector (`POST /api/mcp`) and 7 Anti-Scraping Defenses
+### Pro-Only AI Workspace & MCP Server (`POST /api/mcp`, `/mcp/`, and 7 Anti-Scraping Defenses)
+- **Public Marketing & Multi-Client Setup (`/mcp/` + `/workspace/`):**
+  - Public `/mcp/` page markets AI workspace tender qualification without disclosing backend infrastructure and provides a locked-height **6-client configuration switcher** (`OpenCode` `"type": "remote"` + `"oauth": false`, `Claude Code` `--transport http`, `Claude Desktop` `npx -y mcp-remote` stdio bridge with `AUTH_HEADER` env, `Cursor` `mcpServers`, `OpenAI Codex` TOML `[mcp_servers.open-it-tenders]`, and `VS Code` portable Copilot `mcpServers`).
+  - In `/workspace/` (**Automation & Access**), Pro subscribers manage **up to `5` named active tokens** (`POST /api/api-keys`, per-row `DELETE /api/api-keys/:id`) displayed in a structured **Name / Token / Created / Last used / Revoke** table alongside a 3-block stat strip (**Active tokens**, **Daily briefs**, **Monthly briefs**) and a **closed-by-default `<details>` accordion** housing the 6-client configs.
 - **1. Cash-Paid `pro` Gate Only:** `trial`, `trialing`, and `cancelled` accounts receive `HTTP 403`. Stripe refunds, disputes, and cancellations auto-revoke active `api_keys`.
-- **2. Zero Pagination & Preference-Walk Throttle:** Exposes 3 bounded JSON-RPC 2.0 tools (`list_matched_tenders` max `15` summaries, `get_tender_brief`, `get_saved_shortlist` max `25` summaries) with zero `offset`/`page` arguments. `PATCH /api/preferences` is capped at `5` updates per UTC day while a workspace token is active.
+- **2. Zero Pagination & Preference-Walk Throttle:** Exposes 3 read-only JSON-RPC 2.0 tools (`list_matched_tenders` max `15` summaries, `get_saved_shortlist` max `25` summaries, `get_tender_brief`) with zero `offset`/`page` arguments. `PATCH /api/preferences` is capped at `5` updates per UTC day while a workspace token is active.
 - **3. Hard Unique-Brief Ceiling (`15/day`, `60/month`):** Re-reading a `slug` already opened that UTC day is free; new distinct `slug`s cap at `15` per UTC day and `60` per UTC month (`mcp_brief_access`).
 - **4. Velocity Auto-Revoke Tripwire:** Burst rate-limited to `10` requests/minute (`mcp_rate_buckets`); pulling all `15` daily unique briefs within `< 5 minutes` automatically revokes `api_keys.revoked_at` and writes a `mcp_velocity_auto_revoke` alert to `security_alerts` (surfaced in `/ops-desk/` -> **Audit Log**).
-- **5. Sanitized Projection:** `sanitizeMcpTenderSummary` and `sanitizeMcpFullBrief` strip raw `uid`, `content_hash`, `score`, `payload_json`, and `analysis._meta`.
+- **5. Sanitized Projection & UTM Attribution:** `sanitizeMcpTenderSummary` and `sanitizeMcpFullBrief` strip raw `uid`, `content_hash`, `score`, `payload_json`, and `analysis._meta`, and tag `brief_url` with `?utm_source=mcp_workspace&utm_medium=mcp&utm_campaign=pro_connector`.
 - **6. Per-Subscriber Canary Watermark:** Every brief embeds `brief_ref: "OIT-XXXXXXXXXX"` computed via `HMAC-SHA256(INTERNAL_DIGEST_SECRET, "brief-canary:<user_id>:<slug>")` so any leaked brief identifies the exact subscriber account.
-- **7. Zero Static Bundle Disclosure:** Connection config and endpoint URL are returned dynamically from `/api/me` and `/api/api-keys/rotate` only to authenticated `pro` users (zero `"MCP"` or `/api/mcp` strings in static `dist/`).
+- **7. Dynamic Per-Token Config Injection:** `buildMcpClientConfigs` / `buildProConnectorInfo` dynamically pre-fill newly generated tokens across all 6 client schemas once at creation time and mask stored keys (`oit_live_...••••`) thereafter.
 
 ---
 
@@ -214,7 +225,7 @@ Runs every Tuesday and Friday at `09:15 UTC` via `.github/workflows/partner-lead
 
 - **URL:** `https://openittenders.com/ops-desk/` (`ventures/tender-sniper/web/src/pages/ops-desk.astro`).
 - **6 Operational Tabs (15-Row Pagination + Click-to-Toggle `(?)` Helper Tooltips):**
-  1. **Overview:** Live MRR, active Pro vs. trialing subscribers, tender enrichment progress by region, partner commission buckets, and **24-Hour Live Activity Pulse** (new tenders 24h, deep enrichments 24h, social reels run/approved 24h, partner leads pipeline).
+  1. **Overview:** Live MRR, active Pro vs. trialing subscribers, tender enrichment progress by region, partner commission buckets, **24-Hour Live Activity Pulse** (new tenders 24h, deep enrichments 24h, social reels run/approved 24h, partner leads pipeline), and **Channel & UTM Usage (7d / 30d)** across briefing emails, outbound webhooks, MCP brief links, RSS feeds, and acquisition campaigns.
   2. **Partners:** Pending `/partners/` applications with 1-click **Approve**, `+ Add Partner` modal (`640px`), active/paused toggle, and referral link copy (`/?ref=<code>` and `/tools/readiness-check/?ref=<code>`).
   3. **Leads:** Searchable, filterable view of all MX-verified `partner_leads` (`new`, `email_1_sent`, `email_2_sent`, `replied`, `converted`), inline status updates enforcing the 2-email cap, and 1-click **Prune Stale (14d+)** button.
   4. **Monthly Payouts:** Splits eligible commissions (`eligible_at <= current_utc`) into `Payable (>= $50)` and `Rolling Over (< $50)`, exports a ready-to-upload **Wise Batch CSV**, and records transaction references via **Mark as Paid**.
@@ -291,7 +302,7 @@ Runs every Tuesday and Friday at `09:15 UTC` via `.github/workflows/partner-lead
   npm --prefix ventures/tender-sniper/web run build
   npm --prefix ventures/tender-sniper/web run preview -- --host 127.0.0.1 --port 4323
   ```
-  *(Note: `prebuild` automatically pulls today's live D1 public snapshot via `/api/public/active-snapshot` whenever local `manifest.json` is older than 6 hours.)*
+  *(Note: `prebuild` automatically pulls today's live D1 public snapshot via `/api/public/active-snapshot` whenever local `manifest.json` is older than 6 hours. For authenticated `/workspace/` or `/ops-desk/` UI changes—where Cloudflare Turnstile and `openittenders.com` `HttpOnly` cookies prevent signing in on `127.0.0.1`—generate a pre-authenticated preview screenshot in `ventures/tender-sniper/tests/` for visual review before pushing.)*
 - **2. Run Tests Before Merging:**
   ```bash
   node --test ventures/tender-sniper/worker/tests/worker.test.mjs

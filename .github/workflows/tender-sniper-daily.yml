@@ -1,8 +1,7 @@
 name: Tender Sniper Daily Sync & Cloudflare Pages Deploy
 
+# Triggered daily at 06:00 UTC by the Cloudflare Worker Cron multiplexer (worker/src/index.js)
 on:
-  schedule:
-    - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
       deep_enrich_limit:
