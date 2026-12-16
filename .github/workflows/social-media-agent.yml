@@ -1,8 +1,7 @@
 name: Social Media Agent (Every 2 Hours)
 
+# Triggered every 2 hours (even hours at :15 UTC) by the Cloudflare Worker Cron multiplexer
 on:
-  schedule:
-    - cron: "17 */2 * * *"
   workflow_dispatch:
     inputs:
       slug:

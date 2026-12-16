@@ -1,9 +1,7 @@
 name: Tender Sniper Gradual Deep Enrichment Backfill
 
+# Triggered at :00 and :30 UTC by the Cloudflare Worker Cron multiplexer only when D1 has unenriched tenders
 on:
-  schedule:
-    # Runs off-peak (:07 / :37) to avoid GitHub Actions :00/:30 cron drops; auto-disables when remaining == 0
-    - cron: "7,37 * * * *"
   workflow_dispatch:
     inputs:
       batch_size:
