@@ -14,9 +14,12 @@ import datetime
 import hashlib
 import hmac
 import html
+import ipaddress
 import json
 import os
+import re
 import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -25,6 +28,91 @@ INTERNAL_SECRET = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
 RESEND_KEY = os.environ.get("RESEND_API_KEY", "").strip()
 FROM_EMAIL = "Maria at Open IT Tenders <maria@mail.openittenders.com>"
 REPLY_TO = "maria@openittenders.com"
+
+CATEGORY_HUMAN_LABELS = {
+    "software-dev": "Software Development",
+    "cloud-infra": "Cloud & Infrastructure",
+    "cybersecurity": "Cybersecurity",
+    "data-analytics": "Data & Analytics",
+    "ai-ml": "AI & Machine Learning",
+    "it-consulting": "IT Consulting & Advisory",
+    "managed-it": "Managed IT & Support",
+    "crm-erp": "CRM & ERP",
+    "web-mobile-ux": "Web, Mobile & UX",
+    "networking-telecom": "Networking & Telecoms",
+    "hardware-infra": "Hardware & End-User Devices",
+    "gis-iot": "GIS, Spatial & IoT",
+}
+
+
+def is_safe_webhook_url(raw_url: str | None) -> bool:
+    s = (raw_url or "").strip()
+    if not s or len(s) > 512:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(s)
+    except ValueError:
+        return False
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
+        return False
+    host = parsed.hostname.lower().strip("[]")
+    if host in ("localhost", "0.0.0.0") or host.endswith((".local", ".internal", ".localhost")):
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+            return False
+    except ValueError:
+        if "." not in host:
+            return False
+    return True
+
+
+def format_webhook_tender_item(t: dict, api_base: str = API_BASE) -> dict:
+    origin = (api_base or "https://openittenders.com").rstrip("/")
+    b = t.get("budget") or {}
+    amt = b.get("amount")
+    eur_raw = b.get("amount_eur")
+    eur_num = round(float(eur_raw)) if eur_raw is not None else (round(float(amt)) if b.get("currency") == "EUR" and amt is not None else 0)
+    if amt is not None:
+        cur = b.get("currency") or "EUR"
+        budget_text = f"{cur} {round(float(amt)):,}"
+        if cur != "EUR" and eur_raw is not None:
+            budget_text += f" (~EUR {round(float(eur_raw)):,})"
+    else:
+        budget_text = "Not disclosed"
+
+    raw_cats = ((t.get("taxonomy") or {}).get("categories") or t.get("categories") or [])
+    categories = [CATEGORY_HUMAN_LABELS.get(str(c).strip().lower(), str(c).strip()) for c in raw_cats if str(c).strip()]
+    slug = str(t.get("slug") or "").strip()
+    dl_raw = str(t.get("deadline_at") or "").strip()
+    deadline_at = dl_raw[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", dl_raw) else ""
+
+    return {
+        "slug": slug,
+        "title": str(t.get("title") or ""),
+        "buyer": str((t.get("buyer") or {}).get("name") or t.get("buyer_name") or "Public Authority"),
+        "region": str(t.get("region") or ""),
+        "country": str(t.get("country_name") or t.get("country") or ""),
+        "budget_text": budget_text,
+        "budget_eur": eur_num,
+        "deadline_at": deadline_at,
+        "categories": categories,
+        "categories_text": ", ".join(categories),
+        "url": f"{origin}/tender/{urllib.parse.quote(slug)}/" if slug else f"{origin}/",
+    }
+
+
+def build_webhook_payload(event: str, sent_at: str, company: str, tenders: list[dict], api_base: str = API_BASE) -> dict:
+    items = [format_webhook_tender_item(t, api_base) for t in (tenders or [])[:25]]
+    return {
+        "event": event,
+        "sent_at": sent_at,
+        "company": str(company or ""),
+        "count": len(items),
+        "latest_tender": items[0] if items else None,
+        "tenders": items,
+    }
 
 
 def _norm_market(val: str) -> str:
@@ -175,28 +263,17 @@ def main() -> int:
                     print(f"Email error for {sub['id']}: {exc}", file=sys.stderr)
 
         # B. Outbound webhook watermark check
-        if sub.get("webhook_active") and sub.get("webhook_url"):
+        if sub.get("webhook_active") and is_safe_webhook_url(sub.get("webhook_url")):
             new_for_wh = match_since(tenders, sub, sub.get("last_webhook_sent_at"))
             if new_for_wh:
-                wh_body = json.dumps({
-                    "event": "tenders.new",
-                    "sent_at": batch_ts,
-                    "count": len(new_for_wh),
-                    "tenders": [
-                        {
-                            "uid": t["uid"],
-                            "title": t["title"],
-                            "buyer": (t.get("buyer") or {}).get("name"),
-                            "region": t.get("region"),
-                            "country": t.get("country_name"),
-                            "budget": t.get("budget"),
-                            "deadline_at": t.get("deadline_at"),
-                            "categories": (t.get("taxonomy") or {}).get("categories", []),
-                            "url": f"{API_BASE}/tender/{t['slug']}/",
-                        }
-                        for t in new_for_wh[:25]
-                    ],
-                }).encode("utf-8")
+                payload_obj = build_webhook_payload(
+                    event="tenders.new",
+                    sent_at=batch_ts,
+                    company=sub.get("company_name") or "",
+                    tenders=new_for_wh[:25],
+                    api_base=API_BASE,
+                )
+                wh_body = json.dumps(payload_obj, separators=(",", ":")).encode("utf-8")
                 sig = hmac.new((sub.get("webhook_secret") or "").encode("utf-8"), wh_body, hashlib.sha256).hexdigest()
                 wreq = urllib.request.Request(
                     sub["webhook_url"],

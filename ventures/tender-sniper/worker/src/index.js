@@ -758,6 +758,60 @@ function formatHumanCategory(slug) {
   return CATEGORY_HUMAN_LABELS[s] || s;
 }
 
+export function formatWebhookTenderItem(tender, appOrigin = 'https://openittenders.com') {
+  const origin = String(appOrigin || 'https://openittenders.com').replace(/\/$/, '');
+  const b = tender?.budget || null;
+  const amountNum = b && b.amount != null ? Number(b.amount) : null;
+  const eurNum =
+    b && b.amount_eur != null
+      ? Math.round(Number(b.amount_eur))
+      : b && b.currency === 'EUR' && amountNum != null
+      ? Math.round(amountNum)
+      : null;
+  const budgetText =
+    typeof tender?.budget_text === 'string' && tender.budget_text
+      ? tender.budget_text
+      : amountNum != null
+      ? `${b.currency || 'EUR'} ${Math.round(amountNum).toLocaleString('en-US')}${
+          b.currency && b.currency !== 'EUR' && eurNum != null ? ` (~EUR ${eurNum.toLocaleString('en-US')})` : ''
+        }`
+      : 'Not disclosed';
+  const rawCats = Array.isArray(tender?.taxonomy?.categories)
+    ? tender.taxonomy.categories
+    : Array.isArray(tender?.categories)
+    ? tender.categories
+    : [];
+  const categories = rawCats.map(formatHumanCategory).filter(Boolean);
+  const slug = String(tender?.slug || '').trim();
+  const dlRaw = String(tender?.deadline_at || '').trim();
+  const deadlineAt = /^\d{4}-\d{2}-\d{2}/.test(dlRaw) ? dlRaw.slice(0, 10) : '';
+  return {
+    slug,
+    title: String(tender?.title || ''),
+    buyer: String(tender?.buyer?.name || tender?.buyer_name || tender?.buyer || 'Public Authority'),
+    region: String(tender?.region || ''),
+    country: String(tender?.country_name || tender?.country || ''),
+    budget_text: budgetText,
+    budget_eur: Number.isFinite(eurNum) ? eurNum : typeof tender?.budget_eur === 'number' ? tender.budget_eur : 0,
+    deadline_at: deadlineAt,
+    categories,
+    categories_text: categories.join(', '),
+    url: slug ? `${origin}/tender/${encodeURIComponent(slug)}/` : `${origin}/`,
+  };
+}
+
+export function buildOutboundWebhookPayload({ event, sentAt, company, tenders, appOrigin = 'https://openittenders.com' }) {
+  const items = (Array.isArray(tenders) ? tenders : []).slice(0, 25).map((t) => formatWebhookTenderItem(t, appOrigin));
+  return {
+    event: String(event || 'tenders.new'),
+    sent_at: String(sentAt || new Date().toISOString()),
+    company: String(company || ''),
+    count: items.length,
+    latest_tender: items[0] || null,
+    tenders: items,
+  };
+}
+
 function computeUtcDaysRemaining(deadlineRaw, nowMs = Date.now()) {
   if (!deadlineRaw) return null;
   const m = String(deadlineRaw).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -2144,12 +2198,18 @@ export default {
         }
         const body = await readJsonBody(request);
         const webhookUrl = String(body?.url || '').trim();
+        const nowIso = new Date().toISOString();
+        if (!webhookUrl) {
+          await env.DB.prepare('UPDATE subscriber_webhooks SET url = ?, active = 0, updated_at = ? WHERE user_id = ?')
+            .bind('', nowIso, user.id)
+            .run();
+          return jsonResponse(request, 200, { ok: true, webhook: { url: '', active: false, last_webhook_sent_at: null } });
+        }
         const active = body?.active === false ? 0 : 1;
         if (!isSafeWebhookUrl(webhookUrl)) {
           return jsonResponse(request, 400, { error: 'Please enter a valid public HTTPS webhook URL.' });
         }
         const secret = `whsec_oit_${randomToken(20)}`;
-        const nowIso = new Date().toISOString();
         await env.DB.prepare(
           `INSERT INTO subscriber_webhooks (id, user_id, url, hmac_secret, active, failure_count, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, 0, ?, ?)
@@ -2173,34 +2233,55 @@ export default {
         const wh = await env.DB.prepare('SELECT url, hmac_secret FROM subscriber_webhooks WHERE user_id = ? AND active = 1')
           .bind(user.id)
           .first();
-        if (!wh) return jsonResponse(request, 400, { error: 'Save an active HTTPS webhook URL first.' });
+        if (!wh || !wh.url) return jsonResponse(request, 400, { error: 'Save an active HTTPS webhook URL first.' });
 
-        const payload = JSON.stringify({
+        let sampleTender = {
+          slug: 'sample-cloud-ai-platform-modernization',
+          title: 'Cloud & AI Platform Modernization Services',
+          buyer: { name: 'NHS Digital Delivery' },
+          region: 'UK',
+          country_name: 'United Kingdom',
+          budget: { currency: 'GBP', amount: 250000, amount_eur: 295000 },
+          deadline_at: '2027-01-20',
+          taxonomy: { categories: ['cloud-infra', 'ai-ml'] },
+        };
+        try {
+          const liveRow = await env.DB.prepare(
+            "SELECT payload_json FROM live_tenders WHERE budget_eur > 0 AND deadline_at IS NOT NULL AND deadline_at != '' ORDER BY updated_at DESC LIMIT 1"
+          ).first();
+          if (liveRow?.payload_json) {
+            sampleTender = JSON.parse(liveRow.payload_json);
+          }
+        } catch {}
+
+        const payloadObj = buildOutboundWebhookPayload({
           event: 'tender.test',
-          sent_at: new Date().toISOString(),
+          sentAt: new Date().toISOString(),
           company: user.company_name,
-          tenders: [
-            {
-              title: 'Sample Cloud & AI Platform Modernization',
-              region: 'UK',
-              country: 'United Kingdom',
-              budget: 'GBP 250,000',
-              readiness: { verdict: 'GO', vehicle: 'Direct Open Tender (RFP / RFT)' },
-              url: `${appOrigin}/`,
-            },
-          ],
+          tenders: [sampleTender],
+          appOrigin,
         });
+        const payload = JSON.stringify(payloadObj);
         const sig = await hmacSha256Hex(wh.hmac_secret, payload);
-        const resp = await fetch(wh.url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-OIT-Event': 'tender.test',
-            'X-OIT-Signature': `sha256=${sig}`,
-          },
-          body: payload,
-        });
-        return jsonResponse(request, 200, { ok: resp.ok, status_code: resp.status });
+        try {
+          const resp = await fetch(wh.url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': 'OpenITTenders-Webhook/1.0',
+              'X-OIT-Event': 'tender.test',
+              'X-OIT-Signature': `sha256=${sig}`,
+            },
+            body: payload,
+          });
+          return jsonResponse(request, 200, { ok: resp.ok, status_code: resp.status });
+        } catch {
+          return jsonResponse(request, 200, {
+            ok: false,
+            status_code: 0,
+            error: 'Could not reach destination HTTPS endpoint.',
+          });
+        }
       }
 
       // 13. Pro-Only Workspace Tokens (Create up to 5 named tokens, Revoke individual token, Rotate) & Locked MCP (/api/mcp)
