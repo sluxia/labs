@@ -296,6 +296,16 @@ export const MCP_MAX_DAILY_UNIQUE_BRIEFS = 15;
 export const MCP_MAX_MONTHLY_UNIQUE_BRIEFS = 60;
 export const MCP_VELOCITY_WINDOW_MS = 5 * 60 * 1000;
 export const MAX_PREF_EDITS_PER_DAY = 5;
+export const MAX_ACTIVE_API_KEYS = 5;
+
+export function sanitizeApiKeyLabel(raw) {
+  const cleaned = String(raw || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 48);
+  return cleaned || 'Workspace Token';
+}
 
 export async function computeBriefCanaryRef(userId, slug, secret) {
   const key = String(secret || 'oit-canary-v1');
@@ -1156,7 +1166,7 @@ async function sendResendEmail(env, { to, subject, html, replyTo }) {
 function corsHeaders(request) {
   const origin = request.headers.get('Origin') || '';
   const headers = {
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Credentials': 'true',
     Vary: 'Origin',
@@ -1262,8 +1272,24 @@ async function getAdminSession(request, env) {
   };
 }
 
+async function loadActiveUserApiKeys(env, userId) {
+  const res = await env.DB.prepare(
+    'SELECT id, key_prefix, label, last_used_at, created_at FROM api_keys WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 10'
+  )
+    .bind(userId)
+    .all()
+    .catch(() => ({ results: [] }));
+  return (res?.results || []).map((r) => ({
+    id: r.id,
+    key_prefix: r.key_prefix,
+    label: r.label || 'Workspace Token',
+    last_used_at: r.last_used_at || null,
+    created_at: r.created_at,
+  }));
+}
+
 async function loadUserFullState(env, userId) {
-  const [prefRow, bpRow, credsRes, whRow, keyRow] = await Promise.all([
+  const [prefRow, bpRow, credsRes, whRow, activeKeys] = await Promise.all([
     env.DB.prepare('SELECT * FROM preferences WHERE user_id = ?').bind(userId).first(),
     env.DB.prepare('SELECT * FROM business_profiles WHERE user_id = ?').bind(userId).first(),
     env.DB.prepare(
@@ -1278,9 +1304,7 @@ async function loadUserFullState(env, userId) {
     env.DB.prepare('SELECT url, active, last_webhook_sent_at, failure_count FROM subscriber_webhooks WHERE user_id = ?')
       .bind(userId)
       .first(),
-    env.DB.prepare('SELECT key_prefix, label, last_used_at, created_at FROM api_keys WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1')
-      .bind(userId)
-      .first(),
+    loadActiveUserApiKeys(env, userId),
   ]);
 
   const preferences = prefRow
@@ -1339,7 +1363,9 @@ async function loadUserFullState(env, userId) {
           failure_count: whRow.failure_count || 0,
         }
       : null,
-    api_key: keyRow || null,
+    api_keys: activeKeys,
+    max_active_keys: MAX_ACTIVE_API_KEYS,
+    api_key: activeKeys[0] || null,
   };
 }
 
@@ -2177,7 +2203,65 @@ export default {
         return jsonResponse(request, 200, { ok: resp.ok, status_code: resp.status });
       }
 
-      // 13. Pro-Only Private Workspace Token Rotation & Locked Streamable HTTP Connector (/api/mcp)
+      // 13. Pro-Only Workspace Tokens (Create up to 5 named tokens, Revoke individual token, Rotate) & Locked MCP (/api/mcp)
+      if (request.method === 'POST' && path === '/api/api-keys') {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Please sign in first.' });
+        if (user.plan_status !== 'pro') {
+          return jsonResponse(request, 403, { error: 'Workspace tokens activate automatically on the Pro Plan ($79/mo).' });
+        }
+        const existingKeys = await loadActiveUserApiKeys(env, user.id);
+        if (existingKeys.length >= MAX_ACTIVE_API_KEYS) {
+          return jsonResponse(request, 400, {
+            error: `Maximum of ${MAX_ACTIVE_API_KEYS} active tokens reached. Revoke an unused token before creating another.`,
+          });
+        }
+        const body = await readJsonBody(request);
+        const label = sanitizeApiKeyLabel(body?.label);
+        const nowIso = new Date().toISOString();
+        const rawKey = `oit_live_${randomToken(24)}`;
+        const keyHash = await sha256Hex(rawKey);
+        const keyPrefix = rawKey.slice(0, 16);
+        const keyId = crypto.randomUUID();
+        await env.DB.prepare(
+          'INSERT INTO api_keys (id, user_id, key_prefix, key_hash, label, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+        )
+          .bind(keyId, user.id, keyPrefix, keyHash, label, nowIso)
+          .run();
+        const [updatedKeys, quota] = await Promise.all([
+          loadActiveUserApiKeys(env, user.id),
+          getMcpQuotaUsage(env, user.id),
+        ]);
+        return jsonResponse(request, 200, {
+          ok: true,
+          api_key: rawKey,
+          key_prefix: keyPrefix,
+          api_keys: updatedKeys,
+          max_active_keys: MAX_ACTIVE_API_KEYS,
+          connector_info: buildProConnectorInfo(appOrigin, quota, rawKey),
+        });
+      }
+
+      if (request.method === 'DELETE' && path.startsWith('/api/api-keys/')) {
+        const user = await getAuthenticatedUser(request, env);
+        if (!user) return jsonResponse(request, 401, { error: 'Please sign in first.' });
+        const keyId = decodeURIComponent(path.slice('/api/api-keys/'.length)).trim();
+        if (!keyId || keyId === 'rotate') {
+          return jsonResponse(request, 400, { error: 'Valid token ID required.' });
+        }
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare('UPDATE api_keys SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL')
+          .bind(nowIso, keyId, user.id)
+          .run();
+        const updatedKeys = await loadActiveUserApiKeys(env, user.id);
+        return jsonResponse(request, 200, {
+          ok: true,
+          revoked_id: keyId,
+          api_keys: updatedKeys,
+          max_active_keys: MAX_ACTIVE_API_KEYS,
+        });
+      }
+
       if (request.method === 'POST' && path === '/api/api-keys/rotate') {
         const user = await getAuthenticatedUser(request, env);
         if (!user) return jsonResponse(request, 401, { error: 'Please sign in first.' });
@@ -2194,13 +2278,18 @@ export default {
         await env.DB.prepare(
           'INSERT INTO api_keys (id, user_id, key_prefix, key_hash, label, created_at) VALUES (?, ?, ?, ?, ?, ?)'
         )
-          .bind(crypto.randomUUID(), user.id, keyPrefix, keyHash, 'Pro Workspace Token', nowIso)
+          .bind(crypto.randomUUID(), user.id, keyPrefix, keyHash, 'Workspace Token', nowIso)
           .run();
-        const quota = await getMcpQuotaUsage(env, user.id);
+        const [updatedKeys, quota] = await Promise.all([
+          loadActiveUserApiKeys(env, user.id),
+          getMcpQuotaUsage(env, user.id),
+        ]);
         return jsonResponse(request, 200, {
           ok: true,
           api_key: rawKey,
           key_prefix: keyPrefix,
+          api_keys: updatedKeys,
+          max_active_keys: MAX_ACTIVE_API_KEYS,
           connector_info: buildProConnectorInfo(appOrigin, quota, rawKey),
         });
       }
