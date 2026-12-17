@@ -1253,6 +1253,248 @@ async function findLiveTenderBySlugWithFallback(db, slug, titleHint = '') {
   return null;
 }
 
+export function matchesReadinessFilter(verdict, rawFilter = 'ALL') {
+  const f = String(rawFilter || 'ALL').trim().toUpperCase();
+  if (!f || f === 'ALL') return true;
+  if (f === 'GO') return verdict === 'GO';
+  if (f === 'REVIEW') return verdict === 'REVIEW';
+  if (f === 'NO_GO_BLOCKER' || f === 'BLOCKER') return verdict === 'NO_GO_BLOCKER';
+  return true;
+}
+
+function normalizeDedupCountry(t) {
+  const c = String(t?.country_code || t?.region || 'XX').trim().toUpperCase();
+  if (c === 'UK' || c === 'GBR') return 'GB';
+  if (c === 'IRL') return 'IE';
+  if (c === 'CAN') return 'CA';
+  if (c === 'AUS') return 'AU';
+  return c.slice(0, 2) || 'XX';
+}
+
+function normalizeDedupBuyer(raw) {
+  let s = String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  if (!s || /^(?:eu |uk |irish )?public (?:buyer|authority)$/.test(s)) return '';
+  for (const suf of [' limited', ' ltd', ' council', ' authority', ' department', ' agency', ' government']) {
+    if (s.endsWith(suf) && s.length > suf.length + 4) {
+      s = s.slice(0, -suf.length).trim();
+    }
+  }
+  return s.slice(0, 48);
+}
+
+function normalizeDedupTitle(raw) {
+  let t = stripTedPrefix(raw);
+  t = t.replace(/^[A-Z]{2}-[A-Za-z\s]+:\s*/i, '');
+  t = t.replace(/^(?:[A-Z]{2,6}[\-_]?\d[\w\-/]{1,20})\s*[\u2013\u2014:-]\s*/i, '');
+  return t
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function areDeadlinesCompatible(d1, d2, maxGapDays = 14) {
+  const m1 = String(d1 || '').match(/^(\d{4}-\d{2}-\d{2})/);
+  const m2 = String(d2 || '').match(/^(\d{4}-\d{2}-\d{2})/);
+  if (!m1 || !m2) return true;
+  const ms1 = Date.parse(`${m1[1]}T00:00:00Z`);
+  const ms2 = Date.parse(`${m2[1]}T00:00:00Z`);
+  if (!Number.isFinite(ms1) || !Number.isFinite(ms2)) return true;
+  return Math.abs(ms1 - ms2) <= maxGapDays * 86400_000;
+}
+
+function slugPortalAuthority(slug) {
+  const s = String(slug || '').toLowerCase();
+  if (s.startsWith('uk-fts-')) return 100;
+  if (s.startsWith('eu-ted-') && !s.startsWith('eu-ted-utilities-')) return 96;
+  if (s.startsWith('ca-canadabuys-')) return 96;
+  if (s.startsWith('au-austender-')) return 96;
+  if (s.startsWith('ie-ted-') && !s.startsWith('ie-ted-pin-')) return 94;
+  if (s.startsWith('uk-cf-') || s.startsWith('ie-etenders-') || s.startsWith('ca-open-canada-')) return 90;
+  if (s.startsWith('eu-ted-utilities-')) return 86;
+  return 80;
+}
+
+function isBetterCanonicalTender(candidate, incumbent) {
+  const candEnr = Boolean(candidate?._hasAnalysis || candidate?.analysis || candidate?.analyzed_at || candidate?.executive_summary) ? 1 : 0;
+  const incEnr = Boolean(incumbent?._hasAnalysis || incumbent?.analysis || incumbent?.analyzed_at || incumbent?.executive_summary) ? 1 : 0;
+  if (candEnr !== incEnr) return candEnr > incEnr;
+
+  const candBud = Number(candidate?.budget?.amount_eur || candidate?.budget?.amount || candidate?._budgetEur || 0) > 0 ? 1 : 0;
+  const incBud = Number(incumbent?.budget?.amount_eur || incumbent?.budget?.amount || incumbent?._budgetEur || 0) > 0 ? 1 : 0;
+  if (candBud !== incBud) return candBud > incBud;
+
+  const candAuth = slugPortalAuthority(candidate?.slug);
+  const incAuth = slugPortalAuthority(incumbent?.slug);
+  if (candAuth !== incAuth) return candAuth > incAuth;
+
+  const candPub = String(candidate?.published_at || candidate?.first_seen_at || '');
+  const incPub = String(incumbent?.published_at || incumbent?.first_seen_at || '');
+  if (candPub !== incPub) return candPub > incPub;
+
+  const candLen = String(candidate?.summary || '').length;
+  const incLen = String(incumbent?.summary || '').length;
+  return candLen > incLen;
+}
+
+export function deduplicateTenderRecords(tenders) {
+  const clusters = [];
+  const byBuyerTitle = new Map();
+  const byLongTitle = new Map();
+
+  for (const t of tenders || []) {
+    if (!t) continue;
+    const cc = normalizeDedupCountry(t);
+    const buyer = normalizeDedupBuyer(t.buyer?.name || t.buyer_name || '');
+    const normTitle = normalizeDedupTitle(t.title || '');
+    if (!normTitle) {
+      clusters.push({ winner: t, losers: [] });
+      continue;
+    }
+
+    const btKey = buyer && normTitle.length >= 6 ? `${cc}|${buyer}|${normTitle.slice(0, 72)}` : '';
+    const ltKey = normTitle.length >= 20 ? `${cc}||${normTitle.slice(0, 80)}` : '';
+
+    let matchIdx = -1;
+    if (btKey && byBuyerTitle.has(btKey)) {
+      const idx = byBuyerTitle.get(btKey);
+      if (areDeadlinesCompatible(clusters[idx].winner.deadline_at, t.deadline_at)) {
+        matchIdx = idx;
+      }
+    }
+    if (matchIdx === -1 && ltKey && byLongTitle.has(ltKey)) {
+      const idx = byLongTitle.get(ltKey);
+      if (areDeadlinesCompatible(clusters[idx].winner.deadline_at, t.deadline_at)) {
+        matchIdx = idx;
+      }
+    }
+
+    if (matchIdx !== -1) {
+      const cluster = clusters[matchIdx];
+      if (isBetterCanonicalTender(t, cluster.winner)) {
+        cluster.losers.push(cluster.winner);
+        cluster.winner = t;
+      } else {
+        cluster.losers.push(t);
+      }
+      if (btKey) byBuyerTitle.set(btKey, matchIdx);
+      if (ltKey) byLongTitle.set(ltKey, matchIdx);
+      continue;
+    }
+
+    const newIdx = clusters.length;
+    clusters.push({ winner: t, losers: [] });
+    if (btKey) byBuyerTitle.set(btKey, newIdx);
+    if (ltKey) byLongTitle.set(ltKey, newIdx);
+  }
+
+  return clusters.map((c) => c.winner);
+}
+
+async function pruneD1DuplicateLiveTenders(db) {
+  const { results: rows } = await db
+    .prepare(
+      'SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, payload_json, analysis_json, analyzed_at FROM live_tenders'
+    )
+    .all();
+
+  const parsed = [];
+  for (const r of rows || []) {
+    let p = {};
+    try {
+      p = JSON.parse(r.payload_json || '{}');
+    } catch {}
+    parsed.push({
+      slug: r.slug,
+      uid: r.uid,
+      region: p.region || r.region || '',
+      country_code: p.country_code || r.country_code || '',
+      title: p.title || r.title || '',
+      buyer: { name: p.buyer?.name || r.buyer_name || '' },
+      deadline_at: p.deadline_at || r.deadline_at || null,
+      published_at: p.published_at || null,
+      first_seen_at: p.first_seen_at || null,
+      summary: p.summary || '',
+      budget: p.budget || null,
+      _budgetEur: r.budget_eur,
+      _hasAnalysis: Boolean(r.analysis_json && r.analysis_json !== ''),
+      _analysisJson: r.analysis_json || null,
+      _analyzedAt: r.analyzed_at || null,
+    });
+  }
+
+  // Cluster with loser tracking so we can migrate saved_tenders & analysis_json onto canonical winner before deleting losers
+  const clusters = [];
+  const byBuyerTitle = new Map();
+  const byLongTitle = new Map();
+  for (const t of parsed) {
+    const cc = normalizeDedupCountry(t);
+    const buyer = normalizeDedupBuyer(t.buyer?.name || '');
+    const normTitle = normalizeDedupTitle(t.title || '');
+    if (!normTitle) continue;
+    const btKey = buyer && normTitle.length >= 6 ? `${cc}|${buyer}|${normTitle.slice(0, 72)}` : '';
+    const ltKey = normTitle.length >= 20 ? `${cc}||${normTitle.slice(0, 80)}` : '';
+    let matchIdx = -1;
+    if (btKey && byBuyerTitle.has(btKey)) {
+      const idx = byBuyerTitle.get(btKey);
+      if (areDeadlinesCompatible(clusters[idx].winner.deadline_at, t.deadline_at)) matchIdx = idx;
+    }
+    if (matchIdx === -1 && ltKey && byLongTitle.has(ltKey)) {
+      const idx = byLongTitle.get(ltKey);
+      if (areDeadlinesCompatible(clusters[idx].winner.deadline_at, t.deadline_at)) matchIdx = idx;
+    }
+    if (matchIdx !== -1) {
+      const cl = clusters[matchIdx];
+      if (isBetterCanonicalTender(t, cl.winner)) {
+        cl.losers.push(cl.winner);
+        cl.winner = t;
+      } else {
+        cl.losers.push(t);
+      }
+      if (btKey) byBuyerTitle.set(btKey, matchIdx);
+      if (ltKey) byLongTitle.set(ltKey, matchIdx);
+      continue;
+    }
+    const idx = clusters.length;
+    clusters.push({ winner: t, losers: [] });
+    if (btKey) byBuyerTitle.set(btKey, idx);
+    if (ltKey) byLongTitle.set(ltKey, idx);
+  }
+
+  const ops = [];
+  let removed = 0;
+  for (const cl of clusters) {
+    if (!cl.losers.length) continue;
+    const winSlug = cl.winner.slug;
+    if (!cl.winner._hasAnalysis) {
+      const donor = cl.losers.find((l) => l._hasAnalysis && l._analysisJson);
+      if (donor) {
+        ops.push(
+          db
+            .prepare('UPDATE live_tenders SET analysis_json = ?, analyzed_at = ? WHERE slug = ?')
+            .bind(donor._analysisJson, donor._analyzedAt, winSlug)
+        );
+      }
+    }
+    for (const loser of cl.losers) {
+      if (!loser.slug || loser.slug === winSlug) continue;
+      ops.push(
+        db.prepare('UPDATE OR IGNORE saved_tenders SET slug = ? WHERE slug = ?').bind(winSlug, loser.slug)
+      );
+      ops.push(db.prepare('DELETE FROM saved_tenders WHERE slug = ?').bind(loser.slug));
+      ops.push(db.prepare('DELETE FROM live_tenders WHERE slug = ?').bind(loser.slug));
+      removed += 1;
+    }
+  }
+
+  for (let i = 0; i < ops.length; i += 40) {
+    await db.batch(ops.slice(i, i + 40));
+  }
+  return removed;
+}
+
 export function renderDigestHtml(user, matchedTenders, appOrigin, readinessMap = {}, frequency = 'daily') {
   const unsubUrl = `${appOrigin}/api/unsubscribe?token=${encodeURIComponent(user.unsubscribe_token)}`;
   const isWeekly = frequency === 'weekly';
@@ -1819,9 +2061,7 @@ export default {
         const now = new Date();
         const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
-        const tenders = [];
-        const countsByRegion = {};
-        const countsByCategory = {};
+        const candidates = [];
         let latestUpdated = '';
 
         for (const r of results || []) {
@@ -1851,14 +2091,7 @@ export default {
             continue;
           }
 
-          const regKey = region.toLowerCase();
-          countsByRegion[regKey] = (countsByRegion[regKey] || 0) + 1;
-
           const cats = Array.isArray(p.taxonomy?.categories) ? p.taxonomy.categories : [];
-          for (const c of cats) {
-            countsByCategory[c] = (countsByCategory[c] || 0) + 1;
-          }
-
           const upd = String(r.updated_at || '');
           if (upd > latestUpdated) latestUpdated = upd;
 
@@ -1872,7 +2105,7 @@ export default {
               ? rawScore
               : 55 + (hasDisclosed ? 22 : 0) + (daysRemaining !== null && daysRemaining >= 7 ? 10 : 0) + (['UK', 'IE', 'CA', 'AU'].includes(region) ? 5 : 0);
 
-          tenders.push({
+          candidates.push({
             uid: p.uid || r.uid,
             slug: p.slug || r.slug,
             title,
@@ -1892,6 +2125,17 @@ export default {
             verdict: p.verdict || (computedFit >= 78 ? 'STRONG_GO' : 'REVIEW'),
             first_seen_at: p.first_seen_at || null,
           });
+        }
+
+        const tenders = deduplicateTenderRecords(candidates);
+        const countsByRegion = {};
+        const countsByCategory = {};
+        for (const t of tenders) {
+          const regKey = String(t.region || 'other').toLowerCase();
+          countsByRegion[regKey] = (countsByRegion[regKey] || 0) + 1;
+          for (const c of t.taxonomy?.categories || []) {
+            countsByCategory[c] = (countsByCategory[c] || 0) + 1;
+          }
         }
 
         tenders.sort((a, b) => (b.fit_score - a.fit_score) || String(b.published_at || '').localeCompare(String(a.published_at || '')));
@@ -2780,8 +3024,8 @@ export default {
                       },
                       readiness_filter: {
                         type: 'string',
-                        enum: ['ALL', 'GO', 'REVIEW'],
-                        description: 'Optional readiness filter against your Business Profile (default ALL).',
+                        enum: ['ALL', 'GO', 'REVIEW', 'NO_GO_BLOCKER'],
+                        description: 'Optional readiness filter isolating a specific verdict tier against your Business Profile (ALL, GO, REVIEW, or NO_GO_BLOCKER).',
                       },
                     },
                     additionalProperties: false,
@@ -2840,12 +3084,12 @@ export default {
               } catch {}
             }
 
-            const matched = matchTendersForPrefs(rawTenders, state.preferences, null);
+            const dedupedTenders = deduplicateTenderRecords(rawTenders);
+            const matched = matchTendersForPrefs(dedupedTenders, state.preferences, null);
             const items = [];
             for (const t of matched) {
               const readiness = evaluateTenderReadiness(t, state.preferences, state.business_profile, state.credentials);
-              if (rFilter === 'GO' && readiness.verdict !== 'GO') continue;
-              if (rFilter === 'REVIEW' && readiness.verdict === 'NO_GO_BLOCKER') continue;
+              if (!matchesReadinessFilter(readiness.verdict, rFilter)) continue;
               items.push(sanitizeMcpTenderSummary(t, readiness, appOrigin));
               if (items.length >= limit) break;
             }
@@ -3439,7 +3683,8 @@ export default {
           })
           .filter(Boolean);
 
-        const matched = matchTendersForPrefs(allTenders, prefs, null);
+        const dedupedTenders = deduplicateTenderRecords(allTenders);
+        const matched = matchTendersForPrefs(dedupedTenders, prefs, null);
         const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 20)));
         const totalMatched = matched.length;
         const totalPages = Math.max(1, Math.ceil(totalMatched / limit));
@@ -3703,10 +3948,11 @@ export default {
           } catch {}
         }
 
+        const dedupedEnriched = deduplicateTenderRecords(tenders);
         return jsonResponse(request, 200, {
           ok: true,
-          count: tenders.length,
-          tenders,
+          count: dedupedEnriched.length,
+          tenders: dedupedEnriched,
         });
       }
 
@@ -3821,11 +4067,13 @@ export default {
         }
 
         let prunedStale = 0;
+        let duplicatesRemoved = 0;
         if (prune && (upserted > 0 || Boolean(body?.allow_prune))) {
           const pruneRes = await env.DB.prepare('DELETE FROM live_tenders WHERE updated_at < ?')
             .bind(pruneCutoffIso)
             .run();
           prunedStale = Number(pruneRes?.meta?.changes || 0);
+          duplicatesRemoved = await pruneD1DuplicateLiveTenders(env.DB);
         }
 
         return jsonResponse(request, 200, {
@@ -3834,6 +4082,7 @@ export default {
           upserted,
           vetoed_removed: vetoedRemoved,
           pruned_stale: prunedStale,
+          duplicates_removed: duplicatesRemoved,
         });
       }
 
@@ -4565,7 +4814,8 @@ export default {
               }
             } catch {}
           }
-          const matched = matchTendersForPrefs(parsedTenders, state.preferences, null).slice(0, 8);
+          const dedupedDigestPool = deduplicateTenderRecords(parsedTenders);
+          const matched = matchTendersForPrefs(dedupedDigestPool, state.preferences, null).slice(0, 8);
           const readinessMap = {};
           for (const t of matched) {
             readinessMap[t.uid || t.slug] = evaluateTenderReadiness(

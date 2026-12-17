@@ -34,9 +34,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ventures/tender-sniper/data/tenders.sqlite3
-          key: tender-sniper-sqlite-${{ github.run_id }}
+          key: tender-sniper-sqlite-v2-${{ github.run_id }}
           restore-keys: |
-            tender-sniper-sqlite-
+            tender-sniper-sqlite-v2-
 
       - name: Run Tender Sniper ingestion & v1 JSON DB export
         env:

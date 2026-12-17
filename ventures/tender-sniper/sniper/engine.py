@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from sniper.connectors import TenderNotice
+from sniper.dedup import _deadlines_compatible, _norm_buyer, _norm_country, _norm_title
+from sniper.llm_refiner import is_non_english_notice
 from sniper.normalize import FX_TO_EUR, SCHEMA_VERSION, normalize_notice
 
 HIGH_VALUE_KEYWORDS = (
@@ -189,6 +191,75 @@ def upsert_tenders(notices: list[TenderNotice], db_path: Path, today: datetime.d
     return {"stored": inserted, "amended": updated_content, "skipped_expired": skipped_expired}
 
 
+def _record_authority(rec: dict[str, Any]) -> tuple[int, int, str, int]:
+    slug = str(rec.get("slug") or "").lower()
+    if slug.startswith("uk-fts-"):
+        auth = 100
+    elif slug.startswith(("eu-ted-", "ca-canadabuys-", "au-austender-")) and not slug.startswith("eu-ted-utilities-"):
+        auth = 96
+    elif slug.startswith("ie-ted-") and not slug.startswith("ie-ted-pin-"):
+        auth = 94
+    elif slug.startswith(("uk-cf-", "ie-etenders-", "ca-open-canada-")):
+        auth = 90
+    elif slug.startswith("eu-ted-utilities-"):
+        auth = 86
+    else:
+        auth = 80
+    has_budget = 1 if float((rec.get("budget") or {}).get("amount_eur") or 0) > 0 else 0
+    pub = str(rec.get("published_at") or rec.get("first_seen_at") or "")
+    slen = len(str(rec.get("summary") or ""))
+    return (has_budget, auth, pub, slen)
+
+
+def deduplicate_exported_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Deduplicate normalized records across multi-day SQLite cache exports."""
+    winners: list[dict[str, Any]] = []
+    by_bt: dict[str, int] = {}
+    by_lt: dict[str, int] = {}
+
+    for rec in records:
+        if is_non_english_notice(str(rec.get("title") or ""), str(rec.get("summary") or ""))[0]:
+            continue
+        cc = _norm_country(str(rec.get("country_code") or rec.get("region") or "XX"))
+        raw_buyer = str((rec.get("buyer") or {}).get("name") or "")
+        buyer = "" if raw_buyer.strip().lower().endswith(("public buyer", "public authority")) else _norm_buyer(raw_buyer)
+        norm_t = _norm_title(str(rec.get("title") or ""))
+        if not norm_t:
+            winners.append(rec)
+            continue
+
+        bt_key = f"{cc}|{buyer}|{norm_t[:72]}" if buyer and len(norm_t) >= 6 else ""
+        lt_key = f"{cc}||{norm_t[:80]}" if len(norm_t) >= 20 else ""
+
+        match_idx: int | None = None
+        if bt_key and bt_key in by_bt:
+            cand_idx = by_bt[bt_key]
+            if _deadlines_compatible(winners[cand_idx].get("deadline_at"), rec.get("deadline_at")):
+                match_idx = cand_idx
+        if match_idx is None and lt_key and lt_key in by_lt:
+            cand_idx = by_lt[lt_key]
+            if _deadlines_compatible(winners[cand_idx].get("deadline_at"), rec.get("deadline_at")):
+                match_idx = cand_idx
+
+        if match_idx is not None:
+            if _record_authority(rec) > _record_authority(winners[match_idx]):
+                winners[match_idx] = rec
+            if bt_key:
+                by_bt[bt_key] = match_idx
+            if lt_key:
+                by_lt[lt_key] = match_idx
+            continue
+
+        new_idx = len(winners)
+        winners.append(rec)
+        if bt_key:
+            by_bt[bt_key] = new_idx
+        if lt_key:
+            by_lt[lt_key] = new_idx
+
+    return winners
+
+
 def fetch_top_tenders(db_path: Path, limit: int = 100, min_score: int = 35) -> list[dict[str, Any]]:
     conn = init_store(db_path)
     try:
@@ -199,9 +270,10 @@ def fetch_top_tenders(db_path: Path, limit: int = 100, min_score: int = 35) -> l
             ORDER BY fit_score DESC, published_at DESC
             LIMIT ?
             """,
-            (min_score, limit),
+            (min_score, max(limit * 2, 5000)),
         ).fetchall()
-        return [json.loads(r["record_json"]) for r in rows]
+        raw_records = [json.loads(r["record_json"]) for r in rows]
+        return deduplicate_exported_records(raw_records)[:limit]
     finally:
         conn.close()
 

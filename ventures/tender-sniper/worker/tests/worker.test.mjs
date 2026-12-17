@@ -10,6 +10,7 @@ import {
   computeBriefCanaryRef,
   computeCommissionCents,
   constantTimeEqual,
+  deduplicateTenderRecords,
   escapeHtml,
   evaluateTenderReadiness,
   extractBusinessDomain,
@@ -28,6 +29,7 @@ import {
   isSelfReferral,
   isValidSocialStatus,
   matchTendersForPrefs,
+  matchesReadinessFilter,
   pickRandomSocialCandidate,
   renderDigestHtml,
   sanitizeApiKeyLabel,
@@ -512,6 +514,74 @@ test('Phase 1 English-only filter, cross-portal slug fallback & enriched digest 
   assert.equal(html.includes('NHS Digital seeks an engineering partner'), true);
   assert.equal(html.includes('RAW PORTAL CPV BOILERPLATE DO NOT SHOW'), false);
 });
+
+test('MCP readiness_filter isolates REVIEW-only items & deduplicateTenderRecords collapses re-published/cross-portal duplicates', () => {
+  // REVIEW filter strictly excludes GO and NO_GO_BLOCKER
+  assert.equal(matchesReadinessFilter('GO', 'ALL'), true);
+  assert.equal(matchesReadinessFilter('REVIEW', 'ALL'), true);
+  assert.equal(matchesReadinessFilter('NO_GO_BLOCKER', 'ALL'), true);
+
+  assert.equal(matchesReadinessFilter('GO', 'REVIEW'), false);
+  assert.equal(matchesReadinessFilter('REVIEW', 'REVIEW'), true);
+  assert.equal(matchesReadinessFilter('NO_GO_BLOCKER', 'REVIEW'), false);
+
+  assert.equal(matchesReadinessFilter('GO', 'GO'), true);
+  assert.equal(matchesReadinessFilter('REVIEW', 'GO'), false);
+  assert.equal(matchesReadinessFilter('NO_GO_BLOCKER', 'NO_GO_BLOCKER'), true);
+  assert.equal(matchesReadinessFilter('GO', 'NO_GO_BLOCKER'), false);
+
+  // Deduplicates re-published amendment (Teesside University GB-Middlesbrough: Curriculum Management System)
+  // and cross-portal syndication (CanadaBuys vs Open Canada), keeping newest / highest-authority record
+  const deduped = deduplicateTenderRecords([
+    {
+      slug: 'uk-cf-gb-gb-middlesbrough-curriculum-management-system-a06afe0f',
+      title: 'GB-Middlesbrough: Curriculum Management System',
+      buyer: { name: 'Teesside University' },
+      country_code: 'GB',
+      published_at: '2026-12-04',
+      deadline_at: '2027-01-22',
+      budget: { amount_eur: 1180000 },
+      analyzed_at: '2026-12-14T10:00:00Z',
+    },
+    {
+      slug: 'uk-cf-gb-gb-middlesbrough-curriculum-management-system-f0c3b5a7',
+      title: 'GB-Middlesbrough: Curriculum Management System',
+      buyer: { name: 'Teesside University' },
+      country_code: 'GB',
+      published_at: '2026-12-07',
+      deadline_at: '2027-01-22',
+      budget: { amount_eur: 1180000 },
+      analyzed_at: '2026-12-14T10:00:00Z',
+    },
+    {
+      slug: 'ca-open-canada-ca-dtb-submission-gateway-replacement-59443187',
+      title: 'DTB - Submission Gateway Replacement',
+      buyer: { name: 'Shared Services Canada' },
+      country_code: 'CA',
+      published_at: '2026-12-11',
+      deadline_at: '2027-01-30',
+      analyzed_at: '2026-12-15T10:00:00Z',
+    },
+    {
+      slug: 'ca-canadabuys-ca-dtb-submission-gateway-replacement-a061f385',
+      title: 'DTB - Submission Gateway Replacement',
+      buyer: { name: 'Government of Canada' },
+      country_code: 'CA',
+      published_at: '2026-12-12',
+      deadline_at: '2027-01-30',
+      analyzed_at: '2026-12-15T10:00:00Z',
+    },
+  ]);
+
+  assert.deepEqual(
+    deduped.map((t) => t.slug),
+    [
+      'uk-cf-gb-gb-middlesbrough-curriculum-management-system-f0c3b5a7',
+      'ca-canadabuys-ca-dtb-submission-gateway-replacement-a061f385',
+    ]
+  );
+});
+
 
 
 
