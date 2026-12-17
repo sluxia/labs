@@ -100,37 +100,26 @@ jobs:
           (cd ventures/tender-sniper/mcp && npm ci && npm test)
           node --test ventures/tender-sniper/worker/tests/worker.test.mjs
 
-      - name: Restore & persist deep enrichment SQLite cache
-        uses: actions/cache@v4
-        with:
-          path: ventures/tender-sniper/output/deep_enrich_cache.sqlite3
-          key: tender-sniper-deep-enrich-${{ github.run_id }}
-          restore-keys: |
-            tender-sniper-deep-enrich-
-
-      - name: Deep-enrich top uncached IT tenders (Gemini -> Groq fallback, env-driven models)
+      - name: Sync scraped English IT tenders to D1 live_tenders (preserving existing analysis_json)
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           PYTHONPATH: ventures/tender-sniper
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+        run: |
+          python3 ventures/tender-sniper/sniper/dispatch_daily.py --sync-only ventures/tender-sniper/output/data/v1/active.json
+
+      - name: Deep-enrich top un-enriched D1 tenders (Gemini -> Groq fallback, env-driven models)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          PYTHONPATH: ventures/tender-sniper
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL: ${{ vars.GROQ_MODEL }}
         run: |
           LIMIT="${{ github.event.inputs.deep_enrich_limit || '15' }}"
-          python3 -m sniper.deep_enricher \
-            --input ventures/tender-sniper/output/data/v1/active.json \
-            --cache-db ventures/tender-sniper/output/deep_enrich_cache.sqlite3 \
-            --limit "$LIMIT" \
-            --pace 1.5
-
-      - name: Dispatch daily matched tender digests & webhooks via watermarks (2 Worker reqs/day)
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        env:
-          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-        run: |
-          python3 ventures/tender-sniper/sniper/dispatch_daily.py ventures/tender-sniper/output/data/v1/active.json
+          python3 ventures/tender-sniper/sniper/backfill_enrich.py --limit "$LIMIT" --pace 1.5
 
       - name: Re-enable gradual backfill cron only if un-enriched tenders remain in D1
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -148,6 +137,7 @@ jobs:
       - name: Build & deploy production site to Cloudflare Pages (openittenders.com)
         working-directory: ventures/tender-sniper/web
         env:
+          FORCE_LIVE_SYNC: "1"
           ASTRO_SITE: "https://openittenders.com"
           ASTRO_BASE: "/"
           PUBLIC_SIGNUP_ENDPOINT: ${{ secrets.PUBLIC_SIGNUP_ENDPOINT }}
@@ -162,6 +152,15 @@ jobs:
           else
             echo "Skipping Cloudflare Pages deploy (CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID not set)"
           fi
+
+      - name: Dispatch daily matched enriched tender digests & webhooks via watermarks
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          PYTHONPATH: ventures/tender-sniper
+          INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          python3 ventures/tender-sniper/sniper/dispatch_daily.py --from-d1
 
       - name: Notify Slack #agent-ops of live sync
         if: always()

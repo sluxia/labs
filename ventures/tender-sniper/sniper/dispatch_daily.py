@@ -10,6 +10,7 @@ Runs once per day at 06:00 UTC in GitHub Actions so Cloudflare Worker stays at
 """
 from __future__ import annotations
 
+import argparse
 import datetime
 import hashlib
 import hmac
@@ -22,6 +23,12 @@ import sys
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+_VENTURE_ROOT = Path(__file__).resolve().parents[1]
+if str(_VENTURE_ROOT) not in sys.path:
+    sys.path.insert(0, str(_VENTURE_ROOT))
+
+from sniper.llm_refiner import is_non_english_notice
 
 API_BASE = os.environ.get("OIT_API_BASE", "https://openittenders.com").rstrip("/")
 INTERNAL_SECRET = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
@@ -149,7 +156,26 @@ def _parse_iso(ts: str | None) -> float:
         return 0.0
 
 
-def match_since(tenders: list[dict], sub: dict, since_iso: str | None) -> list[dict]:
+def is_tender_enriched(t: dict) -> bool:
+    if not isinstance(t, dict):
+        return False
+    if t.get("analyzed_at") or t.get("executive_summary"):
+        return True
+    analysis = t.get("analysis")
+    if isinstance(analysis, dict) and analysis.get("is_true_it_deliverable") is not False and (
+        analysis.get("executive_summary") or analysis.get("deliverables") or analysis.get("_meta")
+    ):
+        return True
+    return False
+
+
+def match_since(
+    tenders: list[dict],
+    sub: dict,
+    since_iso: str | None,
+    *,
+    require_enriched: bool = True,
+) -> list[dict]:
     markets = {_norm_market(m) for m in json.loads(sub.get("target_markets_json") or "[]") if m}
     cats = {str(c).strip().lower() for c in json.loads(sub.get("categories_json") or "[]") if c}
     min_val = int(sub.get("min_value_eur") or 0)
@@ -157,13 +183,25 @@ def match_since(tenders: list[dict], sub: dict, since_iso: str | None) -> list[d
     must_kw = [w.strip().lower() for w in (sub.get("must_have_keywords") or "").split(",") if w.strip()]
     excl_kw = [w.strip().lower() for w in (sub.get("exclude_keywords") or "").split(",") if w.strip()]
     since_ts = _parse_iso(since_iso)
-    now_ts = datetime.datetime.now(datetime.timezone.utc).timestamp()
+    now_dt = datetime.datetime.now(datetime.timezone.utc)
+    now_ts = now_dt.timestamp()
+    today_start_ts = datetime.datetime(now_dt.year, now_dt.month, now_dt.day, tzinfo=datetime.timezone.utc).timestamp()
 
     out = []
     for t in tenders:
-        seen_ts = _parse_iso(t.get("first_seen_at") or t.get("published_at"))
-        if since_ts > 0 and seen_ts > 0 and seen_ts <= since_ts:
+        if require_enriched and not is_tender_enriched(t):
             continue
+        if is_non_english_notice(str(t.get("title") or ""), str(t.get("summary") or ""))[0]:
+            continue
+        ready_ts = _parse_iso(t.get("analyzed_at") or t.get("first_seen_at") or t.get("published_at"))
+        if since_ts > 0 and ready_ts > 0 and ready_ts <= since_ts:
+            continue
+        if t.get("deadline_at"):
+            dl_ts = _parse_iso(t["deadline_at"])
+            if dl_ts > 0 and dl_ts < today_start_ts:
+                continue
+            if min_lead > 0 and dl_ts > 0 and (dl_ts - now_ts) / 86400.0 < min_lead:
+                continue
         if markets:
             if _norm_market(t.get("region", "")) not in markets and _norm_market(t.get("country_code", "")) not in markets:
                 continue
@@ -175,11 +213,8 @@ def match_since(tenders: list[dict], sub: dict, since_iso: str | None) -> list[d
             amt = (t.get("budget") or {}).get("amount_eur")
             if amt is None or float(amt) < min_val:
                 continue
-        if min_lead > 0 and t.get("deadline_at"):
-            dl_ts = _parse_iso(t["deadline_at"])
-            if dl_ts > 0 and (dl_ts - now_ts) / 86400.0 < min_lead:
-                continue
-        hay = f"{t.get('title', '')} {t.get('summary', '')} {(t.get('buyer') or {}).get('name', '')}".lower()
+        summary_text = t.get("executive_summary") or (t.get("analysis") or {}).get("executive_summary") or t.get("summary") or ""
+        hay = f"{t.get('title', '')} {summary_text} {(t.get('buyer') or {}).get('name', '')}".lower()
         if excl_kw and any(w in hay for w in excl_kw):
             continue
         if must_kw and not any(w in hay for w in must_kw):
@@ -239,7 +274,13 @@ def render_email_html(sub: dict, matched: list[dict]) -> str:
         verdict_color = "#15803D" if verdict == "GO" else "#B45309"
 
         href = f"{API_BASE}/tender/{urllib.parse.quote(str(t.get('slug') or ''))}/{brief_utm}"
-        excerpt = _clean_email_excerpt(t.get("summary") or "")
+        raw_excerpt = (
+            t.get("executive_summary")
+            or (t.get("analysis") or {}).get("executive_summary")
+            or t.get("summary")
+            or ""
+        )
+        excerpt = _clean_email_excerpt(raw_excerpt)
         buyer = (t.get("buyer") or {}).get("name") or "Public Authority"
 
         rows.append(
@@ -312,16 +353,60 @@ def render_email_html(sub: dict, matched: list[dict]) -> str:
     )
 
 
-def main() -> int:
+def sync_tenders_to_d1(tenders: list[dict], *, prune: bool = True) -> dict:
+    sreq = urllib.request.Request(
+        f"{API_BASE}/api/internal/sync-tenders",
+        data=json.dumps({"tenders": tenders, "prune": prune}).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {INTERNAL_SECRET}",
+            "Content-Type": "application/json",
+            "User-Agent": "OpenITTenders-Dispatch/1.0",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(sreq, timeout=45) as sresp:
+        body = sresp.read().decode("utf-8")
+        print(f"Synced live tenders to D1: {body}")
+        return json.loads(body)
+
+
+def fetch_enriched_tenders_from_d1() -> list[dict]:
+    req = urllib.request.Request(
+        f"{API_BASE}/api/internal/enriched-tenders",
+        headers={"Authorization": f"Bearer {INTERNAL_SECRET}", "User-Agent": "OpenITTenders-Dispatch/1.0"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8")).get("tenders", [])
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Sync active tenders and dispatch enriched-only subscriber digests & webhooks.")
+    parser.add_argument("tenders_path", nargs="?", default="ventures/tender-sniper/output/data/v1/active.json")
+    parser.add_argument("--sync-only", action="store_true", help="Only sync active.json to D1 live_tenders without dispatching emails/webhooks.")
+    parser.add_argument("--from-d1", action="store_true", help="Skip active.json upload and dispatch strictly enriched tenders already in D1.")
+    args = parser.parse_args(argv)
+
     if not INTERNAL_SECRET:
         print("INTERNAL_DIGEST_SECRET not set; skipping dispatch.")
         return 0
 
-    tenders_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("ventures/tender-sniper/output/data/v1/active.json")
-    tenders = json.loads(tenders_path.read_text(encoding="utf-8"))
+    if not args.from_d1:
+        tenders_path = Path(args.tenders_path)
+        raw_tenders = json.loads(tenders_path.read_text(encoding="utf-8"))
+        try:
+            sync_tenders_to_d1(raw_tenders, prune=True)
+        except Exception as exc:
+            print(f"Warning: failed to sync live_tenders: {exc}", file=sys.stderr)
+            if args.sync_only:
+                return 1
+        if args.sync_only:
+            return 0
+
+    # Pull strictly enriched, English-only tenders from D1 (so unenriched overflow rows stay held back until backfilled)
+    enriched_tenders = fetch_enriched_tenders_from_d1()
     batch_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
-    # Worker Request #1: Fetch active subscribers & watermarks
+    # Fetch active subscribers & watermarks
     req = urllib.request.Request(
         f"{API_BASE}/api/internal/subscribers",
         headers={"Authorization": f"Bearer {INTERNAL_SECRET}", "User-Agent": "OpenITTenders-Dispatch/1.0"},
@@ -336,9 +421,9 @@ def main() -> int:
     for sub in subs:
         upd = {"user_id": sub["id"]}
 
-        # A. Email watermark check
+        # A. Email watermark check (strictly enriched tenders with analyzed_at > last_email_sent_at)
         if RESEND_KEY and sub.get("digest_frequency") == "daily":
-            new_for_email = match_since(tenders, sub, sub.get("last_email_sent_at"))
+            new_for_email = match_since(enriched_tenders, sub, sub.get("last_email_sent_at"), require_enriched=True)
             if new_for_email:
                 payload = json.dumps({
                     "from": FROM_EMAIL,
@@ -363,9 +448,9 @@ def main() -> int:
                 except Exception as exc:
                     print(f"Email error for {sub['id']}: {exc}", file=sys.stderr)
 
-        # B. Outbound webhook watermark check
+        # B. Outbound webhook watermark check (strictly enriched tenders with analyzed_at > last_webhook_sent_at)
         if sub.get("webhook_active") and is_safe_webhook_url(sub.get("webhook_url")):
-            new_for_wh = match_since(tenders, sub, sub.get("last_webhook_sent_at"))
+            new_for_wh = match_since(enriched_tenders, sub, sub.get("last_webhook_sent_at"), require_enriched=True)
             if new_for_wh:
                 payload_obj = build_webhook_payload(
                     event="tenders.new",
@@ -398,20 +483,7 @@ def main() -> int:
         if "email_sent_at" in upd or "webhook_sent_at" in upd:
             updates.append(upd)
 
-    # Worker Request #0: Sync latest active tenders into D1 live_tenders for subscriber briefs & matched feed
-    try:
-        sreq = urllib.request.Request(
-            f"{API_BASE}/api/internal/sync-tenders",
-            data=json.dumps({"tenders": tenders, "prune": True}).encode("utf-8"),
-            headers={"Authorization": f"Bearer {INTERNAL_SECRET}", "Content-Type": "application/json", "User-Agent": "OpenITTenders-Dispatch/1.0"},
-            method="POST",
-        )
-        with urllib.request.urlopen(sreq, timeout=45) as sresp:
-            print(f"Synced live tenders to D1: {sresp.read().decode('utf-8')}")
-    except Exception as exc:
-        print(f"Warning: failed to sync live_tenders: {exc}", file=sys.stderr)
-
-    # Worker Request #2: Persist watermarks + prune expired sessions
+    # Persist watermarks + prune expired sessions
     mreq = urllib.request.Request(
         f"{API_BASE}/api/internal/mark-dispatched",
         data=json.dumps({"updates": updates}).encode("utf-8"),
@@ -419,7 +491,7 @@ def main() -> int:
         method="POST",
     )
     with urllib.request.urlopen(mreq, timeout=30) as mresp:
-        print(f"Dispatch complete: subscribers={len(subs)} emails={emails_sent} webhooks={webhooks_sent} -> {mresp.read().decode('utf-8')}")
+        print(f"Dispatch complete: enriched_pool={len(enriched_tenders)} subscribers={len(subs)} emails={emails_sent} webhooks={webhooks_sent} -> {mresp.read().decode('utf-8')}")
     return 0
 
 
