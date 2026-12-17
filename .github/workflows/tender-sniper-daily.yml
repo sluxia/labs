@@ -127,7 +127,12 @@ jobs:
           INTERNAL_DIGEST_SECRET: ${{ secrets.INTERNAL_DIGEST_SECRET }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          RESP=$(curl -sS -H "Authorization: Bearer $INTERNAL_DIGEST_SECRET" "https://openittenders.com/api/internal/unenriched-tenders?limit=1")
+          RESP=$(curl -sS \
+            -H "Authorization: Bearer $INTERNAL_DIGEST_SECRET" \
+            -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" \
+            -H "Accept: application/json, text/plain, */*" \
+            -H "Accept-Language: en-US,en;q=0.9" \
+            "https://openittenders.com/api/internal/unenriched-tenders?limit=1")
           REM=$(echo "$RESP" | python3 -c "import sys,json; print(int(json.load(sys.stdin).get('remaining_before', 0)))" 2>/dev/null || echo "0")
           echo "Un-enriched tenders remaining after daily sync: $REM"
           if [ "$REM" -gt 0 ]; then

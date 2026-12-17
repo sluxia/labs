@@ -1,9 +1,13 @@
+import io
+import json
 import unittest
+from unittest import mock
 from sniper.dispatch_daily import (
     build_webhook_payload,
     is_safe_webhook_url,
     match_since,
     render_email_html,
+    sync_tenders_to_d1,
 )
 from sniper.llm_refiner import is_non_english_notice
 
@@ -139,6 +143,61 @@ class TestDispatchDailyWebhooks(unittest.TestCase):
         self.assertNotIn("RAW PORTAL SUMMARY", html_out)
         self.assertTrue(is_non_english_notice("Crisis Communicatie Platform en Bedrijfs Bedienings Platform")[0])
         self.assertFalse(is_non_english_notice("Provision of Cloud Backup for Tailte Éireann")[0])
+
+    def test_sync_tenders_to_d1_chunks_large_payloads_and_rejects_silent_zero_upsert(self):
+        sent_requests = []
+
+        def fake_urlopen(req, timeout=45):
+            body = json.loads(req.data.decode("utf-8"))
+            sent_requests.append({
+                "headers": dict(req.header_items()),
+                "body": body,
+            })
+            idx = len(sent_requests)
+            resp = {
+                "ok": True,
+                "synced_at": f"2026-12-17T06:05:0{idx}.000Z",
+                "upserted": len(body["tenders"]),
+                "vetoed_removed": 0,
+                "pruned_stale": 3 if body.get("prune") else 0,
+            }
+            m = mock.MagicMock()
+            m.__enter__.return_value = io.BytesIO(json.dumps(resp).encode("utf-8"))
+            return m
+
+        tenders = [{"slug": f"uk-fts-gb-tender-{i:04d}-12345678", "uid": f"uk_fts:{i}"} for i in range(250)]
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            res = sync_tenders_to_d1(
+                tenders,
+                prune=True,
+                chunk_size=100,
+                api_base="https://openittenders.com",
+                internal_secret="sec_test",
+            )
+
+        self.assertEqual(res["chunks"], 3)
+        self.assertEqual(res["upserted"], 250)
+        self.assertEqual(res["pruned_stale"], 3)
+        self.assertEqual(len(sent_requests), 3)
+        self.assertFalse(sent_requests[0]["body"]["prune"])
+        self.assertFalse(sent_requests[1]["body"]["prune"])
+        self.assertTrue(sent_requests[2]["body"]["prune"])
+        self.assertEqual(sent_requests[2]["body"]["prune_before"], "2026-12-17T06:05:01.000Z")
+        self.assertIn("Chrome/131.0.0.0", sent_requests[0]["headers"].get("User-agent", ""))
+
+        # Verify silent 0-upsert raises RuntimeError immediately
+        def fake_zero_urlopen(req, timeout=45):
+            m = mock.MagicMock()
+            m.__enter__.return_value = io.BytesIO(b'{"ok":true,"upserted":0,"vetoed_removed":0}')
+            return m
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_zero_urlopen):
+            with self.assertRaises(RuntimeError):
+                sync_tenders_to_d1(
+                    [{"slug": "uk-1", "uid": "uk:1"}],
+                    api_base="https://openittenders.com",
+                    internal_secret="sec_test",
+                )
 
 
 if __name__ == "__main__":

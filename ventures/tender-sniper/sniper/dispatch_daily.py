@@ -35,6 +35,25 @@ INTERNAL_SECRET = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
 RESEND_KEY = os.environ.get("RESEND_API_KEY", "").strip()
 FROM_EMAIL = "Maria at Open IT Tenders <maria@mail.openittenders.com>"
 REPLY_TO = "maria@openittenders.com"
+BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+
+def _worker_headers(secret: str | None = None, *, json_body: bool = False) -> dict[str, str]:
+    tok = (secret if secret is not None else INTERNAL_SECRET).strip()
+    headers = {
+        "User-Agent": BROWSER_USER_AGENT,
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Cache-Control": "no-cache",
+    }
+    if tok:
+        headers["Authorization"] = f"Bearer {tok}"
+    if json_body:
+        headers["Content-Type"] = "application/json"
+    return headers
 
 CATEGORY_HUMAN_LABELS = {
     "software-dev": "Software Development",
@@ -353,27 +372,72 @@ def render_email_html(sub: dict, matched: list[dict]) -> str:
     )
 
 
-def sync_tenders_to_d1(tenders: list[dict], *, prune: bool = True) -> dict:
-    sreq = urllib.request.Request(
-        f"{API_BASE}/api/internal/sync-tenders",
-        data=json.dumps({"tenders": tenders, "prune": prune}).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {INTERNAL_SECRET}",
-            "Content-Type": "application/json",
-            "User-Agent": "OpenITTenders-Dispatch/1.0",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(sreq, timeout=45) as sresp:
-        body = sresp.read().decode("utf-8")
-        print(f"Synced live tenders to D1: {body}")
-        return json.loads(body)
+def sync_tenders_to_d1(
+    tenders: list[dict],
+    *,
+    prune: bool = True,
+    chunk_size: int = 100,
+    api_base: str | None = None,
+    internal_secret: str | None = None,
+) -> dict:
+    base = (api_base or API_BASE).rstrip("/")
+    secret = internal_secret if internal_secret is not None else INTERNAL_SECRET
+    items = list(tenders or [])
+    if not items:
+        return {"ok": True, "chunks": 0, "upserted": 0, "vetoed_removed": 0, "pruned_stale": 0}
+
+    step = max(1, int(chunk_size))
+    chunks = [items[i : i + step] for i in range(0, len(items), step)]
+    total_upserted = 0
+    total_vetoed = 0
+    total_pruned = 0
+    first_synced_at: str | None = None
+
+    for idx, chunk in enumerate(chunks):
+        is_last = idx == len(chunks) - 1
+        req_payload: dict = {"tenders": chunk, "prune": bool(prune and is_last)}
+        if prune and is_last:
+            req_payload["allow_prune"] = True
+            if first_synced_at:
+                req_payload["prune_before"] = first_synced_at
+
+        sreq = urllib.request.Request(
+            f"{base}/api/internal/sync-tenders",
+            data=json.dumps(req_payload).encode("utf-8"),
+            headers=_worker_headers(secret, json_body=True),
+            method="POST",
+        )
+        with urllib.request.urlopen(sreq, timeout=45) as sresp:
+            body = sresp.read().decode("utf-8")
+            parsed = json.loads(body)
+        if not parsed.get("ok"):
+            raise RuntimeError(f"sync-tenders chunk {idx + 1}/{len(chunks)} failed: {body}")
+        if idx == 0 and isinstance(parsed.get("synced_at"), str) and parsed["synced_at"]:
+            first_synced_at = parsed["synced_at"]
+        total_upserted += int(parsed.get("upserted") or 0)
+        total_vetoed += int(parsed.get("vetoed_removed") or 0)
+        total_pruned += int(parsed.get("pruned_stale") or 0)
+
+    summary = {
+        "ok": True,
+        "chunks": len(chunks),
+        "upserted": total_upserted,
+        "vetoed_removed": total_vetoed,
+        "pruned_stale": total_pruned,
+        "first_synced_at": first_synced_at,
+    }
+    print(f"Synced live tenders to D1: {json.dumps(summary)}")
+    if total_upserted + total_vetoed == 0:
+        raise RuntimeError(
+            f"Refusing silent 0-upsert D1 sync for {len(items)} input tenders across {len(chunks)} chunk(s)."
+        )
+    return summary
 
 
 def fetch_enriched_tenders_from_d1() -> list[dict]:
     req = urllib.request.Request(
         f"{API_BASE}/api/internal/enriched-tenders",
-        headers={"Authorization": f"Bearer {INTERNAL_SECRET}", "User-Agent": "OpenITTenders-Dispatch/1.0"},
+        headers=_worker_headers(),
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8")).get("tenders", [])
@@ -409,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
     # Fetch active subscribers & watermarks
     req = urllib.request.Request(
         f"{API_BASE}/api/internal/subscribers",
-        headers={"Authorization": f"Bearer {INTERNAL_SECRET}", "User-Agent": "OpenITTenders-Dispatch/1.0"},
+        headers=_worker_headers(),
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         subs = json.loads(resp.read().decode("utf-8")).get("subscribers", [])
@@ -487,7 +551,7 @@ def main(argv: list[str] | None = None) -> int:
     mreq = urllib.request.Request(
         f"{API_BASE}/api/internal/mark-dispatched",
         data=json.dumps({"updates": updates}).encode("utf-8"),
-        headers={"Authorization": f"Bearer {INTERNAL_SECRET}", "Content-Type": "application/json", "User-Agent": "OpenITTenders-Dispatch/1.0"},
+        headers=_worker_headers(json_body=True),
         method="POST",
     )
     with urllib.request.urlopen(mreq, timeout=30) as mresp:
