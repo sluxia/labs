@@ -13,6 +13,7 @@ import {
   escapeHtml,
   evaluateTenderReadiness,
   extractBusinessDomain,
+  extractCrossPortalSlugCore,
   extractEmailAddress,
   generateTotpCode,
   generateTotpSecret,
@@ -21,6 +22,7 @@ import {
   isAdminEmail,
   isBotPreviewUserAgent,
   isLifecycleUtmSource,
+  isNonEnglishNotice,
   isOptOutReplyText,
   isSafeWebhookUrl,
   isSelfReferral,
@@ -430,6 +432,87 @@ test('Outbound webhook payload matches daily dispatcher schema with zero interna
   assert.equal(isBotPreviewUserAgent('Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)'), true);
   assert.equal(isBotPreviewUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'), false);
 });
+
+test('Phase 1 English-only filter, cross-portal slug fallback & enriched digest excerpt', () => {
+  // Flags Dutch, German, French/Quebec SEAO, Swedish, Czech, and Danish notices
+  assert.equal(
+    isNonEnglishNotice(
+      'Crisis Communicatie Platform en Bedrijfs Bedienings Platform – Bedrijfsvoerings Centrum (CCP BBP)',
+      'Netherlands – Software-related services – Crisis Communicatie Platform'
+    ),
+    true
+  );
+  assert.equal(
+    isNonEnglishNotice('Service d\'impartition SAP ECC 6.0.', ''),
+    true
+  );
+  assert.equal(
+    isNonEnglishNotice('Maintenance et assistance technique de l\'hébergement de l\'outil Drupal', ''),
+    true
+  );
+  assert.equal(
+    isNonEnglishNotice('Bereitstellung von ServiceNow Lizenzen', ''),
+    true
+  );
+  assert.equal(
+    isNonEnglishNotice('Dynamický nákupní systém na dodávky ICT vybavení', ''),
+    true
+  );
+
+  // Preserves genuine English notices including Irish proper nouns & Canadian English
+  assert.equal(
+    isNonEnglishNotice(
+      'Provision of SkyKick Cloud Backup and Recovery Subscriptions for Tailte Éireann',
+      'Cloud backup and disaster recovery subscriptions.'
+    ),
+    false
+  );
+  assert.equal(
+    isNonEnglishNotice(
+      'T.098.2026 Request for Tenders for External ICT Technical Support Services for An Garda Síochána',
+      'ICT technical support services.'
+    ),
+    false
+  );
+  assert.equal(
+    isNonEnglishNotice(
+      'Application/Software Architect – Level 3',
+      'Provide technical direction for enterprise cloud migration.'
+    ),
+    false
+  );
+
+  // Cross-portal slug core extraction
+  assert.equal(
+    extractCrossPortalSlugCore('eu-ted-ie-request-for-tenders-it-service-management-3f1fe244'),
+    'ie-request-for-tenders-it-service-management'
+  );
+  assert.equal(
+    extractCrossPortalSlugCore('eu-ted-utilities-ie-request-for-tenders-it-service-management-9a12bc34'),
+    'ie-request-for-tenders-it-service-management'
+  );
+
+  // Digest HTML prefers AI-enriched executive_summary over raw portal CPV summary
+  const html = renderDigestHtml(
+    { company_name: 'Sluxia Labs', unsubscribe_token: 'tok_123' },
+    [
+      {
+        uid: 'uk_fts:1',
+        slug: 'uk-fts-gb-cloud-modernization-12345678',
+        title: 'Cloud Modernization Services',
+        buyer: { name: 'NHS Digital' },
+        region: 'UK',
+        country_name: 'United Kingdom',
+        summary: 'RAW PORTAL CPV BOILERPLATE DO NOT SHOW',
+        executive_summary: 'NHS Digital seeks an engineering partner to migrate legacy clinical workloads onto AWS.',
+      },
+    ],
+    'https://openittenders.com'
+  );
+  assert.equal(html.includes('NHS Digital seeks an engineering partner'), true);
+  assert.equal(html.includes('RAW PORTAL CPV BOILERPLATE DO NOT SHOW'), false);
+});
+
 
 
 

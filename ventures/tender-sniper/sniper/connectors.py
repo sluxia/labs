@@ -636,7 +636,8 @@ def fetch_eu_ted(
     since_str = (ref_today - datetime.timedelta(days=days_back)).strftime("%Y%m%d")
     query = (
         f"(classification-cpv=72* OR classification-cpv=48*) "
-        f"AND publication-date>={since_str} AND notice-type=cn-standard"
+        f"AND publication-date>={since_str} AND notice-type=cn-standard "
+        f"AND official-language=ENG"
     )
     if buyer_country and buyer_country.strip():
         query += f" AND buyer-country={buyer_country.strip().upper()}"
@@ -646,6 +647,8 @@ def fetch_eu_ted(
         "fields": [
             "publication-number",
             "notice-title",
+            "title-proc",
+            "official-language",
             "buyer-name",
             "buyer-country",
             "publication-date",
@@ -695,9 +698,20 @@ def fetch_eu_ted(
             country_upper = country.strip().upper()
             is_ireland = country_upper in IRELAND_COUNTRY_CODES
 
-            title, title_lang = _pick_multilang(item.get("notice-title"))
-            title_lang_norm = title_lang.strip().lower()
             notice_langs = _extract_ted_notice_languages(item)
+            if notice_langs and not (notice_langs & ENGLISH_LANG_CODES):
+                continue
+
+            if "title-proc" in item and item.get("title-proc"):
+                proc_title, proc_lang = _pick_multilang(item.get("title-proc"), ("eng", "en"))
+                proc_lang_norm = proc_lang.strip().lower()
+                if proc_lang_norm not in ENGLISH_LANG_CODES and not (is_ireland and proc_lang_norm == "und"):
+                    continue
+                title, title_lang = proc_title, proc_lang
+            else:
+                title, title_lang = _pick_multilang(item.get("notice-title"))
+
+            title_lang_norm = title_lang.strip().lower()
             has_english_title = title_lang_norm in ENGLISH_LANG_CODES
             has_english_notice_lang = bool(notice_langs & ENGLISH_LANG_CODES)
             is_ireland_english = is_ireland and bool(title) and (

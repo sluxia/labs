@@ -122,7 +122,7 @@ const jsonLd = [
           </div>
         </div>
 
-        <div data-auth-only id="subscriberBriefRoot" data-slug={tender.slug} style="margin-top: 16px; padding-top: 34px; border-top: 1px solid var(--border);">
+        <div data-auth-only id="subscriberBriefRoot" data-slug={tender.slug} data-title={tender.title} style="margin-top: 16px; padding-top: 34px; border-top: 1px solid var(--border);">
       <div id="briefLoading" style="font-size: var(--text-sm); color: var(--ink-muted); margin-bottom: 18px;">
         Loading your tailored qualification brief...
       </div>
@@ -310,6 +310,7 @@ const jsonLd = [
         if (!document.cookie.includes('oit_logged_in=1')) return;
         const root = document.getElementById('subscriberBriefRoot');
         const slug = root?.getAttribute('data-slug');
+        const titleHint = root?.getAttribute('data-title') || '';
         if (!slug) return;
         const apiBase =
           window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
@@ -682,13 +683,14 @@ const jsonLd = [
                 isSaved = next;
                 syncSaveBtn();
                 try {
+                  const targetSlug = b.slug || slug;
                   const res = await fetch(
-                    next ? `${apiBase}/api/saved-tenders` : `${apiBase}/api/saved-tenders/${encodeURIComponent(slug)}`,
+                    next ? `${apiBase}/api/saved-tenders` : `${apiBase}/api/saved-tenders/${encodeURIComponent(targetSlug)}`,
                     {
                       method: next ? 'POST' : 'DELETE',
                       credentials: 'include',
                       headers: next ? { 'Content-Type': 'application/json' } : undefined,
-                      body: next ? JSON.stringify({ slug }) : undefined,
+                      body: next ? JSON.stringify({ slug: targetSlug }) : undefined,
                     }
                   );
                   if (!res.ok) {
@@ -721,7 +723,8 @@ const jsonLd = [
           }
         } catch {}
 
-        fetch(`${apiBase}/api/tenders/${encodeURIComponent(slug)}/brief`, { credentials: 'include' })
+        const briefQs = titleHint ? `?title=${encodeURIComponent(titleHint)}` : '';
+        fetch(`${apiBase}/api/tenders/${encodeURIComponent(slug)}/brief${briefQs}`, { credentials: 'include' })
           .then((r) => (r.ok ? r.json() : null))
           .then((data) => {
             if (!data?.ok || !data?.brief) {

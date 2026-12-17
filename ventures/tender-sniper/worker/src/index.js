@@ -1184,6 +1184,75 @@ function cleanEmailExcerpt(rawText, limit = 185) {
   return `${cut}...`;
 }
 
+const TED_TITLE_PREFIX_RE = /^[A-Z][A-Za-z\s,()]{1,140}\s+[\u2013\u2014-]\s+[^\u2013\u2014-]{4,110}\s+[\u2013\u2014-]\s+(.{3,})$/;
+
+const NON_ENGLISH_CHARS_RE =
+  /[äöüßÄÖÜåøæÅØÆčďěňřšťůžýČĎĚŇŘŠŤŮŽÝąćęłńśźżĄĆĘŁŃŚŹŻėįųūĖĮŲŪőűŐŰăâîșțĂÂÎȘȚñÑ¿¡œŒçÇàèìòùÀÈÌÒÙêôûÊÔÛëïÿËÏŸãõÃÕ\u0370-\u03ff\u0400-\u04ff]/;
+
+const NON_ENGLISH_WORDS_RE =
+  /(?:^|[^\p{L}\p{N}])(aanbesteding|overeenkomst|levering|oplossing|oplossingen|beheer|onderhoud|doorontwikkeling|ondersteuning|aankoop|implementatie|integratie|optimalisatie|gemeente|gemeenten|voor|inzake|uitwisselen|bestanden|veilig|bedrijfs|bedrijfsvoerings|bedienings|communicatie|licenties|applicatie|toegangscontrole|plansoftware|omgevingsplan|domein|sociaal|bezwaarbehandelsysteem|dienstverlening|parkeervergunningen|administratie|contractbeheer|vernieuwen|zelfscan|onderzoeken|gedreven|accountantscontrole|telefonie|mobiele|optionele|diensten|bouwen|grondzakenbeheersysteem|roosteren|collaboratieve|beschaffung|beschaffungen|rahmenvertrag|bereitstellung|ausschreibung|ausschreibungsplattform|wartung|wartungsvertrages|betrieb|betriebsunterstutzung|weiterentwicklung|einfuhrung|implementierung|losung|dienstleistungen|dienstplanungstools|unterstutzung|erbringung|lizenzen|schulung|finanzsoftware|quantensichere|verwaltungs|verschlusssache|arbeitsplatze|integrierte|integrierten|verlangerung|konzeption|entwicklung|ubergabe|kundenportal|kundenportals|beratung|modernisierung|netzwerk|netz|akademie|gebaudeleittechnik|lieferung|assistenzplattform|lizenzbeschaffung|marktzugang|neugestaltung|forderabwicklung|bandbreitenanbindung|vertrieb|fachapplikationen|kryptographiebasierte|stationsplattform|telefonvermittlung|erweiterung|fortfuhrung|sowie|einer|eines|einem|uber|fur|und|zur|zum|inklusive|fourniture|prestations|marches|accord-cadre|logiciel|logiciels|h[eé]bergement|renouvellement|impartition|t[eé]l[eé]phonie|cellulaire|recensement|s[eé]curit[eé]|syst[eè]mes|[eé]quipements|informatiques|informatique|d[eé]veloppement|nouvelle|plateforme|utilisateurs|passerelle|r[eé]alisation|conception\s+de|solutions?\s+d['\u2019]affaires|acquisition\s+de|acquisition\s+d['\u2019]|solution\s+de|solution\s+d['\u2019]|service\s+d['\u2019]|licence\s+de|licences\s+vmware|mise\s+en\s+place|mise\s+en\s+oeuvre|et\s+assistance|l['\u2019]outil|dans\s+le|pour\s+le|pour\s+la|pour\s+les|des\s+licences|appels\s+[aà]\s+projets|upphandling|upphandlingar|systemstod|stodsystem|beslutsstodsystem|verksamhetssystem|verksamhet|avtalsforvaltning|kundrelationshantering|handlaggning|projektledningssystem|fastighetsutveckling|boknings|bokningssystem|kassasystem|finansiell|planering|styrning|underhallssystem|ekonomisystem|handelssystem|kommun|kommunkoncern|serverinfrastruktur|styrsystem|plattform|lonesystem|konsult|tal-till-text|och|inom|nytt|nya|udbud|genudbud|udvikling|vedligeholdelse|datahjemtagning|forsyning|dostawa|zakup|wdrozenie|oprogramowania|rozbudowa|posiadanego|systemu|zarzadzania|aktualizacji|dynamicky|nakupni|nakup|dodavky|zajisteni|odbornych|vyber|porizeni|implementace|integrovany|rizeni|vybaveni|technickeho|hankinta|kayttopalveluiden|perustietotekniikkapalveluiden|asiakkuudenhallinta|yllapidon|contratacion|acuerdo|homologacion|proveedores|servicios|nube|suministro|plataforma|aplicacion|sistema|affidamento|fornitura|forniture|bando|istituzione|dinamico|acquisizione|concessione|gestione|automatizavimo|paslaugos|licencijos|projektavimas|irengimas|aptarnavimas|rendszer|rendszereinek|feldolgozasa|sisteme|electronice|pasageri)(?=$|[^\p{L}\p{N}])/iu;
+
+function stripTedPrefix(raw) {
+  const s = String(raw || '').trim();
+  const m = s.match(TED_TITLE_PREFIX_RE);
+  return m ? m[1].trim() : s;
+}
+
+export function isNonEnglishNotice(title, summary = '') {
+  const coreTitle = stripTedPrefix(title);
+  const coreSummary = stripTedPrefix(summary);
+  const probe = `${coreTitle} ${coreSummary.slice(0, 180)}`;
+  if (NON_ENGLISH_CHARS_RE.test(probe)) return true;
+  if (NON_ENGLISH_WORDS_RE.test(probe)) return true;
+  if (/(?:^|[^\p{L}\p{N}])\p{L}{3,}\s+en\s+\p{L}{3,}(?=$|[^\p{L}\p{N}])/u.test(coreTitle)) return true;
+  return false;
+}
+
+const PORTAL_SLUG_PREFIX_RE =
+  /^(?:eu-ted-utilities|eu-ted|ie-ted-pin|ie-ted|ie-etenders-it|ie-etenders|ie-data-gov-ckan|ie-data-gov|uk-fts|uk-cf|uk-contracts-finder|uk-scotland-pcs|uk-sell2wales|uk-etenders-ni|ca-canadabuys-csv|ca-canadabuys|ca-open-canada-ckan|ca-open-canada|ca-toronto-ckan|ca-toronto|ca-sasktenders|ca-quebec-seao|au-austender|au-vic|au-sa|au-tas|au-act|au-nt|eu-ec-sedia|eu-oecd|eu-ungm-intl)-([a-z]{2}-[a-z0-9-]{6,})-[0-9a-f]{8}$/i;
+
+export function extractCrossPortalSlugCore(slug) {
+  const s = String(slug || '').trim().toLowerCase();
+  const m = s.match(PORTAL_SLUG_PREFIX_RE);
+  return m ? m[1] : '';
+}
+
+async function findLiveTenderBySlugWithFallback(db, slug, titleHint = '') {
+  const cleanSlug = String(slug || '').trim();
+  if (!cleanSlug) return null;
+  const exact = await db
+    .prepare(
+      "SELECT slug, payload_json, analysis_json, analyzed_at FROM live_tenders WHERE slug = ? AND analysis_json IS NOT NULL AND analysis_json != ''"
+    )
+    .bind(cleanSlug)
+    .first();
+  if (exact) return exact;
+
+  const hint = String(titleHint || '').trim();
+  if (hint.length >= 6) {
+    const byTitle = await db
+      .prepare(
+        "SELECT slug, payload_json, analysis_json, analyzed_at FROM live_tenders WHERE lower(trim(title)) = lower(trim(?)) AND analysis_json IS NOT NULL AND analysis_json != '' ORDER BY updated_at DESC LIMIT 1"
+      )
+      .bind(hint)
+      .first();
+    if (byTitle) return byTitle;
+  }
+
+  const core = extractCrossPortalSlugCore(cleanSlug);
+  if (core.length >= 8) {
+    const escapedCore = core.replace(/[%_]/g, '\\$&');
+    const byCore = await db
+      .prepare(
+        "SELECT slug, payload_json, analysis_json, analyzed_at FROM live_tenders WHERE slug LIKE ? ESCAPE '\\' AND analysis_json IS NOT NULL AND analysis_json != '' ORDER BY updated_at DESC LIMIT 1"
+      )
+      .bind(`%-${escapedCore}-%`)
+      .first();
+    if (byCore) return byCore;
+  }
+  return null;
+}
+
 export function renderDigestHtml(user, matchedTenders, appOrigin, readinessMap = {}, frequency = 'daily') {
   const unsubUrl = `${appOrigin}/api/unsubscribe?token=${encodeURIComponent(user.unsubscribe_token)}`;
   const isWeekly = frequency === 'weekly';
@@ -1222,7 +1291,8 @@ export function renderDigestHtml(user, matchedTenders, appOrigin, readinessMap =
       const rd = readinessMap[t.uid] || readinessMap[t.slug];
       const verdict = rd?.verdict === 'GO' ? 'GO' : rd?.verdict === 'NO_GO_BLOCKER' ? 'BLOCKER' : (t.fit_score || 0) >= 75 ? 'GO' : 'REVIEW';
       const verdictColor = verdict === 'GO' ? '#15803D' : verdict === 'BLOCKER' ? '#B91C1C' : '#B45309';
-      const excerpt = escapeHtml(cleanEmailExcerpt(t.summary || ''));
+      const excerptSource = t.executive_summary || t.analysis?.executive_summary || t.summary || '';
+      const excerpt = escapeHtml(cleanEmailExcerpt(excerptSource));
 
       return `
       <tr>
@@ -1721,15 +1791,14 @@ export default {
         return jsonResponse(request, 200, { ok: true, service: 'open-it-tenders-api' });
       }
 
-      // 1b. Public-Safe Active Tender Snapshot for Build-Time Static Sync (Zero subscriber/analysis data)
+      // 1b. Public-Safe Active Tender Snapshot for Build-Time Static Sync (Zero subscriber/analysis data, Enriched & English only)
       if (request.method === 'GET' && path === '/api/public/active-snapshot') {
         const { results } = await env.DB.prepare(
-          'SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at FROM live_tenders ORDER BY score DESC, updated_at DESC'
+          "SELECT slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, updated_at FROM live_tenders WHERE analysis_json IS NOT NULL AND analysis_json != '' ORDER BY score DESC, updated_at DESC"
         ).all();
 
         const now = new Date();
         const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-        const nonEnEuRe = /\b(fourniture|prestations|march[eé]s|beschaffung|rahmenvertrag|bereitstellung|ausschreibung|wartung|aanbesteding|overeenkomst|levering|oplossing|beheer|upphandling|systemst[oö]d|dostawa|zakup|wdro[zż]enie|dynamick[yý]|hankinta|contrataci[oó]n|suministro|affidamento|fornitura|automatizavimo)\b/i;
 
         const tenders = [];
         const countsByRegion = {};
@@ -1746,7 +1815,7 @@ export default {
           const region = String(p.region || r.region || 'OTHER').toUpperCase();
           const title = String(p.title || r.title || '').trim();
           const summary = String(p.summary || '').trim();
-          if (region === 'EU' && (nonEnEuRe.test(title) || nonEnEuRe.test(summary.slice(0, 160)))) {
+          if (isNonEnglishNotice(title, summary)) {
             continue;
           }
 
@@ -2440,10 +2509,13 @@ export default {
         };
         try {
           const liveRow = await env.DB.prepare(
-            "SELECT payload_json FROM live_tenders WHERE budget_eur > 0 AND deadline_at IS NOT NULL AND deadline_at != '' ORDER BY updated_at DESC LIMIT 1"
+            "SELECT payload_json FROM live_tenders WHERE analysis_json IS NOT NULL AND analysis_json != '' AND budget_eur > 0 AND deadline_at IS NOT NULL AND deadline_at != '' ORDER BY updated_at DESC LIMIT 1"
           ).first();
           if (liveRow?.payload_json) {
-            sampleTender = JSON.parse(liveRow.payload_json);
+            const candidate = JSON.parse(liveRow.payload_json);
+            if (!isNonEnglishNotice(candidate.title, candidate.summary)) {
+              sampleTender = candidate;
+            }
           }
         } catch {}
 
@@ -2735,13 +2807,14 @@ export default {
             const limit = Math.max(1, Math.min(15, Number(toolArgs.limit || 15)));
             const rFilter = String(toolArgs.readiness_filter || 'ALL').toUpperCase();
             const { results: rows } = await env.DB.prepare(
-              'SELECT payload_json FROM live_tenders ORDER BY score DESC, updated_at DESC LIMIT 400'
+              "SELECT payload_json FROM live_tenders WHERE analysis_json IS NOT NULL AND analysis_json != '' ORDER BY score DESC, updated_at DESC LIMIT 400"
             ).all();
 
             const rawTenders = [];
             for (const r of rows || []) {
               try {
                 const t = JSON.parse(r.payload_json || '{}');
+                if (isNonEnglishNotice(t.title, t.summary)) continue;
                 const dl = computeUtcDaysRemaining(t.deadline_at);
                 if (dl !== null && dl < 0) continue;
                 rawTenders.push(t);
@@ -2778,7 +2851,7 @@ export default {
               `SELECT s.slug, s.note, s.created_at AS saved_at, lt.payload_json
                FROM saved_tenders s
                JOIN live_tenders lt ON lt.slug = s.slug
-               WHERE s.user_id = ?
+               WHERE s.user_id = ? AND lt.analysis_json IS NOT NULL AND lt.analysis_json != ''
                ORDER BY s.created_at DESC
                LIMIT 25`
             )
@@ -2789,6 +2862,7 @@ export default {
             for (const r of savedRows || []) {
               try {
                 const t = JSON.parse(r.payload_json || '{}');
+                if (isNonEnglishNotice(t.title, t.summary)) continue;
                 const readiness = evaluateTenderReadiness(t, state.preferences, state.business_profile, state.credentials);
                 items.push({
                   ...sanitizeMcpTenderSummary(t, readiness, appOrigin),
@@ -2817,11 +2891,7 @@ export default {
               });
             }
 
-            const row = await env.DB.prepare(
-              'SELECT payload_json, analysis_json FROM live_tenders WHERE slug = ?'
-            )
-              .bind(slug)
-              .first();
+            const row = await findLiveTenderBySlugWithFallback(env.DB, slug);
             if (!row) {
               return jsonResponse(request, 200, {
                 jsonrpc: '2.0',
@@ -2829,13 +2899,14 @@ export default {
                 result: { isError: true, content: [{ type: 'text', text: `Tender not found: ${slug}` }] },
               });
             }
+            const canonicalSlug = row.slug || slug;
 
             const dayUtc = nowIso.slice(0, 10);
             const monthUtc = nowIso.slice(0, 7);
             const alreadyToday = await env.DB.prepare(
               'SELECT 1 AS ok FROM mcp_brief_access WHERE user_id = ? AND slug = ? AND day_utc = ?'
             )
-              .bind(authRow.user_id, slug, dayUtc)
+              .bind(authRow.user_id, canonicalSlug, dayUtc)
               .first();
 
             if (!alreadyToday) {
@@ -2874,7 +2945,7 @@ export default {
               await env.DB.prepare(
                 'INSERT OR IGNORE INTO mcp_brief_access (user_id, slug, day_utc, month_utc, first_accessed_at) VALUES (?, ?, ?, ?, ?)'
               )
-                .bind(authRow.user_id, slug, dayUtc, monthUtc, nowIso)
+                .bind(authRow.user_id, canonicalSlug, dayUtc, monthUtc, nowIso)
                 .run();
 
               const { results: todayAccessRows } = await env.DB.prepare(
@@ -2921,7 +2992,7 @@ export default {
             } catch {}
 
             const brief = buildQualificationBrief(tender, state.preferences, state.business_profile, state.credentials);
-            const canaryRef = await computeBriefCanaryRef(authRow.user_id, slug, env.INTERNAL_DIGEST_SECRET);
+            const canaryRef = await computeBriefCanaryRef(authRow.user_id, canonicalSlug, env.INTERNAL_DIGEST_SECRET);
             const cleanBrief = sanitizeMcpFullBrief(tender, brief, analysis, canaryRef, appOrigin);
             const quotaAfter = await getMcpQuotaUsage(env, authRow.user_id, now);
 
@@ -3327,13 +3398,16 @@ export default {
           : null;
 
         const { results: rows } = await env.DB.prepare(
-          'SELECT payload_json, analysis_json, analyzed_at FROM live_tenders ORDER BY score DESC LIMIT 500'
+          "SELECT payload_json, analysis_json, analyzed_at FROM live_tenders WHERE analysis_json IS NOT NULL AND analysis_json != '' ORDER BY score DESC LIMIT 500"
         ).all();
         const analysisBySlug = new Map();
         const allTenders = (rows || [])
           .map((r) => {
             try {
               const t = JSON.parse(r.payload_json);
+              if (isNonEnglishNotice(t.title, t.summary)) return null;
+              const dl = computeUtcDaysRemaining(t.deadline_at);
+              if (dl !== null && dl < 0) return null;
               if (r.analysis_json) {
                 try {
                   analysisBySlug.set(t.slug, { analysis: JSON.parse(r.analysis_json), analyzed_at: r.analyzed_at });
@@ -3386,10 +3460,10 @@ export default {
         const slug = decodeURIComponent(path.slice('/api/tenders/'.length, -'/brief'.length)).trim();
         if (!slug) return jsonResponse(request, 400, { error: 'Missing tender slug.' });
 
-        const row = await env.DB.prepare('SELECT payload_json, analysis_json, analyzed_at FROM live_tenders WHERE slug = ?')
-          .bind(slug)
-          .first();
+        const titleHint = url.searchParams.get('title') || '';
+        const row = await findLiveTenderBySlugWithFallback(env.DB, slug, titleHint);
         if (!row) return jsonResponse(request, 404, { error: 'Tender brief not found.' });
+        const canonicalSlug = row.slug || slug;
 
         let tender;
         try {
@@ -3431,13 +3505,14 @@ export default {
           : null;
 
         const savedRow = await env.DB.prepare(
-          'SELECT 1 AS ok FROM saved_tenders WHERE user_id = ? AND slug = ?'
+          'SELECT 1 AS ok FROM saved_tenders WHERE user_id = ? AND slug IN (?, ?)'
         )
-          .bind(user.id, slug)
+          .bind(user.id, canonicalSlug, slug)
           .first()
           .catch(() => null);
 
         const brief = buildQualificationBrief(tender, prefs, bp, userCreds || []);
+        brief.slug = canonicalSlug;
         brief.analysis = analysis;
         brief.analyzed_at = row.analyzed_at || null;
         brief.is_saved = Boolean(savedRow);
@@ -3461,7 +3536,7 @@ export default {
           `SELECT s.slug, s.note, s.created_at AS saved_at, lt.payload_json, lt.analysis_json, lt.analyzed_at
            FROM saved_tenders s
            JOIN live_tenders lt ON lt.slug = s.slug
-           WHERE s.user_id = ?
+           WHERE s.user_id = ? AND lt.analysis_json IS NOT NULL AND lt.analysis_json != ''
            ORDER BY s.created_at DESC
            LIMIT 100`
         )
@@ -3500,6 +3575,7 @@ export default {
         for (const r of rows || []) {
           try {
             const t = JSON.parse(r.payload_json);
+            if (isNonEnglishNotice(t.title, t.summary)) continue;
             const brief = buildQualificationBrief(t, prefs, bp, userCreds || []);
             brief.is_saved = true;
             brief.saved_at = r.saved_at;
@@ -3550,7 +3626,7 @@ export default {
         const { results: rows } = await env.DB.prepare(
           `SELECT payload_json FROM (
              SELECT payload_json FROM live_tenders
-             WHERE analysis_json IS NULL
+             WHERE analysis_json IS NULL OR analysis_json = ''
              ORDER BY score DESC
              LIMIT 100
            ) ORDER BY RANDOM() LIMIT ?`
@@ -3558,11 +3634,17 @@ export default {
           .bind(limit)
           .all();
         const countRow = await env.DB.prepare(
-          'SELECT COUNT(*) AS remaining FROM live_tenders WHERE analysis_json IS NULL'
+          "SELECT COUNT(*) AS remaining FROM live_tenders WHERE analysis_json IS NULL OR analysis_json = ''"
         ).first();
         const tenders = (rows || [])
           .map((r) => {
-            try { return JSON.parse(r.payload_json); } catch { return null; }
+            try {
+              const t = JSON.parse(r.payload_json);
+              if (isNonEnglishNotice(t.title, t.summary)) return null;
+              return t;
+            } catch {
+              return null;
+            }
           })
           .filter(Boolean);
         return jsonResponse(request, 200, {
@@ -3572,29 +3654,83 @@ export default {
         });
       }
 
+      if (request.method === 'GET' && path === '/api/internal/enriched-tenders') {
+        if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
+        const { results: rows } = await env.DB.prepare(
+          `SELECT slug, uid, payload_json, analysis_json, analyzed_at
+           FROM live_tenders
+           WHERE analysis_json IS NOT NULL AND analysis_json != ''
+           ORDER BY score DESC, updated_at DESC`
+        ).all();
+
+        const tenders = [];
+        for (const r of rows || []) {
+          try {
+            const t = JSON.parse(r.payload_json || '{}');
+            if (!t.slug && r.slug) t.slug = r.slug;
+            if (!t.uid && r.uid) t.uid = r.uid;
+            if (isNonEnglishNotice(t.title, t.summary)) continue;
+            const dl = computeUtcDaysRemaining(t.deadline_at);
+            if (dl !== null && dl < 0) continue;
+            let execSum = '';
+            try {
+              const a = JSON.parse(r.analysis_json || '{}');
+              if (a && a.is_true_it_deliverable === false) continue;
+              execSum = String(a?.executive_summary || '').trim();
+            } catch {}
+            t.analyzed_at = r.analyzed_at || t.analyzed_at || t.first_seen_at || null;
+            if (execSum) t.executive_summary = execSum;
+            tenders.push(t);
+          } catch {}
+        }
+
+        return jsonResponse(request, 200, {
+          ok: true,
+          count: tenders.length,
+          tenders,
+        });
+      }
+
       if (request.method === 'POST' && path === '/api/internal/sync-tenders') {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
         const body = await readJsonBody(request);
         const tenders = Array.isArray(body?.tenders) ? body.tenders : [];
         const prune = Boolean(body?.prune);
+        const overwriteAnalysis = Boolean(body?.overwrite_analysis);
         const nowIso = new Date().toISOString();
 
         const stmt = env.DB.prepare(
-          `INSERT INTO live_tenders (slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, analysis_json, analyzed_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(slug) DO UPDATE SET
-             uid = excluded.uid,
-             region = excluded.region,
-             country_code = excluded.country_code,
-             title = excluded.title,
-             buyer_name = excluded.buyer_name,
-             deadline_at = excluded.deadline_at,
-             budget_eur = excluded.budget_eur,
-             score = excluded.score,
-             payload_json = excluded.payload_json,
-             analysis_json = COALESCE(excluded.analysis_json, live_tenders.analysis_json),
-             analyzed_at = COALESCE(excluded.analyzed_at, live_tenders.analyzed_at),
-             updated_at = excluded.updated_at`
+          overwriteAnalysis
+            ? `INSERT INTO live_tenders (slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, analysis_json, analyzed_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(slug) DO UPDATE SET
+                 uid = excluded.uid,
+                 region = excluded.region,
+                 country_code = excluded.country_code,
+                 title = excluded.title,
+                 buyer_name = excluded.buyer_name,
+                 deadline_at = excluded.deadline_at,
+                 budget_eur = excluded.budget_eur,
+                 score = excluded.score,
+                 payload_json = excluded.payload_json,
+                 analysis_json = COALESCE(excluded.analysis_json, live_tenders.analysis_json),
+                 analyzed_at = COALESCE(excluded.analyzed_at, live_tenders.analyzed_at),
+                 updated_at = excluded.updated_at`
+            : `INSERT INTO live_tenders (slug, uid, region, country_code, title, buyer_name, deadline_at, budget_eur, score, payload_json, analysis_json, analyzed_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(slug) DO UPDATE SET
+                 uid = excluded.uid,
+                 region = excluded.region,
+                 country_code = excluded.country_code,
+                 title = excluded.title,
+                 buyer_name = excluded.buyer_name,
+                 deadline_at = excluded.deadline_at,
+                 budget_eur = excluded.budget_eur,
+                 score = excluded.score,
+                 payload_json = excluded.payload_json,
+                 analysis_json = COALESCE(NULLIF(live_tenders.analysis_json, ''), excluded.analysis_json),
+                 analyzed_at = COALESCE(NULLIF(live_tenders.analyzed_at, ''), excluded.analyzed_at),
+                 updated_at = excluded.updated_at`
         );
         const deleteStmt = env.DB.prepare('DELETE FROM live_tenders WHERE slug = ?');
 
@@ -3606,7 +3742,7 @@ export default {
           const batch = [];
           for (const t of slice) {
             if (!t?.slug || !t?.uid) continue;
-            if (t.analysis && t.analysis.is_true_it_deliverable === false) {
+            if ((t.analysis && t.analysis.is_true_it_deliverable === false) || isNonEnglishNotice(t.title, t.summary)) {
               batch.push(deleteStmt.bind(t.slug));
               vetoedRemoved += 1;
               continue;
@@ -3735,31 +3871,35 @@ export default {
            FROM live_tenders
            WHERE title IS NOT NULL AND title != ''
              AND buyer_name IS NOT NULL AND buyer_name != ''
-           ORDER BY (roundup_featured_at IS NULL) DESC, (budget_eur > 0) DESC, (analysis_json IS NOT NULL AND analysis_json != '') DESC, roundup_featured_at ASC, score DESC
+             AND analysis_json IS NOT NULL AND analysis_json != ''
+           ORDER BY (roundup_featured_at IS NULL) DESC, (budget_eur > 0) DESC, roundup_featured_at ASC, score DESC
            LIMIT ?`
         )
           .bind(limit)
           .all();
-        const tenders = (results || []).map((r) => {
-          let payload = {};
-          let analysis = null;
-          try { payload = JSON.parse(r.payload_json || '{}'); } catch {}
-          try { analysis = r.analysis_json ? JSON.parse(r.analysis_json) : null; } catch {}
-          return {
-            slug: r.slug,
-            uid: r.uid,
-            region: r.region,
-            country_code: r.country_code,
-            title: r.title,
-            buyer_name: r.buyer_name,
-            deadline_at: r.deadline_at,
-            budget_eur: r.budget_eur,
-            score: r.score,
-            roundup_featured_at: r.roundup_featured_at || null,
-            payload,
-            analysis,
-          };
-        });
+        const tenders = (results || [])
+          .map((r) => {
+            let payload = {};
+            let analysis = null;
+            try { payload = JSON.parse(r.payload_json || '{}'); } catch {}
+            try { analysis = r.analysis_json ? JSON.parse(r.analysis_json) : null; } catch {}
+            if (isNonEnglishNotice(r.title, payload?.summary || '')) return null;
+            return {
+              slug: r.slug,
+              uid: r.uid,
+              region: r.region,
+              country_code: r.country_code,
+              title: r.title,
+              buyer_name: r.buyer_name,
+              deadline_at: r.deadline_at,
+              budget_eur: r.budget_eur,
+              score: r.score,
+              roundup_featured_at: r.roundup_featured_at || null,
+              payload,
+              analysis,
+            };
+          })
+          .filter(Boolean);
         return jsonResponse(request, 200, { ok: true, count: tenders.length, tenders });
       }
 
@@ -3798,7 +3938,14 @@ export default {
           .bind(minDl, maxDl)
           .all();
 
-        const pool = enrichedRows || [];
+        const pool = (enrichedRows || []).filter((r) => {
+          try {
+            const p = JSON.parse(r.payload_json || '{}');
+            return !isNonEnglishNotice(r.title, p?.summary || '');
+          } catch {
+            return !isNonEnglishNotice(r.title, '');
+          }
+        });
         const priced = pool.filter((r) => Number(r.budget_eur || 0) > 0);
         const unpriced = pool.filter((r) => !r.budget_eur || Number(r.budget_eur) <= 0);
         let chosenPool = pool;
@@ -4360,14 +4507,22 @@ export default {
         if (request.method === 'POST' && path === '/api/admin/send-test-digest') {
           const state = await loadUserFullState(env, admin.user.id);
           const { results: tenderRows } = await env.DB.prepare(
-            "SELECT payload_json FROM live_tenders WHERE title IS NOT NULL AND title != '' ORDER BY score DESC, updated_at DESC LIMIT 250"
+            "SELECT payload_json, analysis_json FROM live_tenders WHERE title IS NOT NULL AND title != '' AND analysis_json IS NOT NULL AND analysis_json != '' ORDER BY score DESC, updated_at DESC LIMIT 250"
           ).all();
           const parsedTenders = [];
           for (const r of tenderRows || []) {
             try {
               const t = JSON.parse(r.payload_json || '{}');
+              if (isNonEnglishNotice(t.title, t.summary)) continue;
               const d = computeUtcDaysRemaining(t.deadline_at);
-              if (d == null || d >= 0) parsedTenders.push(t);
+              if (d == null || d >= 0) {
+                try {
+                  const a = JSON.parse(r.analysis_json || '{}');
+                  if (a && a.is_true_it_deliverable === false) continue;
+                  if (a?.executive_summary) t.executive_summary = String(a.executive_summary).trim();
+                } catch {}
+                parsedTenders.push(t);
+              }
             } catch {}
           }
           const matched = matchTendersForPrefs(parsedTenders, state.preferences, null).slice(0, 8);

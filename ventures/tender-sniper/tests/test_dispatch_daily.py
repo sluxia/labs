@@ -1,5 +1,11 @@
 import unittest
-from sniper.dispatch_daily import build_webhook_payload, is_safe_webhook_url, render_email_html
+from sniper.dispatch_daily import (
+    build_webhook_payload,
+    is_safe_webhook_url,
+    match_since,
+    render_email_html,
+)
+from sniper.llm_refiner import is_non_english_notice
 
 
 class TestDispatchDailyWebhooks(unittest.TestCase):
@@ -67,9 +73,72 @@ class TestDispatchDailyWebhooks(unittest.TestCase):
         )
         self.assertIn(
             "/workspace/?utm_source=briefing_email&utm_medium=email&utm_campaign=daily_digest&utm_content=workspace_cta",
-            html_out,
+        html_out,
         )
         self.assertIn("/api/unsubscribe?token=tok_abc", html_out)
+
+    def test_match_since_holds_back_unenriched_and_non_english_tenders(self):
+        sub = {
+            "target_markets_json": '["UK","EU","CA"]',
+            "categories_json": '["cloud-infra","software-dev"]',
+            "min_value_eur": 0,
+            "min_lead_days": 0,
+            "must_have_keywords": "",
+            "exclude_keywords": "",
+        }
+        tenders = [
+            {
+                "uid": "uk_fts:unenriched-1",
+                "slug": "uk-fts-gb-unenriched-cloud-11111111",
+                "title": "Unenriched Cloud Platform Migration",
+                "region": "UK",
+                "country_code": "GB",
+                "first_seen_at": "2026-12-17T06:01:00Z",
+                "deadline_at": "2027-02-15",
+                "taxonomy": {"categories": ["cloud-infra"]},
+                "fit_score": 90,
+            },
+            {
+                "uid": "eu_ted:dutch-1",
+                "slug": "eu-ted-utilities-nl-crisis-communicatie-4ea746a1",
+                "title": "Crisis Communicatie Platform en Bedrijfs Bedienings Platform",
+                "region": "EU",
+                "country_code": "NL",
+                "first_seen_at": "2026-12-17T06:01:00Z",
+                "analyzed_at": "2026-12-17T06:30:00Z",
+                "executive_summary": "Enriched summary",
+                "deadline_at": "2027-02-15",
+                "taxonomy": {"categories": ["software-dev"]},
+                "fit_score": 88,
+            },
+            {
+                "uid": "uk_fts:backfilled-1",
+                "slug": "uk-fts-gb-enriched-cloud-22222222",
+                "title": "Enriched Cloud & Data Modernization",
+                "region": "UK",
+                "country_code": "GB",
+                "first_seen_at": "2026-12-16T06:01:00Z",
+                "analyzed_at": "2026-12-16T06:32:00Z",
+                "executive_summary": "Cabinet Office seeks a cloud partner to modernize core data services.",
+                "summary": "RAW PORTAL SUMMARY",
+                "deadline_at": "2027-02-15",
+                "taxonomy": {"categories": ["cloud-infra"]},
+                "fit_score": 85,
+            },
+        ]
+        # Last email sent at 06:05 UTC on Dec 16 -> backfilled tender (analyzed 06:32 UTC Dec 16) is included,
+        # while unenriched tender and Dutch tender are excluded!
+        matched = match_since(tenders, sub, "2026-12-16T06:05:00Z")
+        self.assertEqual([m["uid"] for m in matched], ["uk_fts:backfilled-1"])
+
+        html_out = render_email_html(
+            {"company_name": "Sluxia Labs", "unsubscribe_token": "tok_abc", "digest_frequency": "daily"},
+            matched,
+        )
+        self.assertIn("Cabinet Office seeks a cloud partner", html_out)
+        self.assertNotIn("RAW PORTAL SUMMARY", html_out)
+        self.assertTrue(is_non_english_notice("Crisis Communicatie Platform en Bedrijfs Bedienings Platform")[0])
+        self.assertFalse(is_non_english_notice("Provision of Cloud Backup for Tailte Éireann")[0])
 
 
 if __name__ == "__main__":

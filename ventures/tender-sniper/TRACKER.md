@@ -1,10 +1,10 @@
 # Open IT Tenders (`openittenders.com`) — Project Tracker & Decision Log
 
-**Last updated:** 2026-12-16  
+**Last updated:** 2026-12-17  
 **Production Domain:** `https://openittenders.com`  
 **Cloudflare Account ID:** `c2554c5cffe9cb7d1a979cc33bf9f391` · Pages Project: `open-it-tenders` · Worker: `open-it-tenders-api` · D1: `open-it-tenders-db` (`22` tables, migrations `002`–`012`)  
 **Operating Manual:** See [`OPERATIONS.md`](./OPERATIONS.md) for how every system runs, full cron/D1/secrets tables, and founder runbooks.  
-**Current Live Snapshot:** `380+` public active English IT tenders on `openittenders.com` (auto-synced at build time via `prebuild`) · `505 / 505` DNS `MX`-verified partner leads in D1 (`OUTREACH_LIVE_ENABLED=false`) · `432+` static pages built including `/mcp/`
+**Current Live Snapshot:** `234` active 100%-enriched English IT tenders on `openittenders.com` (`257` total in D1 after purging `186` non-English rows; auto-synced via `FORCE_LIVE_SYNC=1` `prebuild`) · **Stripe Live Mode active (`100%` traffic)** · `505 / 505` DNS `MX`-verified partner leads in D1 (`OUTREACH_LIVE_ENABLED=false`) · `286` static pages built including `/mcp/`
 
 ---
 
@@ -36,6 +36,7 @@
 | ✅ Done | **Phase 4: Locked Pro-Only Workspace Connector (`POST /api/mcp`, `011_mcp_anti_scraping.sql`)** | Shipped Streamable HTTP JSON-RPC 2.0 `POST /api/mcp` behind 7 anti-scraping locks: cash-paid `pro` gate + Stripe cancel/refund auto-revoke, zero-pagination tools (`list_matched_tenders` `<= 15`, `get_saved_shortlist` `<= 25`, `get_tender_brief`) + `5/day` preference-edit cap, `15/day` & `60/month` unique deep-brief quota, `10` req/min burst cap + `< 5 min` velocity auto-revoke tripwire (`security_alerts` in `/ops-desk/`), sanitized projection, and per-user HMAC canary `brief_ref`. |
 | ✅ Done | **Public `/mcp/` Marketing Page, 6-Client Schemas & Named Tokens Table (PR #151–#152)** | Built `/mcp/` (`my-voice` & OpSec audited, `0px` vertical shift across `OpenCode`, `Claude Code`, `Claude Desktop`, `Cursor`, `Codex`, and `VS Code`, wired into nav/footer/`sitemap-pages.xml`/`llms.txt`), upgraded `/workspace/` with up to `5` named tokens (`POST /api/api-keys`, `DELETE /api/api-keys/:id`), a 3-block stat strip, a closed-by-default client config accordion, stale-while-revalidate `/api/me`, `{Company} Workspace` heading, and Pro billing cleanup. |
 | ✅ Done | **Unified Airtable-Ready Webhooks, `820px` Editorial Briefing Email & First-Party UTM Tracking (`012_utm_usage.sql`, PR #153–#154)** | Unified `POST /api/webhook/test` and `sniper/dispatch_daily.py` on an identical Airtable-ready JSON schema (`tenders[]` + `latest_tender`, zero internal `uid`), shipped the `820px` white-canvas 2-column editorial ledger email (`logo-email.png` masthead + `POST /api/admin/send-test-digest`), added standardized UTM tags + zero-cookie D1 click rollups (`utm_daily_stats` in `/ops-desk/`), and removed duplicate GitHub `schedule:` triggers so only the Worker Cron dispatches scheduled workflows. |
+| ✅ Done | **Stripe Live Mode Promotion & 100% Enriched / English-Only Gate (PR #156)** | Promoted encrypted live Stripe secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_PRO`) to `100%` production traffic; enforced `analysis_json IS NOT NULL` + Unicode-safe `isNonEnglishNotice` across all 5 surfaces (`/api/public/active-snapshot`, `/api/matched-tenders`, `/api/mcp`, `/api/admin/send-test-digest`, and `sniper/dispatch_daily.py` via `GET /api/internal/enriched-tenders` matching on `analyzed_at > last_email_sent_at` with enriched `executive_summary` email excerpts); added `AND official-language=ENG` + `title-proc` on EU TED v3 & Quebec SEAO French filtering; added cross-portal slug fallback on `/api/tenders/:slug/brief`; and purged `186` non-English rows from D1 (`257 / 257` remaining rows 100% enriched & English). |
 
 ---
 

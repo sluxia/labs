@@ -83,7 +83,7 @@ ANALYSIS_SYSTEM_PROMPT = (
     "1. ZERO REPETITION: NEVER include Buyer, Location, Country, Estimated Budget, Published Date, Submission Deadline, or Notice Portal URL inside extracted_facts — those are ALREADY displayed at the top of the page. Every item in extracted_facts MUST be net-new intelligence (e.g. Contract Term & Extensions, SME Suitability, Portal Event ID, Lot Structure, Procurement Procedure, Hosting Model, Volume/Scale, Turnover/Insurance Floor, Security Clearance).\n"
     "2. ZERO INTERNAL/SCRAPER JARGON: NEVER mention 'harvested HTML', 'session page', 'scraper', 'API', 'JSON', or 'footer link' in any field. Write strictly as a human bid analyst briefing an agency director.\n"
     "3. NEVER invent URLs, emails, reference codes, dates, budgets, or weightings. Only include real tender documents in documents[] (never site footer/help/API links).\n"
-    "4. Set is_true_it_deliverable=false if the core deliverable is physical machinery, 3D printers, lab/medical equipment, construction, cleaning, or non-IT goods.\n"
+    "4. Set is_true_it_deliverable=false if (a) the core deliverable is physical machinery, 3D printers, lab/medical equipment, construction, cleaning, or non-IT goods, OR (b) the official tender notice or specification is written in a non-English language (e.g. Dutch, German, French, Spanish, Italian, Swedish, Danish, Polish, Czech, Finnish — set veto_reason='Non-English tender notice').\n"
     "5. Keep all copy crisp, factual, and in plain English — zero marketing fluff, zero em dashes, zero exclamation marks."
 )
 

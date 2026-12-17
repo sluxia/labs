@@ -13,6 +13,7 @@ from sniper.connectors import (
     _truncate_words,
 )
 from sniper.http_client import get_json
+from sniper.llm_refiner import is_non_english_notice
 from sniper.platforms.ckan import discover_ckan_resources
 
 SOURCE_ID = "CA_QUEBEC_SEAO"
@@ -49,6 +50,8 @@ def fetch(*, days_back: int = 60, limit: int = 40) -> list[TenderNotice]:
                 continue
             title = str(tender.get("title") or "").strip()
             desc = str(tender.get("description") or "").strip()
+            if is_non_english_notice(title, desc)[0]:
+                continue
             if not IT_KEYWORD_RE.search(f"{title} {desc}"):
                 continue
             buyer = str((rel.get("buyer") or {}).get("name") or "Government of Quebec").strip()

@@ -86,8 +86,75 @@ PORTAL_BOILERPLATE_RE = re.compile(
 
 # Strips redundant TED "<Country> – <CPV description> – <Actual Title>" prefixes.
 TED_PREFIX_RE = re.compile(
-    r"^[A-Z][A-Za-z\s,()]{1,40}\s+[–—-]\s+[^–—-]{4,95}\s+[–—-]\s+(.{6,})$"
+    r"^[A-Z][A-Za-z\s,()]{1,140}\s+[–—-]\s+[^–—-]{4,110}\s+[–—-]\s+(.{6,})$"
 )
+
+# Non-English characters that never appear in English or Irish proper nouns (Irish uses acute áéíóúÁÉÍÓÚ only).
+NON_ENGLISH_CHARS_RE = re.compile(
+    r"[äöüßÄÖÜåøæÅØÆčďěňřšťůžýČĎĚŇŘŠŤŮŽÝąćęłńśźżĄĆĘŁŃŚŹŻėįųūĖĮŲŪőűŐŰ"
+    r"ăâîșțĂÂÎȘȚñÑ¿¡œŒçÇàèìòùÀÈÌÒÙêôûÊÔÛëïÿËÏŸãõÃÕ\u0370-\u03ff\u0400-\u04ff]"
+)
+
+NON_ENGLISH_WORDS_RE = re.compile(
+    r"\b("
+    r"aanbesteding|overeenkomst|levering|oplossing|oplossingen|beheer|onderhoud|doorontwikkeling|ondersteuning|"
+    r"aankoop|implementatie|integratie|optimalisatie|gemeente|gemeenten|voor|inzake|uitwisselen|bestanden|veilig|"
+    r"bedrijfs|bedrijfsvoerings|bedienings|communicatie|licenties|applicatie|toegangscontrole|plansoftware|"
+    r"omgevingsplan|domein|sociaal|bezwaarbehandelsysteem|dienstverlening|parkeervergunningen|administratie|"
+    r"contractbeheer|vernieuwen|zelfscan|onderzoeken|gedreven|accountantscontrole|telefonie|mobiele|optionele|"
+    r"diensten|bouwen|grondzakenbeheersysteem|roosteren|collaboratieve|"
+    r"beschaffung|beschaffungen|rahmenvertrag|bereitstellung|ausschreibung|ausschreibungsplattform|wartung|"
+    r"wartungsvertrages|betrieb|betriebsunterstutzung|weiterentwicklung|einfuhrung|implementierung|losung|"
+    r"dienstleistungen|dienstplanungstools|unterstutzung|erbringung|lizenzen|schulung|finanzsoftware|"
+    r"quantensichere|verwaltungs|verschlusssache|arbeitsplatze|integrierte|integrierten|"
+    r"verlangerung|konzeption|entwicklung|ubergabe|kundenportal|kundenportals|beratung|modernisierung|"
+    r"netzwerk|netz|akademie|gebaudeleittechnik|lieferung|assistenzplattform|lizenzbeschaffung|marktzugang|neugestaltung|"
+    r"forderabwicklung|bandbreitenanbindung|vertrieb|fachapplikationen|kryptographiebasierte|stationsplattform|"
+    r"telefonvermittlung|erweiterung|fortfuhrung|sowie|einer|eines|einem|uber|fur|und|zur|zum|inklusive|"
+    r"fourniture|prestations|marches|accord-cadre|logiciel|logiciels|h[eé]bergement|renouvellement|impartition|"
+    r"t[eé]l[eé]phonie|cellulaire|recensement|s[eé]curit[eé]|syst[eè]mes|[eé]quipements|informatiques|informatique|"
+    r"d[eé]veloppement|nouvelle|plateforme|utilisateurs|passerelle|r[eé]alisation|"
+    r"conception\s+de|solutions?\s+d['\u2019]affaires|acquisition\s+de|acquisition\s+d['\u2019]|"
+    r"solution\s+de|solution\s+d['\u2019]|service\s+d['\u2019]|licence\s+de|licences\s+vmware|"
+    r"mise\s+en\s+place|mise\s+en\s+oeuvre|et\s+assistance|l['\u2019]outil|"
+    r"dans\s+le|pour\s+le|pour\s+la|pour\s+les|des\s+licences|appels\s+[aà]\s+projets|"
+    r"upphandling|upphandlingar|systemstod|stodsystem|beslutsstodsystem|verksamhetssystem|verksamhet|"
+    r"avtalsforvaltning|kundrelationshantering|handlaggning|projektledningssystem|fastighetsutveckling|"
+    r"boknings|bokningssystem|kassasystem|finansiell|planering|styrning|underhallssystem|ekonomisystem|"
+    r"handelssystem|kommun|kommunkoncern|serverinfrastruktur|styrsystem|plattform|lonesystem|konsult|tal-till-text|"
+    r"och|inom|nytt|nya|udbud|genudbud|udvikling|vedligeholdelse|datahjemtagning|forsyning|"
+    r"dostawa|zakup|wdrozenie|oprogramowania|rozbudowa|posiadanego|systemu|zarzadzania|aktualizacji|"
+    r"dynamicky|nakupni|nakup|dodavky|zajisteni|odbornych|vyber|porizeni|implementace|integrovany|rizeni|vybaveni|technickeho|"
+    r"hankinta|kayttopalveluiden|perustietotekniikkapalveluiden|asiakkuudenhallinta|yllapidon|"
+    r"contratacion|acuerdo|homologacion|proveedores|servicios|nube|suministro|plataforma|aplicacion|sistema|"
+    r"affidamento|fornitura|forniture|bando|istituzione|dinamico|acquisizione|concessione|gestione|"
+    r"automatizavimo|paslaugos|licencijos|projektavimas|irengimas|aptarnavimas|"
+    r"rendszer|rendszereinek|feldolgozasa|sisteme|electronice|pasageri"
+    r")\b",
+    re.IGNORECASE,
+)
+
+DUTCH_CONJUNCTION_RE = re.compile(r"\b[A-Za-z]{3,}\s+en\s+[A-Za-z]{3,}\b")
+
+
+def is_non_english_notice(title: str, summary: str = "") -> tuple[bool, str]:
+    """Return (True, reason) when title or summary is written in a non-English language."""
+    raw_t = (title or "").strip()
+    mt = TED_PREFIX_RE.match(raw_t)
+    core_t = mt.group(1).strip() if mt else raw_t
+    raw_s = (summary or "").strip()
+    ms = TED_PREFIX_RE.match(raw_s)
+    core_s = ms.group(1).strip() if ms else raw_s
+    probe = f"{core_t} {core_s[:180]}"
+    ch = NON_ENGLISH_CHARS_RE.search(probe)
+    if ch:
+        return True, f"non_english_char:{ch.group(0)}"
+    w = NON_ENGLISH_WORDS_RE.search(probe)
+    if w:
+        return True, f"non_english_word:{w.group(0).lower()}"
+    if DUTCH_CONJUNCTION_RE.search(core_t):
+        return True, "non_english_nl_en"
+    return False, ""
 
 # Strips noisy procurement portal update preambles at the start of summaries.
 SUMMARY_UPDATE_NOTE_RE = re.compile(
@@ -175,6 +242,10 @@ def is_deterministic_non_it(notice: TenderNotice) -> tuple[bool, str]:
     title = (notice.title or "").strip()
     if not title or len(title) < 4:
         return True, "empty_title"
+
+    non_en, non_en_reason = is_non_english_notice(title, notice.summary or "")
+    if non_en:
+        return True, non_en_reason
 
     has_strong_it_deliverable = bool(STRONG_TITLE_IT_RE.search(title))
 
