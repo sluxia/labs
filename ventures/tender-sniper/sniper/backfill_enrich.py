@@ -22,6 +22,10 @@ from sniper.deep_enricher import AllProvidersExhaustedError, analyze_tender
 
 API_BASE = os.environ.get("OIT_API_BASE", "https://openittenders.com").rstrip("/")
 INTERNAL_SECRET = os.environ.get("INTERNAL_DIGEST_SECRET", "").strip()
+BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 
 
 def _api_request(method: str, path: str, payload: dict | None = None, timeout: int = 45) -> dict:
@@ -34,7 +38,10 @@ def _api_request(method: str, path: str, payload: dict | None = None, timeout: i
         headers={
             "Authorization": f"Bearer {INTERNAL_SECRET}",
             "Content-Type": "application/json",
-            "User-Agent": "OpenITTenders-Backfill/1.0",
+            "Accept": "application/json, text/plain, */*",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Cache-Control": "no-cache",
+            "User-Agent": BROWSER_USER_AGENT,
         },
         method=method,
     )
@@ -81,9 +88,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.pace > 0 and idx + 1 < len(tenders):
             time.sleep(args.pace)
 
-    sync_res = {}
+    sync_res = {"upserted": 0, "vetoed_removed": 0}
     if enriched_payloads:
-        sync_res = _api_request("POST", "/api/internal/sync-tenders", {"tenders": enriched_payloads, "prune": False})
+        for i in range(0, len(enriched_payloads), 25):
+            chunk = enriched_payloads[i : i + 25]
+            part = _api_request("POST", "/api/internal/sync-tenders", {"tenders": chunk, "prune": False})
+            if not part.get("ok"):
+                raise RuntimeError(f"backfill sync-tenders failed: {part}")
+            sync_res["upserted"] += int(part.get("upserted") or 0)
+            sync_res["vetoed_removed"] += int(part.get("vetoed_removed") or 0)
+        if sync_res["upserted"] + sync_res["vetoed_removed"] == 0:
+            raise RuntimeError(
+                f"Refusing silent 0-upsert backfill sync for {len(enriched_payloads)} enriched tenders."
+            )
 
     summary = {
         "ok": True,

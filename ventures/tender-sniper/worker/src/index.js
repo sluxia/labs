@@ -1769,6 +1769,25 @@ async function readJsonBody(request) {
   }
 }
 
+async function readInternalBatchJsonBody(request, maxChars = 10_000_000) {
+  const text = await request.text();
+  if (!text) {
+    return { ok: false, status: 400, error: 'Request body is empty.' };
+  }
+  if (text.length > maxChars) {
+    return { ok: false, status: 413, error: `Payload exceeds ${maxChars} character limit (${text.length}).` };
+  }
+  try {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object') {
+      return { ok: false, status: 400, error: 'JSON body must be an object.' };
+    }
+    return { ok: true, data };
+  } catch {
+    return { ok: false, status: 400, error: 'Malformed JSON body.' };
+  }
+}
+
 function checkInternalAuth(request, env) {
   const authHeader = request.headers.get('Authorization') || '';
   const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -3693,11 +3712,22 @@ export default {
 
       if (request.method === 'POST' && path === '/api/internal/sync-tenders') {
         if (!checkInternalAuth(request, env)) return jsonResponse(request, 401, { error: 'Unauthorized' });
-        const body = await readJsonBody(request);
-        const tenders = Array.isArray(body?.tenders) ? body.tenders : [];
+        const parsedBody = await readInternalBatchJsonBody(request, 10_000_000);
+        if (!parsedBody.ok) {
+          return jsonResponse(request, parsedBody.status, { ok: false, error: parsedBody.error });
+        }
+        const body = parsedBody.data;
+        if (!Array.isArray(body?.tenders)) {
+          return jsonResponse(request, 400, { ok: false, error: 'Field "tenders" must be an array.' });
+        }
+        const tenders = body.tenders;
         const prune = Boolean(body?.prune);
         const overwriteAnalysis = Boolean(body?.overwrite_analysis);
         const nowIso = new Date().toISOString();
+        const pruneCutoffIso =
+          typeof body?.prune_before === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(body.prune_before)
+            ? body.prune_before
+            : nowIso;
 
         const stmt = env.DB.prepare(
           overwriteAnalysis
@@ -3790,11 +3820,21 @@ export default {
           if (batch.length) await env.DB.batch(batch);
         }
 
-        if (prune && upserted > 0) {
-          await env.DB.prepare('DELETE FROM live_tenders WHERE updated_at < ?').bind(nowIso).run();
+        let prunedStale = 0;
+        if (prune && (upserted > 0 || Boolean(body?.allow_prune))) {
+          const pruneRes = await env.DB.prepare('DELETE FROM live_tenders WHERE updated_at < ?')
+            .bind(pruneCutoffIso)
+            .run();
+          prunedStale = Number(pruneRes?.meta?.changes || 0);
         }
 
-        return jsonResponse(request, 200, { ok: true, upserted, vetoed_removed: vetoedRemoved });
+        return jsonResponse(request, 200, {
+          ok: true,
+          synced_at: nowIso,
+          upserted,
+          vetoed_removed: vetoedRemoved,
+          pruned_stale: prunedStale,
+        });
       }
 
       if (request.method === 'GET' && path === '/api/internal/subscribers') {
