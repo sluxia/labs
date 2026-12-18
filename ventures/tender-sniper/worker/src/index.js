@@ -5397,6 +5397,22 @@ export default {
       if ((dt.getUTCDay() === 2 || dt.getUTCDay() === 5) && hour === 9 && minute === 15) {
         await dispatch('partner-lead-finder.yml', { market: 'all', batch_links: '25', prune_only: 'false' });
       }
+
+      // 8. Timezone-aware Partner Outreach via Cloudflare Cron (Mon-Fri local morning windows; 0 GitHub schedule drift)
+      const utcDay = dt.getUTCDay(); // 0=Sun .. 6=Sat
+      if (utcDay >= 1 && utcDay <= 5 && hour === 9 && minute === 0) {
+        // 09:00 UTC -> 09:00 AM GMT/IST (UK & Ireland)
+        await dispatch('partner-outreach.yml', { dry_run: 'false', max_sends: '2', market: 'UK' });
+        await dispatch('partner-outreach.yml', { dry_run: 'false', max_sends: '1', market: 'Ireland' });
+      }
+      if (utcDay >= 1 && utcDay <= 5 && hour === 14 && minute === 0) {
+        // 14:00 UTC -> 09:00 AM EST (Canada)
+        await dispatch('partner-outreach.yml', { dry_run: 'false', max_sends: '2', market: 'Canada' });
+      }
+      if (utcDay >= 1 && utcDay <= 4 && hour === 23 && minute === 30) {
+        // 23:30 UTC Mon-Thu -> 09:30-10:30 AM AEST/AEDT Tue-Fri (Australia)
+        await dispatch('partner-outreach.yml', { dry_run: 'false', max_sends: '2', market: 'Australia' });
+      }
     };
 
     if (ctx && typeof ctx.waitUntil === 'function') {
