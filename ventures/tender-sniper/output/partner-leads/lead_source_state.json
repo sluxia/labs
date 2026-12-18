@@ -21,11 +21,11 @@
       "category": "Cyber & ISO Certification",
       "directory_url": "https://cybersecuritycoalition.be/about-us/members/",
       "status": "active",
-      "cursor_offset": 0,
-      "total_links_last_seen": 231,
+      "cursor_offset": 25,
+      "total_links_last_seen": 225,
       "total_inserted": 0,
-      "consecutive_zero_new": 0,
-      "last_run_at": ""
+      "consecutive_zero_new": 1,
+      "last_run_at": "2026-12-18T09:15:40Z"
     },
     {
       "id": "au_crest_approved",
