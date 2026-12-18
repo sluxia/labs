@@ -112,6 +112,19 @@ const intlCategoryCombos = [
     <link rel="icon" href={withBase('/favicon.ico')} sizes="any" />
     <link rel="alternate icon" type="image/png" href={withBase('/favicon-32.png')} sizes="32x32" />
     <link rel="apple-touch-icon" href={withBase('/apple-touch-icon.png')} />
+    {!noindex && (
+      <Fragment>
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-8F8S32HBE6"></script>
+        <script is:inline>
+          window.dataLayer = window.dataLayer || [];
+          function gtag() {
+            window.dataLayer.push(arguments);
+          }
+          gtag('js', new Date());
+          gtag('config', 'G-8F8S32HBE6');
+        </script>
+      </Fragment>
+    )}
     <script is:inline>
       (function () {
         try {
